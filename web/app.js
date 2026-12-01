@@ -6546,40 +6546,29 @@
   };
 
   // ---------- 5.17 S5: التلقين ----------
-  // One ayah at a time: (1) the reciter reads it N times, the text hidden; (2) the text shows and the reader reads it;
-  // (3) it hides and the reader recites it (by voice through the hifz test's matcher htv, or tapping forgotten words);
-  // then the next ayah. Each ayah's result goes to q.hifzAyat. State: q.talqin {s, a, n}.
-  function showTalqin(s0) {
-    titleEl.textContent = "التلقين";
-    btnBack.hidden = false;
-    if (htv.on) { htv.on = false; Mic.stop(); }
-    var st = load("talqin", { s: 1, a: 1, n: 3 }), s = s0 || st.s || 1;
-    var cnt = Q.s[s - 1][3], a = st.s === s && st.a >= 1 && st.a <= cnt ? st.a : 1, N = st.n || 3, step = st.step || 1;
-    var b = st.s === s && st.b >= a ? Math.min(cnt, st.b, a + 19) : a;   // the group's last ayah (one ayah by default, 20 at most)
-    save("talqin", { s: s, a: a, b: b, n: N });
-    var opts = ""; for (var i = 1; i <= 114; i++) opts += '<option value="' + i + '"' + (i === s ? " selected" : "") + ">" + ar(i) + ". " + Q.s[i - 1][0] + "</option>";
-    var aopts = ""; for (var j = 1; j <= cnt; j++) aopts += '<option value="' + j + '"' + (j === a ? " selected" : "") + ">من الآية " + ar(j) + "</option>";
-    var bopts = ""; for (var j2 = a; j2 <= Math.min(cnt, a + 19); j2++) bopts += '<option value="' + j2 + '"' + (j2 === b ? " selected" : "") + ">حتى الآية " + ar(j2) + "</option>";
+  // The talqin step engine (listen > read > recite) on the ayat a..b of surah s, appended into root. Split out of showTalqin so the
+  // hifz programme (#32) can run the same three steps inside its own container; the ids/classes (tqText, tqBtns, tqRes...) stay for ui.js and CSS.
+  // opt: { step, onNext, onRepeat, onFinish(result) }; returns { go, listen, setN, step }.
+  function tqSteps(root, s, a, b, N, opt) {
+    opt = opt || {};
+    var step = opt.step || 1;
     var words = "";
     for (var y = a; y <= b; y++) words += Q.t[s - 1][y - 1].split(" ").map(function (w, k) {
       if (!/[ء-يٱ]/.test(w)) return w;
       return '<button class="ht-w" data-a="' + y + '" data-w="' + k + '">' + w + "</button>";
     }).join(" ") + ' <span class="ayah-no">﴿' + ar(y) + "﴾</span> ";
-    view.innerHTML = '<div class="ht tq">' + hzNav("") + '<div class="ht-top"><div class="ht-pick"><select class="input" id="tqS" aria-label="السورة">' + opts + '</select><select class="input" id="tqA" aria-label="من الآية">' + aopts + '</select><select class="input" id="tqB" aria-label="حتى الآية">' + bopts + "</select></div>" +
-      '<div class="z-sort tq-n"><span>القارئ يقرأ</span>' + [1, 3, 5, 7].map(function (x) { return '<button data-n="' + x + '"' + (x === N ? ' class="on"' : "") + ">" + ar(x) + (x === 1 ? " مرة" : " مرات") + "</button>"; }).join("") + "</div></div>" +
+    root.insertAdjacentHTML("beforeend",
       '<ol class="tq-steps"><li data-st="1">اسمع</li><li data-st="2">اقرأ</li><li data-st="3">سمّع</li></ol>' +
       '<p class="hint" id="tqHint"></p><div class="ht-text tq-text" id="tqText" lang="ar">' + words + "</div>" +
       '<div class="ht-ibs tq-btns" id="tqBtns"></div>' +
       '<button class="continue" id="htFix" hidden>' + ic("check") + " قرأت بشكل صحيح</button>" +
-      '<p class="ht-res" id="tqRes"></p></div>';
+      '<p class="ht-res" id="tqRes"></p>');
     var T = document.getElementById("tqText"), B = document.getElementById("tqBtns"), H = document.getElementById("tqHint"), missed = 0, done = false;
     var ws = [].slice.call(T.querySelectorAll(".ht-w"));
-    // the next group, the same size, in this surah (or the next surah from its first ayah)
-    function nextAy() { var k = b - a, n = b < cnt ? [s, b + 1, Math.min(cnt, b + 1 + k)] : s < 114 ? [s + 1, 1, Math.min(Q.s[s][3], 1 + k)] : null; if (!n) return toast("ختمت القرآن، ما شاء الله"); save("talqin", { s: n[0], a: n[1], b: n[2], n: N, step: 1, auto: 1 }); if (n[0] !== s) history.replaceState(null, "", "#/talqin/" + n[0]); showTalqin(n[0]); window.scrollTo(0, 0); }
     function listen() { player.playRange(s, a, b, N, function () { if (document.body.contains(T) && step === 1) go(2); }); }
     function go(k) {
       step = k; htvOff();
-      view.querySelectorAll(".tq-steps li").forEach(function (li) { li.classList.toggle("on", +li.dataset.st === k); li.classList.toggle("done", +li.dataset.st < k); });
+      root.querySelectorAll(".tq-steps li").forEach(function (li) { li.classList.toggle("on", +li.dataset.st === k); li.classList.toggle("done", +li.dataset.st < k); });
       T.classList.toggle("tq-blur", k === 1); T.classList.toggle("tq-hide", k === 3);
       ws.forEach(function (e) { e.classList.remove("shown", "ok", "miss", "uns"); delete e.dataset.tap; if (k !== 3) e.classList.add("shown"); });
       missed = 0; done = false; document.getElementById("tqRes").innerHTML = "";
@@ -6617,8 +6606,9 @@
       asrStat("ok", n - missed); asrStat("bad", missed);
       document.getElementById("tqRes").innerHTML = "<b>" + ar(sc) + "٪</b> " + (missed ? "نسيت " + ar(missed) + " من " + ar(n) + " كلمة" : "ما شاء الله، كلها صحيحة") +
         '<span class="tq-go"><button class="continue" id="tqNext">' + ic("anext") + (a === b ? " الآية التالية" : " الآيات التالية") + '</button><button class="continue" id="tqRep">' + ic("rep") + (a === b ? " أعد الآية" : " أعد الآيات") + "</button></span>";
-      document.getElementById("tqNext").onclick = nextAy;
-      document.getElementById("tqRep").onclick = function () { go(1); listen(); };
+      var nx = document.getElementById("tqNext"); if (opt.onNext) nx.onclick = opt.onNext; else nx.hidden = true;
+      document.getElementById("tqRep").onclick = opt.onRepeat || function () { go(1); listen(); };
+      if (opt.onFinish) opt.onFinish({ score: sc, missed: missed, n: n, s: s, a: a, b: b });
     }
     function htvOff() { if (!htv.on) return; htv.on = false; Mic.stop(); var m = document.getElementById("tqMic"); if (m) { m.classList.remove("rec"); m.innerHTML = ic("mic") + " سمّع بالصوت"; } }
     // the hifz test's voice path (window.onRecite › htv): the same matcher, verdict colours, «أنا قريت صح» and donation
@@ -6644,12 +6634,35 @@
         } };
       htv.fix.hidden = true;
     }
+    return { go: go, listen: listen, setN: function (n) { N = n; if (step === 1) go(1); }, step: function () { return step; } };
+  }
+
+  // One ayah at a time: (1) the reciter reads it N times, the text hidden; (2) the text shows and the reader reads it;
+  // (3) it hides and the reader recites it (by voice through the hifz test's matcher htv, or tapping forgotten words);
+  // then the next ayah. Each ayah's result goes to q.hifzAyat. State: q.talqin {s, a, n}.
+  function showTalqin(s0) {
+    titleEl.textContent = "التلقين";
+    btnBack.hidden = false;
+    if (htv.on) { htv.on = false; Mic.stop(); }
+    var st = load("talqin", { s: 1, a: 1, n: 3 }), s = s0 || st.s || 1;
+    var cnt = Q.s[s - 1][3], a = st.s === s && st.a >= 1 && st.a <= cnt ? st.a : 1, N = st.n || 3;
+    var b = st.s === s && st.b >= a ? Math.min(cnt, st.b, a + 19) : a;   // the group's last ayah (one ayah by default, 20 at most)
+    save("talqin", { s: s, a: a, b: b, n: N });
+    var opts = ""; for (var i = 1; i <= 114; i++) opts += '<option value="' + i + '"' + (i === s ? " selected" : "") + ">" + ar(i) + ". " + Q.s[i - 1][0] + "</option>";
+    var aopts = ""; for (var j = 1; j <= cnt; j++) aopts += '<option value="' + j + '"' + (j === a ? " selected" : "") + ">من الآية " + ar(j) + "</option>";
+    var bopts = ""; for (var j2 = a; j2 <= Math.min(cnt, a + 19); j2++) bopts += '<option value="' + j2 + '"' + (j2 === b ? " selected" : "") + ">حتى الآية " + ar(j2) + "</option>";
+    view.innerHTML = '<div class="ht tq">' + hzNav("") + '<div class="ht-top"><div class="ht-pick"><select class="input" id="tqS" aria-label="السورة">' + opts + '</select><select class="input" id="tqA" aria-label="من الآية">' + aopts + '</select><select class="input" id="tqB" aria-label="حتى الآية">' + bopts + "</select></div>" +
+      '<div class="z-sort tq-n"><span>القارئ يقرأ</span>' + [1, 3, 5, 7].map(function (x) { return '<button data-n="' + x + '"' + (x === N ? ' class="on"' : "") + ">" + ar(x) + (x === 1 ? " مرة" : " مرات") + "</button>"; }).join("") + "</div></div></div>";
+    var root = view.querySelector(".ht.tq");
+    // the next group, the same size, in this surah (or the next surah from its first ayah)
+    function nextAy() { var k = b - a, n = b < cnt ? [s, b + 1, Math.min(cnt, b + 1 + k)] : s < 114 ? [s + 1, 1, Math.min(Q.s[s][3], 1 + k)] : null; if (!n) return toast("ختمت القرآن، ما شاء الله"); save("talqin", { s: n[0], a: n[1], b: n[2], n: N, step: 1, auto: 1 }); if (n[0] !== s) history.replaceState(null, "", "#/talqin/" + n[0]); showTalqin(n[0]); window.scrollTo(0, 0); }
+    var tq = tqSteps(root, s, a, b, N, { step: st.step, onNext: nextAy });
     document.getElementById("tqS").onchange = function () { save("talqin", { s: +this.value, a: 1, n: N }); location.replace("#/talqin/" + this.value); };
     document.getElementById("tqA").onchange = function () { player.stop(); var a2 = +this.value; save("talqin", { s: s, a: a2, b: Math.min(cnt, a2 + (b - a)), n: N }); showTalqin(s); };
     document.getElementById("tqB").onchange = function () { player.stop(); save("talqin", { s: s, a: a, b: +this.value, n: N }); showTalqin(s); };
-    view.querySelectorAll(".tq-n button").forEach(function (bt) { bt.onclick = function () { N = +bt.dataset.n; save("talqin", { s: s, a: a, b: b, n: N }); view.querySelectorAll(".tq-n button").forEach(function (x) { x.classList.toggle("on", x === bt); }); if (step === 1) go(1); }; });
-    go(1);
-    if (st.auto) listen();   // the next ayah starts with the reciter by itself
+    view.querySelectorAll(".tq-n button").forEach(function (bt) { bt.onclick = function () { N = +bt.dataset.n; save("talqin", { s: s, a: a, b: b, n: N }); view.querySelectorAll(".tq-n button").forEach(function (x) { x.classList.toggle("on", x === bt); }); tq.setN(N); }; });
+    tq.go(1);
+    if (st.auto) tq.listen();   // the next ayah starts with the reciter by itself
   }
 
   // ---------- السبحة ----------
