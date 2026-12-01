@@ -6651,9 +6651,9 @@
     var opts = ""; for (var i = 1; i <= 114; i++) opts += '<option value="' + i + '"' + (i === s ? " selected" : "") + ">" + ar(i) + ". " + Q.s[i - 1][0] + "</option>";
     var aopts = ""; for (var j = 1; j <= cnt; j++) aopts += '<option value="' + j + '"' + (j === a ? " selected" : "") + ">من الآية " + ar(j) + "</option>";
     var bopts = ""; for (var j2 = a; j2 <= Math.min(cnt, a + 19); j2++) bopts += '<option value="' + j2 + '"' + (j2 === b ? " selected" : "") + ">حتى الآية " + ar(j2) + "</option>";
-    view.innerHTML = '<div class="ht tq">' + hzNav("") + '<div class="ht-top"><div class="ht-pick"><select class="input" id="tqS" aria-label="السورة">' + opts + '</select><select class="input" id="tqA" aria-label="من الآية">' + aopts + '</select><select class="input" id="tqB" aria-label="حتى الآية">' + bopts + "</select></div>" +
+    view.innerHTML = '<div class="ht tq">' + tqSwitch("s") + hzNav("") + '<div class="ht-top"><div class="ht-pick"><select class="input" id="tqS" aria-label="السورة">' + opts + '</select><select class="input" id="tqA" aria-label="من الآية">' + aopts + '</select><select class="input" id="tqB" aria-label="حتى الآية">' + bopts + "</select></div>" +
       '<div class="z-sort tq-n"><span>القارئ يقرأ</span>' + [1, 3, 5, 7].map(function (x) { return '<button data-n="' + x + '"' + (x === N ? ' class="on"' : "") + ">" + ar(x) + (x === 1 ? " مرة" : " مرات") + "</button>"; }).join("") + "</div></div></div>";
-    var root = view.querySelector(".ht.tq");
+    var root = view.querySelector(".ht.tq"); tqSwitchBind(root);
     // the next group, the same size, in this surah (or the next surah from its first ayah)
     function nextAy() { var k = b - a, n = b < cnt ? [s, b + 1, Math.min(cnt, b + 1 + k)] : s < 114 ? [s + 1, 1, Math.min(Q.s[s][3], 1 + k)] : null; if (!n) return toast("ختمت القرآن، ما شاء الله"); save("talqin", { s: n[0], a: n[1], b: n[2], n: N, step: 1, auto: 1 }); if (n[0] !== s) history.replaceState(null, "", "#/talqin/" + n[0]); showTalqin(n[0]); window.scrollTo(0, 0); }
     var tq = tqSteps(root, s, a, b, N, { step: st.step, onNext: nextAy });
@@ -6663,6 +6663,317 @@
     view.querySelectorAll(".tq-n button").forEach(function (bt) { bt.onclick = function () { N = +bt.dataset.n; save("talqin", { s: s, a: a, b: b, n: N }); view.querySelectorAll(".tq-n button").forEach(function (x) { x.classList.toggle("on", x === bt); }); tq.setN(N); }; });
     tq.go(1);
     if (st.auto) tq.listen();   // the next ayah starts with the reciter by itself
+  }
+
+  // ---------- #32 برنامج الحفظ ----------
+  // #/talqin has two sides: the simple talqin above and the programme («برنامج الحفظ», route #/talqin/p). The switch at the top of both
+  // is saved in q.tqMode ("s" default, "p"). The rules are in web/hzprog.js (pure, loaded only here: need("hzp")); this section is the
+  // screens: the greeting, the five questions, the summary with the voice check, and the majlis home (q.hzProg). The engine's page table
+  // is window.ED_KFGQPC.p (the Madinah table, which index.html loads for every edition), never Q.p. Design: plans/hifz-program-design.html.
+  var HZ_ORDER = [6, 0, 1, 2, 3, 4, 5], HZ_WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
+    HZ_WDE = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  // Arabic number agreement: [one, two, two after a preposition, 3-10 (digits + plural), 11+ (digits + singular), English]
+  var HZ_UN = { day: ["يوم واحد", "يومان", "يومين", "أيام", "يومًا", "day"], majlis: ["مجلس واحد", "مجلسان", "مجلسين", "مجالس", "مجلسًا", "session"],
+    week: ["أسبوع واحد", "أسبوعان", "أسبوعين", "أسابيع", "أسبوعًا", "week"], page: ["وجه واحد", "وجهان", "وجهين", "أوجه", "وجهًا", "page"] };
+  var HZS = null, hzTipsOpen = false, hzPlanOpen = false, hzFlash = "", hzWatch = 0;
+  function hzEn() { return window.LANG === "en"; }
+  function hzCnt(n, u, obl) {
+    var f = HZ_UN[u];
+    if (hzEn()) return n + " " + f[5] + (n === 1 ? "" : "s");
+    return n === 1 ? f[0] : n === 2 ? f[obl ? 2 : 1] : n <= 10 ? ar(n) + " " + f[3] : ar(n) + " " + f[4];
+  }
+  // a number of pages (in quarters) written in words
+  function hzPortion(x) {
+    var q = Math.round(x * 4), i = Math.floor(q / 4), f = q % 4;
+    if (q <= 0) return hzEn() ? "nothing" : "لا شيء";
+    if (!hzEn()) {
+      var fa = ["", "ربع", "نصف", "ثلاثة أرباع"][f];
+      if (!i) return fa + " وجه";
+      var it = i === 1 ? "وجه" : i === 2 ? "وجهان" : hzCnt(i, "page");
+      return fa ? it + " و" + fa : it;
+    }
+    var fe = ["", "a quarter", "a half", "three quarters"][f];
+    if (!i) return f === 3 ? "three quarters of a page" : f === 2 ? "half a page" : "a quarter page";
+    if (i === 1) return f ? "a page and " + fe : "one page";
+    return (i === 2 ? "two" : String(i)) + (f ? " and " + fe : "") + " pages";
+  }
+  function hzWeeks(x) {   // "about N weeks", to the nearest half
+    var wk = Math.max(0.5, Math.round(x * 2) / 2), i = Math.floor(wk), h = wk > i;
+    if (hzEn()) return wk + (wk === 1 ? " week" : " weeks");
+    if (!h) return hzCnt(i, "week", true);
+    if (!i) return "نصف أسبوع";
+    if (i === 1) return "أسبوع ونصف";
+    if (i === 2) return "أسبوعين ونصف";
+    return ar(i) + (i <= 10 ? " أسابيع ونصف" : " أسبوعًا ونصف");
+  }
+  function hzDateOf(n) { var u = new Date(n * 864e5); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()); }
+  function hzFmt(ds) {   // a day (number or "YYYY-MM-DD") as the Hijri date with the Gregorian one beside it
+    if (!ds) return "—";
+    var n = typeof ds === "number" ? ds : HZP.toDay(ds), d = hzDateOf(n), h = "", g;
+    try { h = hijri(d).text; } catch (e) {}
+    try { g = new Intl.DateTimeFormat(hzEn() ? "en" : "ar-u-nu-arab", { day: "numeric", month: "short", year: "numeric" }).format(d); } catch (e) { g = d.toDateString(); }
+    return "<bdi>" + esc(h ? h + " (" + g + ")" : g) + "</bdi>";
+  }
+  function hzWd(n) { var w = HZP.dow(n); return hzEn() ? HZ_WDE[w] : HZ_WD[w]; }
+  function hzSn(s) { var n = Q.s[s - 1][0]; return hzEn() ? T(n) : n; }
+  function hzTodayN() { return dayNum(new Date()); }
+  function hzDef() { return { step: "hello", mode: "juz", juz: 30, s: 78, f: [78, 1], t: [114, 6], days: [6, 0, 1, 2, 3], by: "ward", ward: 0.5, weeks: 8, rev: 0.25, rem: "fajr", pass: 85, known: null }; }
+  function hzPrev(n) { var s = n[0], a = n[1] - 1; if (a < 1) { s--; a = Q.s[s - 1][3]; } return s + ":" + a; }
+  function hzAmount(z) {
+    if (z.mode === "juz") { var j = JUZ[z.juz - 1], nx = JUZ[z.juz]; return { from: j[0] + ":" + j[1], to: z.juz === 30 ? "114:6" : hzPrev(nx) }; }
+    if (z.mode === "surah") return { from: z.s + ":1", to: z.s + ":" + Q.s[z.s - 1][3] };
+    return { from: z.f[0] + ":" + z.f[1], to: z.t[0] + ":" + z.t[1] };
+  }
+  // the ayat already memorised: the tested ones (q.hifzAyat ok = 1) and whole surahs marked memorised or under review
+  function hzKnown() {
+    var k = {}, HA = load("hifzAyat", {}), L = hifzLogData(), R = load("hzRev", null) || L, s, a;
+    Object.keys(HA).forEach(function (x) { if (HA[x] && HA[x].ok) k[x] = 1; });
+    for (s = 1; s <= 114; s++) if (L[s] || R[s]) for (a = 1; a <= Q.s[s - 1][3]; a++) k[s + ":" + a] = 1;
+    return k;
+  }
+  function hzCalc(z) {
+    var r = hzAmount(z);
+    if (!z.known) z.known = hzKnown();
+    return HZP.calc(r, window.ED_KFGQPC.p, z.by === "weeks" ? "weeks" : "ward", z.by === "weeks" ? z.weeks : z.ward, z.days, { known: z.known, start: hzTodayN() });
+  }
+  function hzLabel(from, to) {   // the amount in words: «جزء عمّ», «سورة النبأ», «من سورة النبأ إلى الناس»
+    var f = from.split(":"), t = to.split(":"), en = hzEn(), i, r;
+    f = [+f[0], +f[1]]; t = [+t[0], +t[1]];
+    for (i = 1; i <= 30; i++) { r = hzAmount({ mode: "juz", juz: i }); if (r.from === from && r.to === to) return i === 30 ? (en ? "Juz' 'Amma" : "جزء عمّ") : en ? "Juz " + i : "الجزء " + ar(i); }
+    if (f[1] === 1 && t[1] === Q.s[t[0] - 1][3]) return f[0] === t[0] ? (en ? "Surah " : "سورة ") + hzSn(f[0]) : en ? "Surah " + hzSn(f[0]) + " to " + hzSn(t[0]) : "من سورة " + hzSn(f[0]) + " إلى " + hzSn(t[0]);
+    return en ? "Surah " + hzSn(f[0]) + " ayah " + f[1] + " to Surah " + hzSn(t[0]) + " ayah " + t[1] : "من سورة " + hzSn(f[0]) + " الآية " + ar(f[1]) + " إلى سورة " + hzSn(t[0]) + " الآية " + ar(t[1]);
+  }
+  // the majlis scene (a faceless sheikh, students, the rahl): drawn once, used by <use>; colours come from the theme variables (style.css #32)
+  function hzSprite() {
+    if (document.getElementById("hzSprite")) return;
+    document.body.insertAdjacentHTML("beforeend", '<svg id="hzSprite" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>' +
+      '<symbol id="hz-stu" viewBox="0 0 40 46"><ellipse cx="20" cy="43" rx="17" ry="3.5"/><path d="M5 43C5 29 11 22 20 22s15 7 15 21z"/><circle cx="20" cy="13" r="7.5"/><path d="M12.6 12a7.4 6.4 0 0 1 14.8 0z" fill="var(--hz-turban)"/></symbol>' +
+      '<symbol id="hz-scn" viewBox="0 0 360 176"><path d="M128 120V56Q128 16 180 10Q232 16 232 56v64" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M180 0v9" stroke="var(--gold)" stroke-width="1.2"/><path d="M174 9h12l-2.5 7h-7z" fill="var(--gold)"/>' +
+      '<ellipse cx="180" cy="140" rx="174" ry="30" fill="var(--soft)"/><ellipse cx="180" cy="140" rx="160" ry="24" fill="none" stroke="var(--card)" stroke-width="1.4" stroke-dasharray="2 6" opacity=".8"/>' +
+      '<ellipse cx="180" cy="118" rx="46" ry="11" fill="var(--soft)" stroke="var(--muted)" stroke-width="1"/><path d="M150 118c0-31 11-48 30-48s30 17 30 48z" fill="var(--soft)" stroke="var(--muted)" stroke-width="1"/>' +
+      '<path d="M150 118c0-29 9-45 22-48l-4 48zM210 118c0-29-9-45-22-48l4 48z" fill="var(--accent)"/><path d="M172 70h16l-8 16z" fill="var(--hz-turban)" opacity=".9"/><ellipse cx="180" cy="57" rx="11" ry="12.5" fill="var(--hz-face)"/>' +
+      '<path d="M170.5 46c0-11 4.5-16 9.5-16s9.5 5 9.5 16z" fill="var(--hz-cap)"/><circle cx="180" cy="30.5" r="1.8" fill="var(--hz-cap)"/><path d="M164.5 52C164 42 171 37.5 180 37.5s16 4.5 15.5 14.5c-5.5 5.5-25.5 5.5-31 0z" fill="var(--hz-turban-sh)"/>' +
+      '<path d="M165 50c1-6 7-10 15-10.4 6-.2 11 1.4 14 4.9-8-1.3-16 .1-22.5 4.1-2.5 1.6-4.9 3-6.5 1.4z" fill="var(--hz-turban)"/><path d="M195.2 49.8c-5.2-3.8-13.2-4-20.2-1.6-4 1.4-6.8 3.4-8.4 4.8 5.4 2 21.4 2 28.6-3.2z" fill="var(--hz-turban)"/>' +
+      '<path d="M164.8 51c6.2 4 24.2 4 30.4-.5.4 3.1-2.2 5.7-15.2 6.5-13-.8-15.5-3-15.2-6z" fill="var(--hz-turban)"/>' +
+      '<path d="M166.6 53c1.6-1.4 4.4-3.4 8.4-4.8M171.5 48.6c-2.2 1.4-4.6 2.6-6.1 1.8M165.5 53.6c6 3 23 3 29.4-1.6" fill="none" stroke="var(--hz-turban-sh)" stroke-width=".9" stroke-linecap="round"/>' +
+      '<path d="M173 42.2c4.4-1.8 10-2 15-.6" fill="none" stroke="var(--card)" stroke-width="1" stroke-linecap="round" opacity=".9"/><path d="M166 136l28-26M194 136l-28-26" stroke="var(--gold)" stroke-width="3.2" stroke-linecap="round"/>' +
+      '<path d="M158 109l22 5 22-5v-8l-22 5-22-5z" fill="var(--card)" stroke="var(--accent)" stroke-width="1.4" stroke-linejoin="round"/><path d="M180 106v8" stroke="var(--accent)" stroke-width="1"/>' +
+      '<circle cx="160" cy="104" r="3.4" fill="var(--hz-face)"/><circle cx="200" cy="104" r="3.4" fill="var(--hz-face)"/>' +
+      '<g fill="var(--muted)" opacity=".88"><use href="#hz-stu" x="26" y="104" width="30" height="35"/><use href="#hz-stu" x="78" y="116" width="36" height="41"/><use href="#hz-stu" x="246" y="116" width="36" height="41"/><use href="#hz-stu" x="304" y="104" width="30" height="35"/></g>' +
+      '<ellipse cx="180" cy="172" rx="26" ry="3.5" fill="var(--gold)" opacity=".35"/><use href="#hz-stu" x="159" y="128" width="42" height="48" fill="var(--gold)"/></symbol></defs></svg>');
+  }
+  var HZ_IC = { lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 015 0V7"/></svg>',
+    dot: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="3.4"/></svg>' };
+
+  // the switch at the top of #/talqin (both sides)
+  function tqSwitch(cur) {
+    return '<div class="hz-seg" role="group" aria-label="وضع التلقين">' + [["s", "التلقين البسيط"], ["p", "برنامج الحفظ"]].map(function (x) {
+      return '<button type="button" data-m="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+  }
+  function hzGo(h) { if (location.hash === h) route(); else location.replace(h); }   // replace: Back leaves talqin instead of bouncing between the two sides
+  function tqSwitchBind(root) {
+    root.querySelectorAll(".hz-seg button").forEach(function (b) { b.onclick = function () {
+      if (b.getAttribute("aria-pressed") === "true") return;
+      save("tqMode", b.dataset.m); hzGo(b.dataset.m === "p" ? "#/talqin/p" : "#/talqin");
+    }; });
+  }
+  function hzChip(a, v, txt, on, cls) { return '<button type="button" class="hz-chip' + (cls ? " " + cls : "") + '" data-a="' + a + '" data-v="' + v + '" aria-pressed="' + (on ? "true" : "false") + '">' + txt + "</button>"; }
+  function hzOpts(n0, n1, sel, f) { var o = ""; for (var i = n0; i <= n1; i++) o += '<option value="' + i + '"' + (i === sel ? " selected" : "") + ">" + f(i) + "</option>"; return o; }
+  function hzMount(html) {
+    hzSprite();
+    view.innerHTML = '<div class="hz">' + tqSwitch("p") + html + "</div>";
+    var root = view.querySelector(".hz");
+    tqSwitchBind(root);
+    root.onclick = function (e) { var b = e.target.closest("[data-a]"); if (b && !b.disabled) hzAct(b.dataset.a, b.dataset.v, b); };
+    root.onchange = function (e) { if (e.target.dataset.c) hzChg(e.target.dataset.c, +e.target.value); };
+  }
+  function hzVoice() {   // what stops the plan from starting: "mic" (no microphone bridge), "model" (recitation model not downloaded) or null
+    if (!window.ReciteBridge) return "mic";
+    if (window.EdBridge && !(modelOk() && window.NvBridge && NvBridge.ready && NvBridge.ready())) return "model";
+    return null;
+  }
+  function hzOnHash() { var h = location.hash; return h === "#/talqin/p" || (h === "#/talqin" && load("tqMode", "s") === "p"); }
+
+  function showHzProg() {
+    titleEl.textContent = "المجلس";
+    btnBack.hidden = false;
+    if (htv.on) { htv.on = false; Mic.stop(); }
+    if (!window.HZP) {
+      view.innerHTML = '<div class="hz">' + tqSwitch("p") + '<p class="hint">جارٍ التحميل…</p></div>'; tqSwitchBind(view);
+      need("hzp", "hzprog.js", function () {
+        if (!hzOnHash()) return;
+        if (window.HZP) showHzProg(); else { view.innerHTML = '<div class="hz">' + tqSwitch("p") + '<p class="hint">تعذّر تحميل البرنامج، تحقّق من الاتصال وحاول مرة أخرى.</p></div>'; tqSwitchBind(view); }
+      });
+      return;
+    }
+    var p = load("hzProg", null);
+    if (p && (p.st === "on" || p.st === "pause")) { HZS = null; hzHome(p); return; }
+    if (!HZS) HZS = hzDef();
+    hzSetup();
+  }
+
+  // ----- setup: the greeting, five questions, the summary -----
+  var HZ_Q = [null, ["كم تريد أن تحفظ؟", "جزء أو سورة أو مدى"], ["كم يومًا في الأسبوع يلزمك للحفظ؟", "اختر يومًا واحدًا على الأقل"], ["ما مقدار حفظك اليومي؟", "أو حدّد المدة وسأحسب لك الورد."],
+    ["كم ستراجع في كل مجلس؟", "ستُراجع ما حان موعد مراجعته فقط، والباقي وفق جدوله الزمني."], ["متى أذكّرك؟ وما نسبة الإتقان؟", "التذكير ونسبة الإتقان"]];
+  function hzSetup() {
+    var z = HZS, st = z.step, n = +st.slice(1) || 0, card, body;
+    if (st === "hello") { card = "<b>السلام عليكم ورحمة الله وبركاته، كيف حالك؟</b>"; body = '<button type="button" class="hz-btn block" data-a="go" data-v="hello2">بخير، والحمد لله</button>'; }
+    else if (st === "hello2") { card = "<b>بارك الله فيك، سأطرح عليك خمسة أسئلة لنضع خطة حفظك.</b>"; body = '<button type="button" class="hz-btn block" data-a="go" data-v="q1">ابدأ</button>'; }
+    else if (st === "sum") { card = "<b>ملخص خطتك</b>"; body = hzSum(); }
+    else {
+      var dots = ""; for (var i = 1; i <= 5; i++) dots += '<i class="hz-dot' + (i === n ? " on" : i < n ? " pass" : "") + '"></i>';
+      card = "<b>" + HZ_Q[n][0] + "</b><small>" + HZ_Q[n][1] + '</small><div class="hz-qmeta"><span class="hz-dots" aria-hidden="true">' + dots + "</span><span>السؤال " + ar(n) + " من " + ar(5) + "</span></div>";
+      body = hzQ(n);
+    }
+    hzMount('<div class="hz-split"><div class="hz-scene"><svg viewBox="0 -130 360 306" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/></svg><div class="hz-qcard" role="status" tabindex="-1">' + card + '</div></div><div class="hz-panel">' + body + "</div></div>");
+  }
+  function hzNavBar(n, nextOk) {
+    return '<div class="hz-nav"><button type="button" class="hz-btn ghost" data-a="go" data-v="' + (n === 1 ? "hello2" : "q" + (n - 1)) + '">رجوع</button><button type="button" class="hz-btn" data-a="go" data-v="' + (n === 5 ? "sum" : "q" + (n + 1)) + '"' + (nextOk === false ? " disabled" : "") + ">التالي</button></div>";
+  }
+  function hzQ(n) {
+    var z = HZS, c, h = "";
+    if (n === 1) {
+      c = hzCalc(z);
+      h += '<div class="hz-chips" role="group">' + [["juz", "جزء"], ["surah", "سورة"], ["range", "مدى"]].map(function (m) { return hzChip("mode", m[0], m[1], z.mode === m[0]); }).join("") + "</div>";
+      var sOpt = function (v) { return hzOpts(1, 114, v, function (i) { return ar(i) + ". " + Q.s[i - 1][0]; }); };
+      if (z.mode === "juz") h += '<select class="input" data-c="jz" aria-label="الجزء">' + hzOpts(1, 30, z.juz, function (i) { return "الجزء " + ar(i); }) + '</select><p class="hz-mute">المقترح: جزء عمّ</p>';
+      else if (z.mode === "surah") h += '<select class="input" data-c="su" aria-label="السورة">' + sOpt(z.s) + "</select>";
+      else {
+        var ay = function (s, v) { return hzOpts(1, Q.s[s - 1][3], v, function (i) { return "الآية " + ar(i); }); };
+        h += '<span class="hz-lbl">من</span><div class="hz-pair"><select class="input" data-c="f0" aria-label="من السورة">' + sOpt(z.f[0]) + '</select><select class="input" data-c="f1" aria-label="من الآية">' + ay(z.f[0], z.f[1]) + "</select></div>" +
+          '<span class="hz-lbl">إلى</span><div class="hz-pair"><select class="input" data-c="t0" aria-label="إلى السورة">' + sOpt(z.t[0]) + '</select><select class="input" data-c="t1" aria-label="إلى الآية">' + ay(z.t[0], z.t[1]) + "</select></div>";
+      }
+      h += '<div class="hz-info">' + (hzEn() ? "Size: about " + hzPortion(c.totalPages || 0) : "الحجم: نحو " + hzPortion(c.totalPages || 0));
+      if (c.memoPages > 0.125) h += "<br>" + (hzEn() ? "You have already memorised " + hzPortion(c.memoPages) + " of it; you will start after that." : "حفظتَ منه " + hzPortion(c.memoPages) + "، وستبدأ مما بعده.");
+      h += "<br><b>" + (c.pages > 0 ? (hzEn() ? "Left to memorise: " + hzPortion(c.pages) : "المتبقي للحفظ: " + hzPortion(c.pages)) : "كل هذا المقدار محفوظ عندك، اختر مقدارًا آخر.") + "</b></div>";
+      return h + '<div class="hz-nav"><button type="button" class="hz-btn ghost" data-a="go" data-v="hello2">رجوع</button><button type="button" class="hz-btn" data-a="go" data-v="q2"' + (c.pages > 0 ? "" : " disabled") + '>التالي</button></div>' +
+        '<button type="button" class="hz-btn ghost block hz-sugg" data-a="sugg">ابدأ بالمقترح</button>';
+    }
+    if (n === 2) {
+      h += '<div class="hz-days" role="group">' + HZ_ORDER.map(function (d) { return hzChip("day", d, HZ_WD[d], z.days.indexOf(d) >= 0, "day"); }).join("") + "</div>" +
+        '<div class="hz-info">' + (hzEn() ? z.days.length + (z.days.length === 1 ? " day" : " days") + " a week" : hzCnt(z.days.length, "day") + " في الأسبوع") + "</div>";
+      if (hzFlash === "oneDay") h += '<div class="hz-note warn" role="alert">يوم واحد على الأقل.</div>';
+      return h + hzNavBar(2);
+    }
+    if (n === 3) {
+      c = hzCalc(z);
+      h += '<div class="hz-chips" role="group">' + hzChip("by", "ward", "حدّد الورد اليومي", z.by === "ward") + hzChip("by", "weeks", "حدّد مدة الخطة", z.by === "weeks") + "</div>";
+      if (z.by === "ward") {
+        h += '<div class="hz-chips" role="group">' + [0.25, 0.5, 1, 1.5, 2].map(function (w) { return hzChip("ward", w, hzPortion(w), z.ward === w); }).join("") + "</div>" +
+          '<div class="hz-info" aria-live="polite">' + (hzEn() ? hzCnt(c.majalis, "majlis") + ", about " + hzWeeks(c.weeks) + " · expected completion " + hzFmt(c.end) : hzCnt(c.majalis, "majlis") + "، نحو " + hzWeeks(c.weeks) + "، الختم المتوقع " + hzFmt(c.end)) + "</div>";
+      } else {
+        h += '<div class="hz-stepper"><button type="button" class="hz-btn ghost" data-a="wk" data-v="-1" aria-label="أنقص" ' + (z.weeks <= 1 ? "disabled" : "") + '>−</button><output aria-live="polite">' + hzCnt(z.weeks, "week") + '</output><button type="button" class="hz-btn ghost" data-a="wk" data-v="1" aria-label="زِد" ' + (z.weeks >= 104 ? "disabled" : "") + ">+</button></div>";
+        if (c.out) h += '<div class="hz-note warn" role="alert">' + (c.out === "high" ? "الورد الناتج أكثر من وجهين، وهو فوق الحدّ الأعلى. غيّر المدة." : "الورد الناتج أقل من ربع وجه، وهو دون الحدّ الأدنى. غيّر المدة.") + "</div>";
+        else h += '<div class="hz-info" aria-live="polite">' + (hzEn() ? "Resulting portion: " + hzPortion(c.ward) + " per session · " + hzCnt(c.majalis, "majlis") + " · expected completion " + hzFmt(c.end) : "الورد الناتج: " + hzPortion(c.ward) + " في المجلس، " + hzCnt(c.majalis, "majlis") + "، الختم المتوقع " + hzFmt(c.end)) + "</div>";
+      }
+      return h + hzNavBar(3, !c.out);
+    }
+    if (n === 4) {
+      h += '<div class="hz-chips" role="group">' + [["ربع جزء", 0.25], ["نصف جزء", 0.5], ["جزء كامل", 1]].map(function (x) { return hzChip("rev", x[1], x[0], z.rev === x[1]); }).join("") + '</div><div class="hz-info">ستُراجع ما حان موعد مراجعته فقط، والباقي في موعده.</div>';
+      return h + hzNavBar(4);
+    }
+    h += '<span class="hz-lbl">التذكير</span><div class="hz-chips" role="group">' + [["بعد الفجر بساعة", "fajr"], ["7:00", "07"], ["بلا تذكير", "none"]].map(function (x) { return hzChip("rem", x[1], x[0], z.rem === x[1]); }).join("") + "</div>" +
+      '<span class="hz-lbl">نسبة الإتقان</span><div class="hz-chips" role="group">' + [80, 85, 90, 95].map(function (v) { return hzChip("pass", v, v + "%", z.pass === v); }).join("") + "</div>" +
+      '<div class="hz-info">' + "لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان " + z.pass + "% أو أكثر." + "</div>";
+    if (z.pass > 90) h += '<div class="hz-note warn" role="alert">التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من 90.</div>';
+    return h + hzNavBar(5);
+  }
+  function hzTips() {
+    return '<div class="hz-tips" role="region" aria-label="نصائح لتسميع أدق"><b>نصائح لتسميع أدق</b><ul><li>اقرأ في مكان هادئ وابتعد عن الضوضاء.</li><li>اجعل الهاتف على مسافة 30 سم تقريبًا من فمك، ولا تغطِّ الميكروفون بيدك.</li>' +
+      "<li>اقرأ بصوت واضح وسرعة معتدلة، ودون سكوت طويل في منتصف الآية.</li><li>إذا كان التصحيح خاطئًا في كلمة قرأتها صحيحة، فاضغط على «قرأت بشكل صحيح».</li></ul>" +
+      '<div class="hz-row"><button type="button" class="hz-btn ghost sm" data-a="mic">جرّب الميكروفون</button><button type="button" class="hz-btn sm" data-a="tipsok">فهمت</button></div><p class="hz-heard" id="hzMicOut" role="status"></p></div>';
+  }
+  function hzPlanLine(label, ward, days, end) {   // «من سورة النبأ إلى الناس: نصف وجه في كل مجلس، 5 أيام في الأسبوع، الختم المتوقع …»
+    return label + ": " + (hzEn() ? hzPortion(ward) + " per session, " + days + (days === 1 ? " day" : " days") + " a week, expected completion " + hzFmt(end) + "."
+      : hzPortion(ward) + " في كل مجلس، " + hzCnt(days, "day") + " في الأسبوع، الختم المتوقع " + hzFmt(end) + ".");
+  }
+  function hzSum() {
+    var z = HZS, c = hzCalc(z), r = hzAmount(z), v = hzVoice(), t0 = hzTodayN(), si = t0, h;
+    while (z.days.indexOf(HZP.dow(si)) < 0) si++;
+    h = '<p class="hz-big">' + hzPlanLine(hzLabel(r.from, r.to), c.ward, z.days.length, c.end) + "</p><h2>فحص التسميع بالصوت</h2>";
+    if (v === "mic") h += '<div class="hz-note warn" role="alert"><b>البرنامج يحتاج إلى الميكروفون</b><br>التلقين البسيط يبقى متاحًا.</div><button type="button" class="hz-btn ghost block" data-a="simple">افتح التلقين البسيط</button>';
+    else if (v === "model") h += '<div class="hz-note warn" role="alert">حمّل نموذج التسميع أولًا؛ لا تبدأ الخطة قبله.</div><button type="button" class="hz-btn block" data-a="dl">تحميل النموذج</button>';
+    else h += '<div class="hz-note ok">النموذج جاهز والميكروفون متاح.</div>';
+    if (v !== "mic" && (!load("hzTips", 0) || hzTipsOpen)) h += hzTips();
+    var now = si === t0, st = hzEn() ? (now ? "Start now: " + hzPortion(c.ward) + " today" : "Start: first session on " + hzWd(si)) : now ? "ابدأ الآن: " + hzPortion(c.ward) + " اليوم" : "ابدأ: أول مجلس يوم " + hzWd(si);
+    return h + '<div class="hz-nav"><button type="button" class="hz-btn ghost" data-a="go" data-v="q5">رجوع</button><button type="button" class="hz-btn" data-a="start"' + (v ? " disabled" : "") + ">" + st + "</button></div>";
+  }
+  function hzWatchModel() {   // the summary refreshes by itself when the model download finishes
+    clearInterval(hzWatch); var t = Date.now();
+    hzWatch = setInterval(function () {
+      if (!hzOnHash() || !HZS || HZS.step !== "sum" || Date.now() - t > 6e5) return clearInterval(hzWatch);
+      if (hzVoice() !== "model") { clearInterval(hzWatch); hzSetup(); }
+    }, 1500);
+  }
+  function hzChg(c, v) {
+    var z = HZS;
+    if (c === "jz") z.juz = v; else if (c === "su") z.s = v;
+    else if (c === "f0") z.f = [v, 1]; else if (c === "f1") z.f[1] = v;
+    else if (c === "t0") z.t = [v, Q.s[v - 1][3]]; else if (c === "t1") z.t[1] = v;
+    if (z.f[0] > z.t[0] || (z.f[0] === z.t[0] && z.f[1] > z.t[1])) { if (c.charAt(0) === "t") z.f = z.t.slice(); else z.t = z.f.slice(); }   // «من» never after «إلى»
+    hzSetup();
+  }
+  function hzAct(a, v, el) {
+    var z = HZS, p;
+    if (a === "plan") { hzPlanOpen = !hzPlanOpen; return hzHome(load("hzProg", null)); }
+    if (a === "end") return askYes("إنهاء الخطة؟ ستبقى نتائجك في خريطة الحفظ والمراجعة.", function () { save("hzProg", HZP.end(load("hzProg", null))); hzPlanOpen = false; HZS = null; showHzProg(); }, "إنهاء الخطة", true);
+    if (a === "tipst") { hzTipsOpen = !hzTipsOpen; return hzHome(load("hzProg", null)); }
+    if (a === "mic") return micTest(document.getElementById("hzMicOut"), el);
+    if (a === "tipsok") { save("hzTips", 1); hzTipsOpen = false; return z ? hzSetup() : hzHome(load("hzProg", null)); }
+    if (a === "simple") { save("tqMode", "s"); return hzGo("#/talqin"); }
+    if (!z) return;
+    if (a === "go") { z.step = v; hzFlash = ""; hzSetup(); window.scrollTo(0, 0); var qc = view.querySelector(".hz-qcard"); if (qc) qc.focus({ preventScroll: true }); if (v === "sum") hzWatchModel(); return; }
+    if (a === "mode") z.mode = v;
+    else if (a === "sugg") { var k = z.known; HZS = z = hzDef(); z.known = k; z.step = hzCalc(z).pages > 0 ? "sum" : "q1"; if (z.step === "sum") hzWatchModel(); }
+    else if (a === "day") { var d = +v, i = z.days.indexOf(d); if (i >= 0) { if (z.days.length === 1) { hzFlash = "oneDay"; return hzSetup(); } z.days.splice(i, 1); } else z.days.push(d); hzFlash = ""; }
+    else if (a === "by") z.by = v;
+    else if (a === "ward") z.ward = +v;
+    else if (a === "wk") z.weeks = Math.max(1, Math.min(104, z.weeks + +v));
+    else if (a === "rev") z.rev = +v;
+    else if (a === "rem") z.rem = v;
+    else if (a === "pass") z.pass = +v;
+    else if (a === "dl") { micGate(function () { hzSetup(); }); hzWatchModel(); return; }
+    else if (a === "start") return hzStart();
+    hzSetup();
+  }
+  function hzStart() {
+    var z = HZS, r = hzAmount(z), cfg = { from: r.from, to: r.to, days: z.days.slice(), rev: z.rev, pass: z.pass, rem: z.rem, known: z.known || hzKnown() };
+    if (z.by === "weeks") cfg.weeks = z.weeks; else cfg.ward = z.ward;
+    var p = HZP.create(cfg, window.ED_KFGQPC.p, hzTodayN());
+    if (p.err) return toast(hzEn() ? "The plan cannot be built, change the answers" : "تعذّر بناء الخطة، عدّل الإجابات");
+    save("hzProg", p); save("tqMode", "p"); HZS = null; hzHome(p);   // from now #/talqin opens the majlis
+  }
+
+  // ----- the majlis home: the compact scene, the status line, the stations (read-only until C4) -----
+  function hzPortionRange(w) {
+    var a = w.a.split(":"), b = w.b.split(":"), n = function (x) { return hzEn() ? x : ar(x); };
+    return hzSn(+a[0]) + " " + n(a[1]) + (w.a === w.b ? "" : a[0] === b[0] ? "–" + n(b[1]) : " – " + hzSn(+b[0]) + " " + n(b[1]));
+  }
+  function hzHome(p) {
+    var pg = window.ED_KFGQPC.p, known = hzKnown(), t0 = hzTodayN(), c = p.cur ? HZP.calc({ from: p.cur, to: p.to }, pg, "ward", p.ward, p.days, { known: known }) : { majalis: 0 },
+      N = (p.nMaj || 0) + (c.majalis || 0), n = Math.min(N, (p.nMaj || 0) + 1), end = p.cur ? HZP.endDate(p, t0, pg, known) : null, w = p.cur ? HZP.nextWard(p, pg, known) : null,
+      nx = Math.max(t0, HZP.toDay(p.start)), h;
+    while (p.days.indexOf(HZP.dow(nx)) < 0) nx++;
+    var today = nx === t0, r = { from: p.from, to: p.to };
+    var st = function (cls, ic, name, sub) { return '<li class="hz-st ' + cls + '"><span class="hz-sth"><span class="hz-ico">' + ic + "</span><b>" + name + "</b></span>" + (sub ? '<span class="hz-tag">' + sub + "</span>" : "") + "</li>"; };
+    h = '<div class="hz-home"><div class="hz-side"><div class="hz-hdr"><svg class="hz-sc-s" viewBox="124 22 112 126" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/></svg>' +
+      '<svg class="hz-sc-w" viewBox="0 0 360 176" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/></svg><div class="hz-t">';
+    if (!p.cur) h += "<b>ختمتَ المقدار كله. بارك الله لك فيه.</b>";
+    else h += "<b>" + (hzEn() ? "Portion " + n + " of " + N + " · Expected completion " : "الورد " + ar(n) + " من " + ar(N) + "، الختم المتوقع ") + hzFmt(end) + "</b>";
+    h += '<span class="hz-mute">' + hzLabel(r.from, r.to) + '</span></div></div></div><div class="hz-main">';
+    if (p.st === "pause") h += '<div class="hz-note">الخطة موقوفة حاليًا.</div>';
+    else if (!today && p.cur) h += '<div class="hz-info">' + (hzEn() ? "Next session: " + hzWd(nx) + " · " + hzFmt(nx) : "المجلس القادم: " + hzWd(nx) + "، " + hzFmt(nx)) + "</div>";
+    h += '<ol class="hz-sts">' + st("", HZ_IC.dot, "الورد الجديد: تلقين", w ? hzPortionRange(w) : "") + st("locked", HZ_IC.lock, "تسميع الورد", "تُفتح بعد المحطة السابقة") +
+      st("locked", HZ_IC.lock, "المراجعة", "تُفتح بعد المحطة السابقة") + st("locked", HZ_IC.lock, "المتشابهات", "تُفتح بعد المحطة السابقة") + "</ol>" +
+      '<div class="hz-row"><button type="button" class="hz-btn ghost sm" data-a="plan" aria-expanded="' + hzPlanOpen + '">الخطة</button><button type="button" class="hz-btn ghost sm" data-a="tipst" aria-expanded="' + hzTipsOpen + '">نصائح الميكروفون</button></div>';
+    if (hzTipsOpen) h += hzTips();
+    if (hzPlanOpen) {
+      h += '<div class="hz-panel"><p class="hz-big">' + hzPlanLine(hzLabel(r.from, r.to), p.ward, p.days.length, end) + "</p>" +
+        '<p class="hz-mute">' + p.days.map(function (d) { return hzEn() ? HZ_WDE[d] : HZ_WD[d]; }).join(hzEn() ? ", " : "، ") + "</p>" +
+        '<p class="hz-mute"><span>' + (p.rem === "none" ? "بلا تذكير" : p.rem === "07" ? "7:00" : "بعد الفجر بساعة") + "</span> · <span>نسبة الإتقان " + p.pass + "%</span></p>" +
+        '<button type="button" class="hz-btn warn block" data-a="end">إنهاء الخطة</button></div>';
+    }
+    hzMount(h + "</div></div>");
   }
 
   // ---------- السبحة ----------
@@ -7419,6 +7730,8 @@
       showMutashTest();
     } else if (h === "#/students") {
       showStudents();
+    } else if (h === "#/talqin/p" || (h === "#/talqin" && load("tqMode", "s") === "p")) {
+      showHzProg();
     } else if ((m = h.match(/^#\/talqin(?:\/(\d+))?/))) {
       showTalqin(m[1] ? +m[1] : 0);
     } else if (h === "#/welcome") {

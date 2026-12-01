@@ -36,6 +36,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await go('#/talqin/112'); await grab('#/talqin'); await click('#tqSkip'); await grab('talqin 2'); await click('#tqHide'); await grab('talqin 3');
   await click('#tqText .ht-w'); await click('#tqDone'); await grab('talqin done');
   await click('#tqNext'); await click('#player button[data-c=dl]'); await grab('listen dialog'); await click('.ls-dlg [data-z="15"]'); await grab('player sleep');
+  // #32: the memorisation programme (switch, greeting, five questions, summary, majlis home with the plan panel and the tips card)
+  await p.evaluate(() => { window.ReciteBridge = window.ReciteBridge || { start() {}, stop() {}, setHints() {} }; localStorage.removeItem('q.hzTips'); });
+  await go('#/talqin/p'); await grab('#/talqin/p');
+  for (const s of ['hello2', 'q1', 'q2', 'q3', 'q4', 'q5', 'sum']) { await click('.hz [data-a=go][data-v=' + s + ']'); await grab('programme ' + s); }
+  await click('.hz [data-a=start]'); await grab('programme home'); await click('.hz [data-a=plan]'); await click('.hz [data-a=tipst]'); await grab('programme plan');
   await b.close();
   const list = Object.entries(seen).map(([t, w]) => ({ t, w }));
   require('fs').writeFileSync(__dirname + '/i18n-missing.json', JSON.stringify(list, null, 1));

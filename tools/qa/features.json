@@ -1395,20 +1395,71 @@
    "anchors": {
     "js": [
      "showTalqin",
-     "tqSteps"
+     "tqSteps",
+     "tqSwitch",
+     "tqSwitchBind"
     ],
     "keys": [
-     "q.talqin"
+     "q.talqin",
+     "q.tqMode"
     ],
     "java": [],
     "css": []
    },
    "ui_groups": [
-    "نسخة 5.17 (Sprint C)"
+    "نسخة 5.17 (Sprint C)",
+    "برنامج الحفظ"
    ],
    "phone": [],
    "risk": "med",
    "stable": true
+  },
+  {
+   "id": "hifz.programme",
+   "name_ar": "برنامج الحفظ",
+   "name_en": "Memorisation programme",
+   "area": "hifz",
+   "routes": [
+    "#/talqin/p"
+   ],
+   "anchors": {
+    "js": [
+     "showHzProg",
+     "hzSetup",
+     "hzQ",
+     "hzSum",
+     "hzHome",
+     "hzStart",
+     "hzAct",
+     "hzChg",
+     "hzCalc",
+     "hzKnown",
+     "hzVoice",
+     "hzSprite",
+     "hzTips",
+     "tqSwitch"
+    ],
+    "keys": [
+     "q.tqMode",
+     "q.hzProg",
+     "q.hzTips"
+    ],
+    "java": [],
+    "css": [
+     ".hz-seg",
+     ".hz-qcard",
+     ".hz-scene"
+    ],
+    "files": [
+     "web/hzprog.js"
+    ]
+   },
+   "ui_groups": [
+    "برنامج الحفظ"
+   ],
+   "phone": [],
+   "risk": "med",
+   "stable": false
   },
   {
    "id": "hifz.students",
