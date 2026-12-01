@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>برنامج الحفظ — prototype (#32 Phase 2)</title>
+<style>
+/* tokens copied from web/style.css (light + dark); extra: scene colours and one warning pair */
+:root{
+  --bg:#f2f3f6; --card:#ffffff; --text:#15201c; --muted:#5f6a65; --line:#d9d6cc;
+  --accent:#1e3a5f; --accent-ink:#ffffff; --soft:#e7edf5; --gold:#c09a2e; --gold-soft:#f7f0da; --quote:#0f6b4f;
+  --grad:linear-gradient(135deg,#122540 0%,#1e3a5f 55%,#2b5283 100%);
+  --shadow:0 1px 2px rgba(15,45,35,.05),0 6px 20px rgba(15,45,35,.07);
+  --warn:#9e3b33; --warn-soft:#f6e2df;
+  --cap:#a23a34; --turban:#ffffff; --turban-sh:#c9d3cf; --face:#e6d6c2;
+}
+:root[data-theme="dark"]{
+  --bg:#0b0f17; --card:#141a26; --text:#e8ebf1; --muted:#97a0ae; --line:#2b3547;
+  --accent:#6b9bd8; --soft:#16233a; --gold:#d6b15e; --gold-soft:#2c2716; --quote:#7fd1a4;
+  --grad:linear-gradient(135deg,#0f1e35 0%,#1e3a5f 60%,#2b5283 100%);
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.3);
+  --warn:#e58a80; --warn-soft:#331e1c;
+  --cap:#c2615a; --turban:#c9d2cf; --turban-sh:#8e9a96; --face:#8a7a68;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 "Noto Naskh Arabic","Segoe UI",Tahoma,system-ui,sans-serif;overflow-wrap:anywhere}
+.wrap{max-width:920px;margin:0 auto;padding:10px 12px 56px}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1{font-size:21px;margin:6px 0 10px;line-height:1.3}
+h2{font-size:17px;margin:0 0 6px;line-height:1.4}
+p{margin:0 0 8px}
+.mute{color:var(--muted)}
+
+/* prototype controls: deliberately outside the app look */
+.tb{direction:ltr;text-align:left;border:2px dashed var(--muted);border-radius:12px;padding:6px 10px 8px;margin-bottom:12px;font:12px/1.4 system-ui,sans-serif;background:var(--card)}
+.tb summary{cursor:pointer;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);min-height:28px;display:flex;align-items:center}
+.tb .row{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tb button{min-height:32px;padding:3px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font:12px system-ui,sans-serif}
+.tb button[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.tb .day{margin-left:auto;color:var(--muted);align-self:center}
+
+/* app chrome */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);padding:4px;border-radius:14px;margin-bottom:12px}
+.seg button{min-height:44px;border:0;border-radius:11px;background:transparent;cursor:pointer;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--grad);color:var(--accent-ink);box-shadow:0 2px 8px rgba(30,58,95,.3)}
+.btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:8px 18px;border:1px solid transparent;border-radius:14px;background:var(--grad);color:var(--accent-ink);font-weight:700;cursor:pointer;text-align:center}
+.btn.ghost{background:transparent;color:var(--accent);border-color:var(--accent)}
+:root[data-theme="dark"] .btn.ghost{color:var(--accent)}
+.btn.warn{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.btn.sm{min-height:40px;padding:4px 14px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.block{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.chip{min-height:44px;padding:6px 15px;border:1px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+:root[data-theme="dark"] .chip[aria-pressed="true"]{color:#0b0f17}
+.chip.day{border-radius:12px;min-width:84px}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:6px 0 10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow);min-width:0}
+.panel+.panel{margin-top:10px}
+.nav{display:flex;gap:10px;margin-top:12px}
+.nav .btn{flex:1}
+.info{background:var(--soft);border-radius:12px;padding:9px 12px;margin:8px 0;font-size:15px}
+.info b{font-weight:700}
+.note{border-radius:12px;padding:9px 12px;margin:8px 0;border:1px solid var(--line);background:var(--gold-soft);font-size:15px}
+.note.warn{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.tips{border:1px solid var(--accent);background:var(--soft);border-radius:12px;padding:9px 12px;margin:8px 0;font-size:15px}
+.tips b{display:block;margin-bottom:4px}
+.tips ul{margin:0;padding-inline-start:20px}
+.tips li{margin:3px 0;overflow-wrap:anywhere}
+.tips .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tips .row .btn{flex:1 1 120px}
+.tips .heard{margin:6px 0 0;font-weight:700;color:var(--accent)}
+.lnk{appearance:none;background:none;border:0;padding:6px 0;color:var(--accent);text-decoration:underline;font:inherit;font-size:14px;cursor:pointer;min-height:32px}
+.note.ok{background:var(--soft);border-color:var(--accent)}
+.lbl{display:block;font-weight:700;margin:8px 0 2px}
+select{max-width:100%;width:100%;min-height:46px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.stepper{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
+.stepper output{min-width:96px;text-align:center;font-weight:700;font-size:19px}
+.stepper .btn{min-width:46px;padding:0}
+.sim{border:1px dashed var(--muted);border-radius:12px;padding:8px 10px;margin-top:8px}
+.sim small{display:block;color:var(--muted);margin-bottom:6px}
+.sim .row{display:flex;gap:8px;flex-wrap:wrap}
+.placeholder{border:2px dashed var(--line);border-radius:16px;padding:42px 16px;text-align:center;color:var(--muted)}
+
+/* the majlis scene and the question card laid over it */
+.split{display:grid;gap:12px;min-width:0}
+.scene{position:relative;border-radius:16px;overflow:hidden;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.scene svg{display:block;width:100%;height:auto}
+.qcard{position:absolute;inset-block-start:8px;inset-inline-start:3%;inline-size:70%;background:var(--card);border:1.5px solid var(--accent);border-radius:14px;padding:8px 11px 7px;box-shadow:3px 3px 0 var(--soft);font-size:14px;line-height:1.5}
+.qcard b{display:block;font-size:14.5px}
+.qcard small{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:1px}
+.qcard::before,.qcard::after{content:"";position:absolute;inset-inline-end:26%;inline-size:18px;block-size:10px;clip-path:polygon(0 0,100% 0,50% 100%)}
+.qcard::before{inset-block-end:-10px;background:var(--accent)}
+.qcard::after{inset-block-end:-8px;inline-size:16px;margin-inline-end:1px;block-size:9px;background:var(--card);z-index:1}
+.qmeta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;font-size:11.5px;color:var(--muted)}
+.dots{display:flex;gap:6px}
+.dot{display:block;inline-size:8px;block-size:8px;border-radius:50%;background:var(--line)}
+.dot.pass{background:var(--accent);opacity:.55}.dot.on{background:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+
+/* today */
+.today{display:grid;gap:12px;min-width:0}
+.hdr{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 12px;box-shadow:var(--shadow)}
+.sc-s{block-size:56px;inline-size:auto;flex:none;border-radius:12px;background:var(--soft)}
+.sc-w{display:none}
+.hdr .t{min-width:0;font-size:15px;line-height:1.5}
+.hdr .t b{display:block}
+.pbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pbar b{font-size:19px}
+.stations{list-style:none;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+.st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.st.open{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.st.locked{opacity:.55}
+.st.fail{border-color:var(--warn)}
+.sth{display:flex;align-items:center;gap:10px}
+.sth b{flex:1;min-width:0}
+.ico{flex:none;inline-size:26px;block-size:26px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--accent)}
+.st.done .ico{background:var(--accent);color:var(--accent-ink)}
+.st.fail .ico{background:var(--warn-soft);color:var(--warn)}
+:root[data-theme="dark"] .st.done .ico{color:#0b0f17}
+.ico svg{inline-size:15px;block-size:15px}
+.tag{font-size:12.5px;color:var(--muted)}
+.stb{margin-top:8px}
+.bub{background:var(--soft);border-radius:12px;padding:8px 12px;margin:6px 0;font-size:15px}
+.bub.warn{background:var(--warn-soft);color:var(--warn)}
+.big{font-size:19px;font-weight:700}
+.prog{display:flex;gap:4px;margin:4px 0 8px}
+.prog i{flex:1;block-size:5px;border-radius:3px;background:var(--line)}
+.prog i.on{background:var(--accent)}
+.endwrap{text-align:center}
+.endwrap .sc-r{display:block;margin:0 auto;inline-size:100%;max-inline-size:340px;block-size:auto}
+.ring-t{font-size:22px;font-weight:700}
+.praise{font-size:18px;font-weight:700;margin:6px 0}
+#modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(5,10,18,.55);z-index:20;padding:16px}
+#modal.on{display:grid}
+.dlg{background:var(--card);border:2px solid var(--gold);border-radius:18px;padding:20px 18px;max-inline-size:340px;inline-size:100%;text-align:center;box-shadow:var(--shadow)}
+.dlg svg{inline-size:72px;block-size:72px}
+@media (min-width:768px){
+  .wrap{padding-top:16px}
+  .split{grid-template-columns:360px minmax(0,1fr);align-items:start}
+  .split .scene{position:sticky;inset-block-start:10px}
+  .today{grid-template-columns:300px minmax(0,1fr);align-items:start}
+  .today .side{position:sticky;inset-block-start:10px}
+  .hdr{flex-direction:column;align-items:stretch;padding:0 0 10px;overflow:hidden}
+  .sc-s{display:none}
+  .sc-w{display:block;inline-size:100%;block-size:auto}
+  .hdr .t{padding:0 14px}
+  .qcard{font-size:15px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .ringc{transition:stroke-dasharray .9s ease}
+  #modal.on .dlg{animation:pop .25s ease-out}
+  @keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <symbol id="stu" viewBox="0 0 40 46">
+    <ellipse cx="20" cy="43" rx="17" ry="3.5"/>
+    <path d="M5 43C5 29 11 22 20 22s15 7 15 21z"/>
+    <circle cx="20" cy="13" r="7.5"/>
+    <path d="M12.6 12a7.4 6.4 0 0 1 14.8 0z" fill="var(--turban)"/>
+  </symbol>
+  <symbol id="scn" viewBox="0 0 360 176">
+    <path d="M128 120V56Q128 16 180 10Q232 16 232 56v64" fill="none" stroke="var(--line)" stroke-width="2"/>
+    <path d="M180 0v9" stroke="var(--gold)" stroke-width="1.2"/>
+    <path d="M174 9h12l-2.5 7h-7z" fill="var(--gold)"/>
+    <ellipse cx="180" cy="140" rx="174" ry="30" fill="var(--soft)"/>
+    <ellipse cx="180" cy="140" rx="160" ry="24" fill="none" stroke="var(--card)" stroke-width="1.4" stroke-dasharray="2 6" opacity=".8"/>
+    <ellipse cx="180" cy="118" rx="46" ry="11" fill="var(--soft)" stroke="var(--muted)" stroke-width="1"/>
+    <path d="M150 118c0-31 11-48 30-48s30 17 30 48z" fill="var(--soft)" stroke="var(--muted)" stroke-width="1"/>
+    <path d="M150 118c0-29 9-45 22-48l-4 48zM210 118c0-29-9-45-22-48l4 48z" fill="var(--accent)"/>
+    <path d="M172 70h16l-8 16z" fill="var(--turban)" opacity=".9"/>
+    <ellipse cx="180" cy="57" rx="11" ry="12.5" fill="var(--face)"/>
+    <path d="M170.5 46c0-11 4.5-16 9.5-16s9.5 5 9.5 16z" fill="var(--cap)"/>
+    <circle cx="180" cy="30.5" r="1.8" fill="var(--cap)"/>
+    <path d="M164.5 52C164 42 171 37.5 180 37.5s16 4.5 15.5 14.5c-5.5 5.5-25.5 5.5-31 0z" fill="var(--turban-sh)"/>
+    <path d="M165 50c1-6 7-10 15-10.4 6-.2 11 1.4 14 4.9-8-1.3-16 .1-22.5 4.1-2.5 1.6-4.9 3-6.5 1.4z" fill="var(--turban)"/>
+    <path d="M195.2 49.8c-5.2-3.8-13.2-4-20.2-1.6-4 1.4-6.8 3.4-8.4 4.8 5.4 2 21.4 2 28.6-3.2z" fill="var(--turban)"/>
+    <path d="M164.8 51c6.2 4 24.2 4 30.4-.5.4 3.1-2.2 5.7-15.2 6.5-13-.8-15.5-3-15.2-6z" fill="var(--turban)"/>
+    <path d="M166.6 53c1.6-1.4 4.4-3.4 8.4-4.8M171.5 48.6c-2.2 1.4-4.6 2.6-6.1 1.8M165.5 53.6c6 3 23 3 29.4-1.6" fill="none" stroke="var(--turban-sh)" stroke-width=".9" stroke-linecap="round"/>
+    <path d="M173 42.2c4.4-1.8 10-2 15-.6" fill="none" stroke="var(--card)" stroke-width="1" stroke-linecap="round" opacity=".9"/>
+    <path d="M166 136l28-26M194 136l-28-26" stroke="var(--gold)" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M158 109l22 5 22-5v-8l-22 5-22-5z" fill="var(--card)" stroke="var(--accent)" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M180 106v8" stroke="var(--accent)" stroke-width="1"/>
+    <circle cx="160" cy="104" r="3.4" fill="var(--face)"/><circle cx="200" cy="104" r="3.4" fill="var(--face)"/>
+    <g fill="var(--muted)" opacity=".88">
+      <use href="#stu" x="26" y="104" width="30" height="35"/>
+      <use href="#stu" x="78" y="116" width="36" height="41"/>
+      <use href="#stu" x="246" y="116" width="36" height="41"/>
+      <use href="#stu" x="304" y="104" width="30" height="35"/>
+    </g>
+    <ellipse cx="180" cy="172" rx="26" ry="3.5" fill="var(--gold)" opacity=".35"/>
+    <use href="#stu" x="159" y="128" width="42" height="48" fill="var(--gold)"/>
+  </symbol>
+</defs></svg>
+
+<div class="wrap">
+  <details class="tb" open>
+    <summary>prototype controls</summary>
+    <div class="row">
+      <button data-a="tTheme" id="b-theme">theme: light</button>
+      <button data-a="tLang" id="b-lang">lang: AR</button>
+      <button data-a="tPlus">+1 day</button>
+      <button data-a="tSkip">skip a day (miss)</button>
+      <button data-a="tOver" id="b-over" aria-pressed="false">overdue units</button>
+      <button data-a="tPairs" id="b-pairs" aria-pressed="false">mutash pairs &lt;3</button>
+      <button data-a="tModel" id="b-model" aria-pressed="true">model downloaded</button>
+      <button data-a="tMic" id="b-mic" aria-pressed="true">mic available</button>
+      <button data-a="tReset">reset</button>
+      <span class="day" id="b-day"></span>
+    </div>
+  </details>
+  <h1 id="ttl"></h1>
+  <div class="seg" role="group">
+    <button data-a="tab" data-v="simple" id="s-simple"></button>
+    <button data-a="tab" data-v="prog" id="s-prog"></button>
+  </div>
+  <main id="app"></main>
+</div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mt"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const WD={ar:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],en:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']};
+const T={
+talqin:['التلقين','Talqin'],
+simple:['التلقين البسيط','Simple talqin'],
+prog:['برنامج الحفظ','Memorisation programme'],
+simpleNote:['شاشة التلقين الحالية كما هي بلا أي تغيير','The current talqin screen, unchanged'],
+majlis:['المجلس','The circle'],
+plan:['الخطة','Plan'],
+hello:['السلام عليكم ورحمة الله وبركاته، كيف حالك؟','Peace be upon you, and God\'s mercy and blessings. How are you?'],
+helloReply:['بخير، والحمد لله','Well, praise be to God'],
+hello2:['بارك الله فيك، سأطرح عليك خمسة أسئلة لنضع خطة حفظك.','May God bless you. I will ask you five questions to set your memorisation plan.'],
+begin:['ابدأ','Begin'],
+next:['التالي','Next'],back:['رجوع','Back'],
+qn:['السؤال {0} من {1}','Question {0} of {1}'],
+q1:['كم تريد أن تحفظ؟','How much do you want to memorise?'],
+h1:['جزء أو سورة أو مدى',"A juz', a surah, or a range"],
+q2:['كم يومًا في الأسبوع يلزمك للحفظ؟','How many days a week do you need for memorisation?'],
+h2:['اختر يومًا واحدًا على الأقل','Choose at least one day'],
+q3:['ما مقدار حفظك اليومي؟','What is your daily memorisation portion?'],
+h3:['أو حدّد المدة وسأحسب لك الورد.','Or set the plan length and I will work out the daily portion.'],
+q4:['كم ستراجع في كل مجلس؟','How much will you review each session?'],
+h4:['ستُراجع ما حان موعد مراجعته فقط، والباقي وفق جدوله الزمني.','You will review only what is due; the rest follows its schedule.'],
+q5:['متى أذكّرك؟ وما نسبة الإتقان؟','When should I remind you, and what mastery level?'],
+h5:['التذكير ونسبة الإتقان','Reminder and mastery level'],
+mJuz:['جزء','Juz\''],mSurah:['سورة','Surah'],mRange:['مدى','Range'],
+sugg:['المقترح: جزء عمّ',"Suggested: Juz' 'Amma"],
+from:['من','From'],to:['إلى','To'],
+size:['الحجم: نحو {0}','Size: about {0}'],
+memo:['حفظتَ منه {0}، وستبدأ مما بعده.','You have already memorised {0} of it; you will start after that.'],
+left:['المتبقي للحفظ: {0}','Left to memorise: {0}'],
+startSugg:['ابدأ بالمقترح','Start with the suggested plan'],
+daysN:['{0} في الأسبوع','{0} a week'],
+oneDay:['يوم واحد على الأقل.','At least one day.'],
+byWard:['حدّد الورد اليومي','Set the daily portion'],byWeeks:['حدّد مدة الخطة','Set the plan length'],
+pg:['وجه','page'],
+calcWard:['{0}، نحو {1} · الختم المتوقع {2}','{0}, about {1} · expected completion {2}'],
+calcWeeks:['الورد الناتج: {0} في المجلس · {1} · الختم المتوقع {2}','Resulting portion: {0} per session · {1} · expected completion {2}'],
+outLow:['الورد الناتج أقل من ربع وجه، وهو دون الحدّ الأدنى. غيّر المدة.','The resulting portion is below a quarter of a page, the minimum. Change the length.'],
+outHigh:['الورد الناتج أكثر من وجهين، وهو فوق الحدّ الأعلى. غيّر المدة.','The resulting portion is above two pages, the maximum. Change the length.'],
+r1:['ربع جزء',"A quarter juz'"],r2:['نصف جزء',"Half a juz'"],r3:['جزء كامل',"A full juz'"],
+rem:['التذكير','Reminder'],
+rFajr:['بعد الفجر بساعة','One hour after Fajr'],r7:['7:00','7:00'],rNone:['بلا تذكير','No reminder'],
+mast:['نسبة الإتقان','Mastery level'],
+mastLine:['لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان {0}% أو أكثر.','You will not move to the next portion until you recite this one at {0}% or more.'],
+mastWarn:['التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من 90.','The marking is automatic and may err, so we do not recommend more than 90.'],
+sumTitle:['ملخص خطتك','Your plan'],
+sumLine:['{0}: {1} في كل مجلس، {2} في الأسبوع، الختم المتوقع {3}.','{0}: {1} per session, {2} a week, expected completion {3}.'],
+voice:['فحص التسميع بالصوت','Voice check'],
+tipsT:['نصائح لتسميع أدق','Tips for more accurate recitation'],
+tip1:['اقرأ في مكان هادئ وابتعد عن الضوضاء.','Recite in a quiet place and keep away from noise.'],
+tip2:['اجعل الهاتف على مسافة 30 سم تقريبًا من فمك، ولا تغطِّ الميكروفون بيدك.','Keep the phone about 30 cm from your mouth, and do not cover the microphone with your hand.'],
+tip3:['اقرأ بصوت واضح وسرعة معتدلة، ودون سكوت طويل في منتصف الآية.','Recite clearly at a moderate pace, without long pauses in the middle of a verse.'],
+tip4:['إذا كان التصحيح خاطئًا في كلمة قرأتها صحيحة، فاضغط على «قرأت بشكل صحيح».','If the correction is wrong for a word you read correctly, tap “I read it correctly”.'],
+micTest:['جرّب الميكروفون','Test the microphone'],
+micHeard:['يسمعك التطبيق بوضوح.','The app hears you clearly.'],
+gotIt:['فهمت','Got it'],
+tipsLink:['نصائح الميكروفون','Microphone tips'],
+voiceOk:['النموذج جاهز والميكروفون متاح.','The model is ready and the microphone is available.'],
+noModel:['حمّل نموذج التسميع أولًا؛ لا تبدأ الخطة قبله.','Download the recitation model first; the plan cannot start before it.'],
+dlModel:['تحميل النموذج','Download the model'],
+noMic:['البرنامج يحتاج إلى الميكروفون','The programme needs the microphone'],
+noMicSub:['التلقين البسيط يبقى متاحًا.','Simple talqin stays available.'],
+openSimple:['افتح التلقين البسيط','Open simple talqin'],
+startNow:['ابدأ الآن: {0} اليوم','Start now: {0} today'],
+startLater:['ابدأ: أول مجلس يوم {0}','Start: first session on {0}'],
+today:['مجلس اليوم','Today\'s session'],
+status:['الورد {0} من {1} · الختم المتوقع {2}','Portion {0} of {1} · Expected completion {2}'],
+streak:['السلسلة: {0}','Streak: {0}'],
+stGate:['البوابة: اختبار عشوائي','Gate: random test'],
+stTq:['الورد الجديد: تلقين','New portion: talqin'],
+stRec:['تسميع الورد','Recite the portion'],
+stRev:['المراجعة','Review'],
+stMut:['المتشابهات','Similar verses'],
+portion:['ورد اليوم: {0}','Today\'s portion: {0}'],
+halfNote:['الورد نصف المعتاد بعد الغياب (بقي {0}).','The portion is halved after the absence ({0} left).'],
+listen:['اسمع ({0} من {1})','Listen ({0} of {1})'],
+read:['اقرأ','Read'],recite:['سمّع','Recite'],
+tagDone:['تم','Done'],tagLock:['تُفتح بعد المحطة السابقة','Opens after the previous step'],tagClosed:['أُغلق لليوم','Closed for today'],tagSkip:['تُتخطّى','Skipped'],
+attempt:['محاولة {0} من {1}','Attempt {0} of {1}'],
+recBtn:['سمّع الورد (محاولة {0} من {1})','Recite the portion (attempt {0} of {1})'],
+mockHint:['نتيجة تجريبية: محاكاة تصحيح النموذج','Mock result: simulating the model\'s marking'],
+sim:['محاكاة {0}%','Simulate {0}%'],
+failMsg:['{0}%: لم تبلغ {1}%. أعد قراءة الورد نظرًا ثم سمّعه. بقي لك {2} اليوم.','{0}%: below {1}%. Read the portion by sight, then recite it again. {2} left today.'],
+failClosed:['{0}%: لم تبلغ {1}%. أُغلق الورد لليوم، وغدًا نبدأ من الاستماع.','{0}%: below {1}%. The portion is closed for today; tomorrow we start from listening.'],
+passMsg:['{0}%: أحسنت، اجتزت الورد.','{0}%: well done, you passed the portion.'],
+readBtn:['اقرأ الورد نظرًا','Read the portion by sight'],
+readNote:['اقرأ الورد من المصحف أولًا، ثم تُفتح المحاولة التالية.','Read the portion from the mushaf first; then the next attempt opens.'],
+objBtn:['قرأت بشكل صحيح','I read it correctly'],
+objLeft:['الاعتراضات المتبقية: {0}','Objections left: {0}'],
+halved:['رسبتَ في هذا الورد يومين متتاليين، فقسمناه إلى {0}، وتحرّك الختم المتوقع إلى {1}.','You did not pass this portion two days in a row, so it is halved to {0}; the expected completion moves to {1}.'],
+revDue:['مستحق: جزء عمّ، الربع 2 · جزء عمّ، الربع 5','Due: Juz\' \'Amma, quarter 2 · Juz\' \'Amma, quarter 5'],
+revBudget:['ميزانية المراجعة: {0}','Review budget: {0}'],
+revBtn:['ابدأ المراجعة','Start the review'],
+revDone:['تمت المراجعة.','Review done.'],
+mutBtn:['السؤال {0} من 3','Question {0} of 3'],
+mutSkip:['أزواج المتشابهات في محفوظك أقل من 3.','Fewer than 3 similar-verse pairs in what you have memorised.'],
+mutMsg:['3 أسئلة من المتشابهات في محفوظك.','3 questions on similar verses from what you have memorised.'],
+gateMiss1:['غبت عن مجلس {0}.','You missed the {0} session.'],
+gateMissN:['غبت عن {0}.','You missed {0}.'],
+gateSay:['قبل الجديد، أسمعني ثلاثة مواضع مما حفظت. إتقان {0}% يفتح ورد اليوم.','Before new memorisation, recite three passages you have memorised. {0}% opens today\'s portion.'],
+gateFailNote:['إن لم تجتز: مجلس اليوم مراجعة فقط، وغدًا محاولة جديدة.','If you do not pass: today is review only, and tomorrow brings a new attempt.'],
+gateStart:['ابدأ الاختبار العشوائي','Start the random test'],
+gatePass:['{0}%: فُتحت البوابة، وورد اليوم لك.','{0}%: the gate is open, and today\'s portion is yours.'],
+gateFail:['{0}%: لم تبلغ {1}%. مجلس اليوم مراجعة فقط، والبوابة تتكرر غدًا.','{0}%: below {1}%. Today is review only, and the gate repeats tomorrow.'],
+gateHalf:['ومع الغياب يكون الورد نصفًا في المجلسين التاليين.','Because of the absence, the portion is halved for the next two sessions.'],
+passage:['الموضع {0}: {1}','Passage {0}: {1}'],
+noNew:['لا جديد اليوم: راجِع ما حان موعده أولًا.','No new portion today: review what is due first.'],
+noNewWhy:['تأخرت {0} وحدات أكثر من 3 أيام. يُفتح الجديد حين ينزل العدد تحت 6.','{0} units are more than 3 days overdue. New portions reopen when the count falls below 6.'],
+absent:['غبت عن المجلس مدة {0}، فتوقفت الخطة من تلقاء نفسها ولا تذكيرات تلاحقك.','You have been away for {0}, so the plan paused itself and no reminders will chase you.'],
+contAs:['نكمل كما كنا','Continue as we were'],adjust:['نعدّل الخطة','Adjust the plan'],
+bothGate:['كلاهما يبدأ بالبوابة.','Both begin with the gate.'],
+offDay:['لا حفظ اليوم. إن شئت راجِع.','No memorisation today. Review if you wish.'],
+offRev:['راجِع الآن','Review now'],
+offDone:['تمت مراجعتك الاختيارية، ولا شيء يُحتسب ضدك.','Optional review done; nothing counts against you.'],
+nextWird:['الورد التالي: {0}','Next portion: {0}'],
+startsOn:['تبدأ الخطة يوم {0}.','The plan starts on {0}.'],
+endTitle:['انتهى المجلس','Session complete'],
+ringCap:['المجتاز: {0} من {1}','Passed: {0} of {1}'],
+pFirst:['من أول محاولة بإتقان {0}%.','On the first attempt, at {0}%.'],
+pLater:['اجتزت الورد في المحاولة {0} بإتقان {1}%.','You passed the portion on attempt {0}, at {1}%.'],
+pGate:['رجعتَ بعد غياب واجتزت البوابة.','You came back after an absence and passed the gate.'],
+pRev:['راجعتَ ما حان موعده، والباقي في موعده.','You reviewed what was due; the rest stays on its schedule.'],
+pGateFail:['أتممتَ المراجعة، وغدًا محاولة جديدة للبوابة.','You finished the review, and tomorrow is a new try at the gate.'],
+pClosed:['أُغلق الورد اليوم، وسنعيده غدًا بإذن الله.','The portion is closed today; we will return to it tomorrow, God willing.'],
+doneAll:['ختمتَ المقدار كله. بارك الله لك فيه.','You have completed the whole amount. May God bless it for you.'],
+breakOn:['أنت في إجازة حتى {0}. لا تذكيرات ولا عقوبات، والسلسلة مجمّدة.','You are on a break until {0}. No reminders, no penalties; your streak is frozen.'],
+breakEnd:['إنهاء الإجازة مبكرًا','End the break early'],
+ended:['انتهت الخطة، ونتائجك محفوظة في خريطة الحفظ والمراجعة.','The plan has ended, and your results are kept in the memorisation map and reviews.'],
+newPlan:['ابدأ خطة جديدة','Start a new plan'],
+bTitle:['وسام جديد','New badge'],bClose:['إغلاق','Close'],
+b_p1:['أول ورد','First portion'],b_p7:['سبعة مجالس متتالية','Seven sessions in a row'],b_p30:['ثلاثون مجلسًا','Thirty sessions'],b_pq:['عشرة أوراد من أول محاولة','Ten portions on the first attempt at 95% or more'],b_pend:['ختم المقدار','Amount completed'],
+pBreak:['إجازة','Break'],pStartBreak:['ابدأ الإجازة','Start the break'],
+pBreakNote:['لا عقوبات، وتتوقف التذكيرات، وتتجمد السلسلة. العودة من إجازة أطول من 3 أيام تبدأ بالبوابة.','No penalties, reminders stop, and your streak is frozen. Returning from a break longer than 3 days starts with the gate.'],
+pEdit:['عدّل الخطة','Edit the plan'],
+eDays:['أيام الحفظ','Memorisation days'],eWard:['الورد في المجلس','Portion per session'],eRev:['المراجعة','Review'],
+eNew:['الختم المتوقع بعد التعديل: {0}','Expected completion after the edit: {0}'],
+eSave:['احفظ التعديل','Save the edit'],
+eApply:['يُطبَّق من المجلس التالي، لا على مجلس بدأ.','Applies from the next session, not to one already started.'],
+eSaved:['حُفظ التعديل، ويبدأ من المجلس التالي. الختم المتوقع {0}.','Saved; it starts from the next session. Expected completion {0}.'],
+mastNow:['نسبة الإتقان الحالية: {0}%','Current mastery level: {0}%'],
+mastRule:['الرفع في أي وقت، والخفض مرة كل 7 أيام، ولا يقل عن 80.','Raise any time; lower once every 7 days, never below 80.'],
+mastUp:['رُفعت النسبة إلى {0}%.','Raised to {0}%.'],mastDown:['خُفضت النسبة إلى {0}%. الخفض التالي بعد 7 أيام.','Lowered to {0}%. The next lowering is possible in 7 days.'],
+cool:['لا يمكن خفض النسبة الآن. يُتاح الخفض بعد {0}.','You cannot lower the level now. Lowering opens again in {0}.'],
+pAmount:['المقدار','Amount'],
+widen:['وسّع المقدار (+ جزء تبارك)','Widen the amount (+ Juz\' Tabarak)'],
+narrow:['ضيّق المقدار (− 5 أوجه)','Narrow the amount (− 5 pages)'],
+narrowAsk:['سيصغر المقدار ويتحرك تاريخ الختم. ما حُفظ خارجه يبقى في سجل الحفظ والخريطة.','The amount will shrink and the completion date will move. What you memorised outside it stays in your record and the map.'],
+narrowOk:['تأكيد التضييق','Confirm narrowing'],cancel:['إلغاء','Cancel'],
+widened:['وُسّع المقدار. الختم المتوقع {0}.','Amount widened. Expected completion {0}.'],
+narrowed:['ضُيّق المقدار. الختم المتوقع {0}.','Amount narrowed. Expected completion {0}.'],
+endPlan:['إنهاء الخطة','End the plan'],
+endAsk:['ستبقى نتائجك في خريطة الحفظ والمراجعة.','Your results stay in the memorisation map and reviews.'],
+endYes:['نعم، أنهِ الخطة','Yes, end the plan'],
+curDate:['الختم المتوقع الآن: {0}','Expected completion now: {0}'],
+};
+function t(k,...a){const v=T[k];if(!v)return k;return v[S.lang==='ar'?0:1].replace(/\{(\d)\}/g,(_,i)=>a[i]);}
+const JUZ=[{ar:'جزء عمّ',en:"Juz' 'Amma",p:23,memo:3},{ar:'جزء تبارك',en:"Juz' Tabarak",p:21,memo:0},{ar:'الجزء الأول',en:"Juz' 1",p:20,memo:0}];
+const SU=[['النبأ',"An-Naba'",1.5],['النازعات',"An-Nazi'at",1.5],['عبس','Abasa',1.25],['التكوير','At-Takwir',.75],['الانفطار','Al-Infitar',.5],['المطففين','Al-Mutaffifin',1.5],['الانشقاق','Al-Inshiqaq',.75],['البروج','Al-Buruj',.75],['الأعلى',"Al-A'la",.5],['الغاشية','Al-Ghashiyah',.75],['الفجر','Al-Fajr',1.25],['الشمس','Ash-Shams',.5]];
+const WARDS=[.25,.5,1,1.5,2];
+const REVS=[['r1',.25],['r2',.5],['r3',1]];
+const REMS=[['rFajr','fajr'],['r7','07'],['rNone','none']];
+const ORDER=[6,0,1,2,3,4,5];
+const L=()=>S.lang==='ar'?0:1;
+const UN={
+ day:{ar:{one:'يوم واحد',two:'يومان',twoO:'يومين',few:'أيام',many:'يومًا'},en:['day','days']},
+ majlis:{ar:{one:'مجلس واحد',two:'مجلسان',twoO:'مجلسين',few:'مجالس',many:'مجلسًا'},en:['session','sessions']},
+ week:{ar:{one:'أسبوع واحد',two:'أسبوعان',twoO:'أسبوعين',few:'أسابيع',many:'أسبوعًا'},en:['week','weeks']},
+ page:{ar:{one:'وجه واحد',two:'وجهان',twoO:'وجهين',few:'أوجه',many:'وجهًا'},en:['page','pages']},
+ attempt:{ar:{one:'محاولة واحدة',two:'محاولتان',twoO:'محاولتين',few:'محاولات',many:'محاولة'},en:['attempt','attempts']},
+ obj:{ar:{one:'اعتراض واحد',two:'اعتراضان',twoO:'اعتراضين',few:'اعتراضات',many:'اعتراضًا'},en:['objection','objections']}};
+/* Arabic number agreement: 1 and 2 as words, 3-10 digits + plural, 11+ digits + singular accusative; obl = genitive dual (after a preposition or noun) */
+function arCount(n,f,obl){return n===1?f.one:n===2?(obl?f.twoO:f.two):n<=10?n+' '+f.few:n+' '+f.many}
+function cnt(n,u,obl){const d=UN[u];return S.lang==='ar'?arCount(n,d.ar,obl):n+' '+d.en[n===1?0:1]}
+/* portion of pages in words (quarters) */
+function portionText(x){const q=Math.round(x*4),ar=S.lang==='ar';
+  if(q<=0)return ar?'لا شيء':'none';
+  const i=Math.floor(q/4),f=q%4;
+  if(ar){const fa=['','ربع','نصف','ثلاثة أرباع'][f];
+    if(!i)return fa+' وجه';
+    const it=i===1?'وجه':i===2?'وجهان':cnt(i,'page');
+    return fa?it+' و'+fa:it}
+  const fe=['','a quarter','a half','three quarters'][f];
+  if(!i)return f===3?'three quarters of a page':f===2?'half a page':'a quarter page';
+  if(i===1)return f?'a page and '+fe:'one page';
+  const num=i===2?'two':String(i);
+  return f?num+' and '+fe+' pages':num+' pages'}
+const pgs=portionText;
+/* weeks rounded to the nearest half, for "about N weeks" */
+function weeksTxt(x){const wk=Math.max(.5,Math.round(x*2)/2),i=Math.floor(wk),h=wk>i;
+  if(S.lang!=='ar')return wk+' '+(wk===1?'week':'weeks');
+  if(!h)return cnt(i,'week',1);
+  if(!i)return 'نصف أسبوع';
+  if(i===1)return 'أسبوع ونصف';
+  if(i===2)return 'أسبوعين ونصف';
+  return i<=10?i+' أسابيع ونصف':i+' أسبوعًا ونصف'}
+
+const S={micTipsSeen:false,micHeard:false,tipsOpen:false,lang:'ar',theme:'light',tab:'simple',screen:'setup',step:'intro',day:0,mock:{overdue:false,pairsLow:false,model:true,mic:true},
+  setup:null,prog:null,flash:null,confirm:null,edit:null,badgeQ:[],gate:null,breakLen:7,sim:false};
+function defSetup(){return{mode:'juz',juz:0,surah:0,from:0,to:2,days:[6,0,1,2,3],by:'ward',ward:.5,weeks:8,rev:.25,rem:'fajr',pass:85}}
+S.setup=defSetup();
+
+/* dates: day 0 = Tuesday 1 December 2026 */
+const dateOf=i=>new Date(2026,11,1+i);
+const dow=i=>dateOf(i).getDay();
+function fmtDate(i){const d=dateOf(i),ar=S.lang==='ar';let h='';
+  try{h=new Intl.DateTimeFormat(ar?'ar-SA-u-ca-islamic-umalqura-nu-latn':'en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d)}catch(e){}
+  const g=new Intl.DateTimeFormat(ar?'ar-u-nu-latn':'en',{day:'numeric',month:'short',year:'numeric'}).format(d);
+  return `<bdi>${h?h+' ('+g+')':g}</bdi>`}
+const wdName=i=>WD[S.lang][dow(i)];
+function fp(x){let i=Math.floor(x+1e-9),f=Math.round((x-i)*4)/4;if(f>=1){i++;f=0}const fr={0:'',.25:'¼',.5:'½',.75:'¾'}[f];return (i?String(i):'')+fr||'0'}
+function schedDate(days,start,n){let c=0;for(let i=start;i<start+4000;i++){if(days.includes(dow(i))&&++c===n)return i}return start}
+function firstSched(days,from){for(let i=from;;i++)if(days.includes(dow(i)))return i}
+function nextSched(p,after){for(let i=after+1;;i++)if(p.days.includes(dow(i)))return i}
+
+function amount(s){
+  if(s.mode==='juz'){const j=JUZ[s.juz];return{label:j[S.lang==='ar'?'ar':'en'],pages:j.p,memo:j.memo}}
+  if(s.mode==='surah'){const u=SU[s.surah];return{label:u[L()],pages:u[2],memo:0}}
+  let sum=0;for(let i=s.from;i<=s.to;i++)sum+=SU[i][2];
+  return{label:SU[s.from][L()]+' – '+SU[s.to][L()],pages:sum,memo:0}}
+function calc(s,startIdx){
+  const a=amount(s),P=Math.max(0,a.pages-a.memo),d=s.days.length;let w,out=false;
+  if(s.by==='ward')w=s.ward;else{w=Math.round(P/(s.weeks*d)*4)/4;if(w<.25||w>2)out=true}
+  const rawW=P/(s.weeks*d);
+  const n=out?0:Math.ceil(P/w-1e-9);
+  return{a,P,w,out,rawW,n,end:out||!n?null:schedDate(s.days,startIdx,n)}}
+
+/* ---------- programme model ---------- */
+function newDay(d){return{d,init:false,absentOK:false,gateRes:null,gatePct:null,tq:0,att:0,objUsed:0,last:null,needRead:false,listening:false,recPass:false,pct:null,passAtt:0,closed:false,rev:false,mut:0,optRev:false,done:false,pages:0,half:false,halved:null,missed:[],praise:'',noNewDay:false}}
+function startPlan(){
+  const s=S.setup,si=firstSched(s.days,S.day),c=calc(s,si);
+  S.prog={days:s.days.slice(),w:c.w,total:c.P,done:0,rev:s.rev,rem:s.rem,pass:s.pass,passLow:-99,status:'on',start:si,label:c.a.label,sdone:0,failStreak:0,halfLeft:0,gateNeeded:false,missRun:0,missedDays:[],lastAttend:S.day,streak:0,majalis:0,firstTry95:0,badges:{},pending:null,pause:null,today:newDay(S.day)};
+  S.screen='main';S.flash=null}
+const isMajlis=()=>{const p=S.prog;return p.status==='on'&&p.days.includes(dow(S.day))&&S.day>=p.start};
+function enterToday(){const p=S.prog,t0=p.today;if(t0.init)return;t0.init=true;
+  t0.missed=p.missedDays.slice();if(p.missRun>=2)p.halfLeft=2;p.missRun=0;p.missedDays=[];
+  t0.half=p.halfLeft>0;t0.pages=t0.half?Math.max(.25,Math.round(p.w/2*4)/4):p.w}
+const remSessions=(p,w)=>Math.max(0,Math.ceil((p.total-p.done)/w-1e-9));
+const startFrom=p=>Math.max(S.day+(p.today.done?1:0),p.start);
+function endDate(p,days,w){const n=remSessions(p,w);return n?schedDate(days,startFrom(p),n):null}
+const noNew=()=>{const t0=S.prog.today;return S.mock.overdue&&t0.tq===0&&!t0.recPass&&t0.gateRes!=='fail'};
+function tipsCard(){return `<div class="tips" role="region" aria-label="${t('tipsT')}"><b>${t('tipsT')}</b><ul>${[1,2,3,4].map(k=>`<li>${t('tip'+k)}</li>`).join('')}</ul><div class="row"><button class="btn ghost sm" data-a="micTest">${t('micTest')}</button><button class="btn sm" data-a="tipsSeen">${t('gotIt')}</button></div>${S.micHeard?`<p class="heard" role="status">${t('micHeard')}</p>`:''}</div>`}
+function tipsShow(){return !S.micTipsSeen||S.tipsOpen}
+function voiceBlock(){return !S.mock.mic?'mic':!S.mock.model?'model':null}
+
+function stationList(){
+  const p=S.prog,t0=p.today,L=[],nn=noNew()||(S.mock.overdue&&t0.tq===0);
+  const gateFail=t0.gateRes==='fail';
+  if(t0.gateRes)L.push({id:'gate',res:true,bad:gateFail});
+  if(!nn&&!gateFail){L.push({id:'tq',res:t0.tq>=5});L.push({id:'rec',res:t0.recPass||t0.closed,bad:t0.closed&&!t0.recPass})}
+  L.push({id:'rev',res:t0.rev});
+  if(S.mock.pairsLow)L.push({id:'mut',res:true,skip:true});else L.push({id:'mut',res:t0.mut>=3});
+  let open=false;for(const s of L){if(s.res)s.state=s.bad?'fail':'done';else if(!open){s.state='open';open=true}else s.state='locked'}
+  return L}
+function afterAction(){
+  const p=S.prog,t0=p.today;
+  if(isMajlis()&&!t0.done&&!(p.gateNeeded&&!t0.gateRes)){
+    const L=stationList();if(L.every(s=>s.res))complete()}
+  render()}
+function complete(){
+  const p=S.prog,t0=p.today;if(t0.done)return;t0.done=true;
+  const offered=!(S.mock.overdue&&t0.tq===0&&!t0.recPass)&&t0.gateRes!=='fail';
+  const nb=[];const add=id=>{if(!p.badges[id]){p.badges[id]=1;nb.push(id)}};
+  if(t0.recPass){p.done+=t0.pages;p.sdone++;p.failStreak=0;if(t0.passAtt===1&&t0.pct>=95)p.firstTry95++;if(p.sdone===1)add('p1')}
+  else if(t0.closed&&offered){p.failStreak++;if(p.failStreak>=2){const nw=Math.max(.25,Math.round(p.w/2*4)/4);p.w=nw;p.failStreak=0;t0.halved=nw}}
+  if(offered&&p.halfLeft>0)p.halfLeft--;
+  p.streak++;p.majalis++;p.lastAttend=S.day;p.missRun=0;
+  if(p.streak>=7)add('p7');if(p.majalis>=30)add('p30');if(p.firstTry95>=10)add('pq');if(p.done>=p.total)add('pend');
+  // praise (one specific sentence)
+  if(t0.recPass){t0.praise=t0.gateRes==='pass'&&t0.missed.length?t('pGate'):t0.passAtt===1?t('pFirst',t0.pct):t('pLater',t0.passAtt,t0.pct)}
+  else if(t0.closed)t0.praise=t('pClosed');
+  else if(t0.gateRes==='fail')t0.praise=t('pGateFail');
+  else t0.praise=t('pRev');
+  S.badgeQ.push(...nb)}
+function advance(){
+  const p=S.prog;
+  if(p){
+    if(p.status==='on'&&p.days.includes(dow(S.day))&&S.day>=p.start&&!p.today.done){p.missRun++;p.streak=0;p.gateNeeded=true;p.missedDays.push(dow(S.day))}
+    S.day++;
+    if(p.pending){Object.assign(p,p.pending);p.pending=null}
+    if(p.status==='pause'&&S.day>=p.pause.until){p.status='on';if(p.pause.len>3)p.gateNeeded=true;p.lastAttend=S.day;p.pause=null}
+    p.today=newDay(S.day)
+  }else S.day++;
+  S.flash=null;S.confirm=null}
+function skipMiss(){const p=S.prog;if(!p){advance();return}const b=p.missRun;for(let i=0;i<9&&p.missRun===b;i++)advance()}
+
+/* ---------- render helpers ---------- */
+const ic={
+ check:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.8"/></svg>',
+ lock:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 015 0V7"/></svg>',
+ dot:'<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="3.4"/></svg>',
+ x:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>'};
+const sceneUse='<use href="#scn" width="360" height="176"/>';
+const chip=(a,v,txt,on,extra='')=>`<button class="chip ${extra}" data-a="${a}" data-v="${v}" aria-pressed="${on?'true':'false'}">${txt}</button>`;
+const remTxt=n=>cnt(n,'attempt');
+
+function simpleView(){return `<div class="placeholder">${t('simpleNote')}</div>`}
+
+/* ---------- setup ---------- */
+function dots(n){return `<div class="qmeta"><span class="dots" aria-hidden="true">${[1,2,3,4,5].map(i=>`<i class="dot ${i===n?'on':i<n?'pass':''}"></i>`).join('')}</span><span>${t('qn',n,5)}</span></div>`}
+function setupView(){
+  const st=S.step,n=+st.slice(1)||0;let card,body;
+  if(st==='intro'){card=`<b>${t('hello')}</b>`;body=`<button class="btn block" data-a="go" data-v="intro2">${t('helloReply')}</button>`}
+  else if(st==='intro2'){card=`<b>${t('hello2')}</b>`;body=`<button class="btn block" data-a="go" data-v="q1">${t('begin')}</button>`}
+  else if(st==='sum'){card=`<b>${t('sumTitle')}</b>`;body=sumBody()}
+  else{card=`<b>${t('q'+n)}</b><small>${t('h'+n)}</small>${dots(n)}`;body=qBody(n)}
+  return `<div class="split"><div class="scene"><svg viewBox="0 -130 360 306" aria-hidden="true" focusable="false">${sceneUse}</svg><div class="qcard" role="status">${card}</div></div><div class="panel">${body}</div></div>`}
+function nav(n,nextOk=true){return `<div class="nav"><button class="btn ghost" data-a="go" data-v="${n===1?'intro2':'q'+(n-1)}">${t('back')}</button><button class="btn" data-a="go" data-v="${n===5?'sum':'q'+(n+1)}" ${nextOk?'':'disabled'}>${t('next')}</button></div>`}
+function qBody(n){
+  const s=S.setup;let h='';
+  if(n===1){const a=amount(s);
+    h+=`<div class="chips" role="group">${[['juz','mJuz'],['surah','mSurah'],['range','mRange']].map(([m,k])=>chip('sMode',m,t(k),s.mode===m)).join('')}</div>`;
+    if(s.mode==='juz')h+=`<div class="chips" role="group">${JUZ.map((j,i)=>chip('sJuz',i,j[S.lang]+' · '+portionText(j.p),s.juz===i)).join('')}</div><p class="mute">${t('sugg')}</p>`;
+    else if(s.mode==='surah')h+=`<label class="lbl" for="selS">${t('mSurah')}</label><select id="selS" data-c="cSurah">${SU.map((u,i)=>`<option value="${i}" ${s.surah===i?'selected':''}>${u[L()]}</option>`).join('')}</select>`;
+    else h+=`<label class="lbl" for="selF">${t('from')}</label><select id="selF" data-c="cFrom">${SU.map((u,i)=>`<option value="${i}" ${s.from===i?'selected':''}>${u[L()]}</option>`).join('')}</select><label class="lbl" for="selT">${t('to')}</label><select id="selT" data-c="cTo">${SU.map((u,i)=>`<option value="${i}" ${s.to===i?'selected':''} ${i<s.from?'disabled':''}>${u[L()]}</option>`).join('')}</select>`;
+    h+=`<div class="info">${t('size',portionText(a.pages))}${a.memo?`<br>${t('memo',portionText(a.memo))}`:''}<br><b>${t('left',portionText(a.pages-a.memo))}</b></div>`;
+    h+=`<div class="nav"><button class="btn ghost" data-a="go" data-v="intro2">${t('back')}</button><button class="btn" data-a="go" data-v="q2">${t('next')}</button></div><button class="btn ghost block" style="margin-top:10px" data-a="sugg">${t('startSugg')}</button>`;
+    return h}
+  if(n===2){
+    h+=`<div class="days" role="group">${ORDER.map(d=>chip('sDay',d,WD[S.lang][d],s.days.includes(d),'day')).join('')}</div><div class="info">${t('daysN',cnt(s.days.length,'day'))}</div>`;
+    if(S.flash==='oneDay')h+=`<div class="note warn" role="alert">${t('oneDay')}</div>`;
+    return h+nav(2)}
+  if(n===3){const c=calc(s,firstSched(s.days,S.day));
+    h+=`<div class="chips" role="group">${chip('sBy','ward',t('byWard'),s.by==='ward')}${chip('sBy','weeks',t('byWeeks'),s.by==='weeks')}</div>`;
+    if(s.by==='ward')h+=`<div class="chips" role="group">${WARDS.map(w=>chip('sWard',w,portionText(w),s.ward===w)).join('')}</div><div class="info" aria-live="polite">${t('calcWard',cnt(c.n,'majlis'),weeksTxt(c.n/s.days.length),fmtDate(c.end))}</div>`;
+    else{h+=`<div class="stepper"><button class="btn ghost" data-a="sWeeks" data-v="-1" aria-label="-" ${s.weeks<=1?'disabled':''}>−</button><output aria-live="polite">${cnt(s.weeks,'week')}</output><button class="btn ghost" data-a="sWeeks" data-v="1" aria-label="+" ${s.weeks>=104?'disabled':''}>+</button></div>`;
+      h+=c.out?`<div class="note warn" role="alert">${t(c.rawW<1?'outLow':'outHigh')}</div>`:`<div class="info" aria-live="polite">${t('calcWeeks',pgs(c.w),cnt(c.n,'majlis'),fmtDate(c.end))}</div>`}
+    return h+nav(3,!c.out)}
+  if(n===4){
+    h+=`<div class="chips" role="group">${REVS.map(([k,v])=>chip('sRev',v,t(k),s.rev===v)).join('')}</div><div class="info">${t('h4')}</div>`;return h+nav(4)}
+  if(n===5){
+    h+=`<span class="lbl">${t('rem')}</span><div class="chips" role="group">${REMS.map(([k,v])=>chip('sRem',v,t(k),s.rem===v)).join('')}</div>`;
+    h+=`<span class="lbl">${t('mast')}</span><div class="chips" role="group">${[80,85,90,95].map(v=>chip('sPass',v,v+'%',s.pass===v)).join('')}</div><div class="info">${t('mastLine',s.pass)}</div>`;
+    if(s.pass>90)h+=`<div class="note warn" role="alert">${t('mastWarn')}</div>`;
+    return h+nav(5)}
+}
+function sumBody(){
+  const s=S.setup,c=calc(s,firstSched(s.days,S.day)),si=firstSched(s.days,S.day),vb=voiceBlock();
+  let h=`<p class="big">${t('sumLine',c.a.label,pgs(c.w),cnt(s.days.length,'day'),fmtDate(c.end))}</p><h2>${t('voice')}</h2>`;
+  if(!S.mock.mic)h+=`<div class="note warn" role="alert"><b>${t('noMic')}</b><br>${t('noMicSub')}</div><button class="btn ghost block" data-a="toSimple">${t('openSimple')}</button>`;
+  else if(!S.mock.model)h+=`<div class="note warn" role="alert">${t('noModel')}</div><button class="btn block" data-a="dl">${t('dlModel')}</button>`;
+  else h+=`<div class="note ok">${t('voiceOk')}</div>`;
+  if(tipsShow())h+=tipsCard();
+  const now=si===S.day;
+  h+=`<div class="nav"><button class="btn ghost" data-a="go" data-v="q5">${t('back')}</button><button class="btn" data-a="start" ${vb?'disabled':''}>${now?t('startNow',pgs(c.w)):t('startLater',wdName(si))}</button></div>`;
+  return h}
+
+/* ---------- programme main ---------- */
+function pbar(){return `<div class="pbar"><b>${t('majlis')}</b><button class="btn ghost sm" data-a="plan">${t('plan')}</button></div>`}
+function hdrSide(p,extra=''){
+  const t0=p.today,n=Math.min(p.sdone+(t0.done?0:1),p.sdone+Math.max(1,remSessions(p,p.w))),N=p.sdone+remSessions(p,p.w)+(t0.done?0:0);
+  const ed=endDate(p,p.days,p.w);
+  const line=t('status',Math.max(1,n),Math.max(N,Math.max(1,n)),ed?fmtDate(ed):'—');
+  return `<div class="hdr"><svg class="sc-s" viewBox="124 22 112 126" aria-hidden="true" focusable="false">${sceneUse}</svg><svg class="sc-w" viewBox="0 0 360 176" aria-hidden="true" focusable="false">${sceneUse}</svg><div class="t"><b>${line}</b><span class="mute">${t('streak',p.streak)}</span>${extra}</div></div>`}
+function mainView(){
+  const p=S.prog,t0=p.today;
+  if(p.status==='end')return `<div class="panel"><p class="big">${t('ended')}</p><button class="btn block" data-a="newPlan">${t('newPlan')}</button></div>`;
+  if(p.status==='pause')return pbar()+`<div class="today"><div class="side">${hdrSide(p)}</div><div class="panel"><p class="big">${t('pBreak')}</p><div class="note ok">${t('breakOn',fmtDate(p.pause.until))}</div><button class="btn ghost block" data-a="breakEnd">${t('breakEnd')}</button></div></div>`;
+  enterToday();
+  if(S.day-p.lastAttend>=7&&!t0.absentOK)return pbar()+`<div class="today"><div class="side">${hdrSide(p)}</div><div class="panel"><div class="note warn" role="alert">${t('absent',cnt(S.day-p.lastAttend,'day',1))}</div><div class="nav" style="flex-direction:column"><button class="btn" data-a="absent" data-v="cont">${t('contAs')}</button><button class="btn ghost" data-a="absent" data-v="adj">${t('adjust')}</button></div><p class="mute" style="margin-top:8px">${t('bothGate')}</p></div></div>`;
+  if(p.done>=p.total&&!t0.done)return pbar()+`<div class="panel"><p class="big">${t('doneAll')}</p><button class="btn block" data-a="newPlan">${t('newPlan')}</button></div>`;
+  if(!isMajlis())return pbar()+offView();
+  if(t0.done)return pbar()+endView();
+  if(p.gateNeeded&&!t0.gateRes)return pbar()+gateView();
+  return pbar()+todayView()}
+function offView(){
+  const p=S.prog,t0=p.today,before=S.day<p.start;
+  return `<div class="today"><div class="side">${hdrSide(p)}</div><div class="panel">${before?`<p class="big">${t('startsOn',wdName(p.start))}</p>`:`<p class="big">${t('offDay')}</p>`}${t0.optRev?`<div class="note ok" role="status">${t('offDone')}</div>`:(before?'':`<button class="btn ghost block" data-a="optRev">${t('offRev')}</button>`)}<p class="mute" style="margin-top:10px">${t('nextWird',wdName(before?p.start:nextSched(p,S.day))+' · '+fmtDate(before?p.start:nextSched(p,S.day)))}</p></div></div>`}
+function gateView(){
+  const p=S.prog,t0=p.today,m=t0.missed;let ban=m.length===1?t('gateMiss1',WD[S.lang][m[0]]):m.length?t('gateMissN',cnt(m.length,'majlis',1)):'';
+  let h=`<div class="today"><div class="side">${hdrSide(p)}</div><div class="panel">`;
+  if(ban)h+=`<div class="note warn">${ban}</div>`;
+  if(p.halfLeft>0&&t0.missed.length>=2)h+=`<div class="note">${t('gateHalf')}</div>`;
+  h+=`<div class="bub">${t('gateSay',p.pass)}</div>`;
+  if(!S.gate){h+=`<p class="mute">${t('gateFailNote')}</p><button class="btn block" data-a="gateStart" ${voiceBlock()?'disabled':''}>${t('gateStart')}</button>`;if(voiceBlock())h+=voiceNote()}
+  else{h+=`<ol class="stations">${[0,3,5].map((i,k)=>`<li class="st"><div class="sth"><span class="ico">${ic.dot}</span><b>${t('passage',k+1,SU[i][L()])}</b></div></li>`).join('')}</ol>${simBox('gSim',[91,64])}`}
+  return h+'</div></div>'}
+function voiceNote(){const v=voiceBlock();return v==='mic'?`<div class="note warn" role="alert"><b>${t('noMic')}</b><br>${t('noMicSub')}</div>`:v==='model'?`<div class="note warn" role="alert">${t('noModel')}<br><button class="btn sm" style="margin-top:6px" data-a="dl">${t('dlModel')}</button></div>`:''}
+function simBox(a,vals){return `<div class="sim"><small>${t('mockHint')}</small><div class="row">${vals.map(v=>`<button class="btn ghost sm" data-a="${a}" data-v="${v}">${t('sim',v)}</button>`).join('')}</div></div>`}
+function failText(p,t0){const left=3-t0.att;return t0.closed&&!t0.recPass?t('failClosed',t0.last,p.pass):t('failMsg',t0.last,p.pass,remTxt(left))}
+function todayView(){
+  const p=S.prog,t0=p.today,L=stationList(),nn=S.mock.overdue&&t0.tq===0&&!t0.recPass&&t0.gateRes!=='fail';
+  let top='';
+  if(voiceBlock())top+=voiceNote();
+  if(nn)top+=`<div class="note"><b>${t('noNew')}</b><br>${t('noNewWhy',7)}</div>`;
+  if(t0.half&&!nn&&t0.gateRes!=='fail')top+=`<div class="note">${t('halfNote',cnt(p.halfLeft,'majlis'))}</div>`;
+  const rows=L.map(s=>stationRow(s,p,t0)).join('');
+  return `<div class="today"><div class="side">${hdrSide(p)}</div><div style="min-width:0">${top}<ol class="stations">${rows}</ol></div></div>`}
+function stationRow(s,p,t0){
+  const names={gate:'stGate',tq:'stTq',rec:'stRec',rev:'stRev',mut:'stMut'};
+  const icon=s.state==='done'?ic.check:s.state==='fail'?ic.x:s.state==='locked'?ic.lock:ic.dot;
+  let tag='',body='';
+  if(s.state==='locked')tag=t('tagLock');else if(s.state==='done')tag=s.skip?t('tagSkip'):t('tagDone');else if(s.state==='fail')tag=t('tagClosed');
+  if(s.id==='gate'){body=`<div class="bub ${t0.gateRes==='fail'?'warn':''}">${t0.gateRes==='pass'?t('gatePass',t0.gatePct):t('gateFail',t0.gatePct,p.pass)}</div>`}
+  if(s.id==='tq'&&s.state==='open'){
+    const i=t0.tq,vb=voiceBlock();
+    body=`<p>${t('portion',pgs(t0.pages))}</p><div class="prog">${[0,1,2,3,4].map(k=>`<i class="${k<i?'on':''}"></i>`).join('')}</div>`;
+    const lbl=i<3?t('listen',i+1,3):i===3?t('read'):t('recite');
+    if(i===4&&tipsShow())body+=tipsCard();
+    body+=`<button class="btn block" data-a="tq" ${i===4&&vb?'disabled':''}>${lbl}</button>`}
+  if(s.id==='tq'&&s.state==='done')body=`<p class="mute">${t('portion',pgs(t0.pages))}</p>`;
+  if(s.id==='rec'){
+    if(s.state==='open'||s.state==='fail'){
+      const vb=voiceBlock(),failed=t0.last!==null&&!t0.recPass;
+      body=`<p>${t('portion',pgs(t0.pages))} · <b>${t('attempt',Math.min(t0.att+(t0.listening||!t0.closed?1:0),3),3)}</b></p>`;
+      if(failed)body+=`<div class="bub warn" role="status">${failText(p,t0)}</div>`;
+      if(!t0.closed&&!t0.listening&&tipsShow())body+=tipsCard();
+      if(t0.listening)body+=simBox('sim',[96,78]);
+      else if(!t0.closed){
+        if(t0.needRead)body+=`<p class="mute">${t('readNote')}</p><button class="btn block" data-a="readSight">${t('readBtn')}</button>`;
+        else body+=`<button class="btn block" data-a="recStart" ${vb?'disabled':''}>${t('recBtn',t0.att+1,3)}</button>`}
+      if(!t0.closed&&!t0.listening&&!tipsShow())body+=`<button class="lnk" data-a="tipsOpen">${t('tipsLink')}</button>`;
+      if(failed&&t0.objUsed<2)body+=`<button class="btn ghost block" style="margin-top:8px" data-a="obj">${t('objBtn')} · ${t('objLeft',cnt(2-t0.objUsed,'obj'))}</button>`}
+    else if(s.state==='done')body=`<div class="bub">${t('passMsg',t0.pct)}</div>`}
+  if(s.id==='rev'){
+    if(s.state==='open')body=`<p>${t('revDue')}</p><p class="mute">${t('revBudget',t(REVS.find(r=>r[1]===p.rev)[0]))}</p><button class="btn block" data-a="rev" ${voiceBlock()?'disabled':''}>${t('revBtn')}</button>`;
+    else if(s.state==='done')body=`<p class="mute">${t('revDone')}</p>`}
+  if(s.id==='mut'){
+    if(s.skip)body=`<p class="mute">${t('mutSkip')}</p>`;
+    else if(s.state==='open')body=`<p>${t('mutMsg')}</p><div class="prog">${[0,1,2].map(k=>`<i class="${k<t0.mut?'on':''}"></i>`).join('')}</div><button class="btn block" data-a="mut" ${voiceBlock()?'disabled':''}>${t('mutBtn',t0.mut+1)}</button>`}
+  return `<li class="st ${s.state}" data-st="${s.id}"><div class="sth"><span class="ico" aria-hidden="true">${icon}</span><b>${t(names[s.id])}</b><span class="tag">${tag}</span></div>${body?`<div class="stb">${body}</div>`:''}</li>`}
+function endView(){
+  const p=S.prog,t0=p.today,pct=Math.min(100,Math.round(p.done/p.total*100)),nx=nextSched(p,S.day);
+  const ed=endDate(p,p.days,p.w);
+  let h=`<div class="today"><div class="side">${hdrSide(p)}</div><div class="panel endwrap"><h2>${t('endTitle')}</h2>
+  <svg class="sc-r" viewBox="0 0 360 176" role="img" aria-label="${pct}%" focusable="false">${sceneUse}<ellipse cx="180" cy="131" rx="64" ry="15" fill="none" stroke="var(--line)" stroke-width="3.5"/><ellipse class="ringc" cx="180" cy="131" rx="64" ry="15" fill="none" stroke="var(--gold)" stroke-width="3.5" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct} 100"/></svg>
+  <div class="ring-t">${pct}%</div><div class="mute">${t('ringCap',portionText(p.done),portionText(p.total))}</div>
+  <p class="praise">${t0.praise}</p>`;
+  if(t0.halved)h+=`<div class="note">${t('halved',pgs(t0.halved),ed?fmtDate(ed):'—')}</div>`;
+  if(t0.gateRes==='pass'&&p.halfLeft>0)h+=`<div class="note">${t('gateHalf')}</div>`;
+  if(p.done>=p.total)h+=`<div class="note ok">${t('doneAll')}</div>`;
+  else h+=`<p class="mute">${t('nextWird',wdName(nx)+' · '+fmtDate(nx))}</p>`;
+  return h+'</div></div>'}
+
+/* ---------- plan screen ---------- */
+function planView(){
+  const p=S.prog,e=S.edit||(S.edit={days:p.days.slice(),w:p.w,rev:p.rev,rem:p.rem}),cur=endDate(p,p.days,p.w),ne=endDate(p,e.days,e.w);
+  const changed=JSON.stringify([e.days.slice().sort(),e.w,e.rev,e.rem])!==JSON.stringify([p.days.slice().sort(),p.w,p.rev,p.rem]);
+  let h=`<div class="pbar"><b>${t('plan')}</b><button class="btn ghost sm" data-a="planBack">${t('back')}</button></div>`;
+  if(S.flash&&S.flash!=='oneDay')h+=`<div class="note ok" role="status">${S.flash}</div>`;
+  h+=`<div class="panel"><div class="info">${t('curDate',cur?fmtDate(cur):'—')}</div></div>`;
+  // break
+  h+=`<div class="panel"><h2>${t('pBreak')}</h2>`;
+  if(p.status==='pause')h+=`<div class="note ok">${t('breakOn',fmtDate(p.pause.until))}</div><button class="btn ghost block" data-a="breakEnd">${t('breakEnd')}</button>`;
+  else h+=`<div class="chips" role="group">${[3,7,14,30].map(n=>chip('brk',n,cnt(n,'day'),S.breakLen===n)).join('')}</div><p class="mute">${t('pBreakNote')}</p><button class="btn block" data-a="brkStart">${t('pStartBreak')}</button>`;
+  h+='</div>';
+  // edit
+  h+=`<div class="panel"><h2>${t('pEdit')}</h2><span class="lbl">${t('eDays')}</span><div class="days" role="group">${ORDER.map(d=>chip('eDay',d,WD[S.lang][d],e.days.includes(d),'day')).join('')}</div>`;
+  if(S.flash==='oneDay')h+=`<div class="note warn" role="alert">${t('oneDay')}</div>`;
+  h+=`<span class="lbl">${t('eWard')}</span><div class="chips" role="group">${WARDS.map(w=>chip('eW',w,portionText(w),e.w===w)).join('')}</div>`;
+  h+=`<span class="lbl">${t('eRev')}</span><div class="chips" role="group">${REVS.map(([k,v])=>chip('eRev',v,t(k),e.rev===v)).join('')}</div>`;
+  h+=`<span class="lbl">${t('rem')}</span><div class="chips" role="group">${REMS.map(([k,v])=>chip('eRem',v,t(k),e.rem===v)).join('')}</div>`;
+  h+=`<div class="info" aria-live="polite">${t('eNew',ne?fmtDate(ne):'—')}</div><p class="mute">${t('eApply')}</p><button class="btn block" data-a="eSave" ${changed?'':'disabled'}>${t('eSave')}</button></div>`;
+  // mastery
+  h+=`<div class="panel"><h2>${t('mast')}</h2><div class="info">${t('mastNow',p.pass)}</div><div class="chips" role="group">${[80,85,90,95].map(v=>chip('mast',v,v+'%',p.pass===v)).join('')}</div><p class="mute">${t('mastRule')}</p>`;
+  if(p.pass>90)h+=`<div class="note warn">${t('mastWarn')}</div>`;
+  h+='</div>';
+  // amount
+  h+=`<div class="panel"><h2>${t('pAmount')}</h2><p class="mute">${p.label} · ${portionText(p.total)}</p>`;
+  if(S.confirm==='narrow')h+=`<div class="note warn" role="alertdialog">${t('narrowAsk')}</div><div class="nav"><button class="btn ghost" data-a="confirm" data-v="">${t('cancel')}</button><button class="btn warn" data-a="narrowOk">${t('narrowOk')}</button></div>`;
+  else h+=`<div class="nav" style="flex-direction:column"><button class="btn ghost" data-a="widen">${t('widen')}</button><button class="btn ghost" data-a="confirm" data-v="narrow" ${p.total-p.done<=5?'disabled':''}>${t('narrow')}</button></div>`;
+  h+='</div>';
+  // end
+  h+=`<div class="panel"><h2>${t('endPlan')}</h2>`;
+  if(S.confirm==='end')h+=`<div class="note">${t('endAsk')}</div><div class="nav"><button class="btn ghost" data-a="confirm" data-v="">${t('cancel')}</button><button class="btn warn" data-a="endOk">${t('endYes')}</button></div>`;
+  else h+=`<button class="btn ghost block" data-a="confirm" data-v="end">${t('endPlan')}</button>`;
+  return h+'</div>'}
+
+/* ---------- badges ---------- */
+function badgeModal(){
+  const m=$('#modal');if(!S.badgeQ.length){m.className='';m.innerHTML='';return}
+  const id=S.badgeQ[0];m.className='on';
+  m.innerHTML=`<div class="dlg"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="3"/><path d="M36 15l6 13 14 2-10 10 2.5 14L36 47l-12.500 7L26 40 16 30l14-2z" fill="var(--gold)"/></svg><p class="mute" style="margin:6px 0 0">${t('bTitle')}</p><h2 id="mt">${t('b_'+id)}</h2><button class="btn block" data-a="closeBadge" id="mclose">${t('bClose')}</button></div>`;
+  const b=$('#mclose');if(b&&document.activeElement!==b)b.focus()}
+
+/* ---------- main render ---------- */
+function render(){
+  const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.a?[ae.dataset.a,ae.dataset.v||'']:null,fid=ae&&ae.id;
+  const h=document.documentElement;h.lang=S.lang;h.dir=S.lang==='ar'?'rtl':'ltr';h.dataset.theme=S.theme;
+  $('#b-theme').textContent='theme: '+S.theme;$('#b-lang').textContent='lang: '+S.lang.toUpperCase();
+  $('#b-over').setAttribute('aria-pressed',S.mock.overdue);$('#b-pairs').setAttribute('aria-pressed',S.mock.pairsLow);
+  $('#b-model').setAttribute('aria-pressed',S.mock.model);$('#b-mic').setAttribute('aria-pressed',S.mock.mic);
+  $('#b-day').textContent='day '+S.day+' · '+WD.en[dow(S.day)];
+  document.title=t('prog');
+  $('#ttl').textContent=t('talqin');
+  $('#s-simple').textContent=t('simple');$('#s-prog').textContent=t('prog');
+  $('#s-simple').setAttribute('aria-pressed',S.tab==='simple');$('#s-prog').setAttribute('aria-pressed',S.tab==='prog');
+  let html;
+  if(S.tab==='simple')html=simpleView();
+  else if(S.screen==='plan'&&S.prog)html=planView();
+  else if(!S.prog||S.screen==='setup')html=setupView();
+  else html=mainView();
+  $('#app').innerHTML=html;
+  badgeModal();
+  if(fk&&!S.badgeQ.length){const el=[...document.querySelectorAll('#app [data-a]')].find(e=>e.dataset.a===fk[0]&&(e.dataset.v||'')===fk[1]&&!e.disabled);if(el)el.focus()}
+}
+
+/* ---------- actions ---------- */
+const A={
+ tTheme(){S.theme=S.theme==='light'?'dark':'light'},
+ tLang(){S.lang=S.lang==='ar'?'en':'ar'},
+ tPlus(){advance()},
+ tSkip(){skipMiss()},
+ tOver(){S.mock.overdue=!S.mock.overdue},
+ tPairs(){S.mock.pairsLow=!S.mock.pairsLow},
+ tModel(){S.mock.model=!S.mock.model},
+ tMic(){S.mock.mic=!S.mock.mic},
+ tipsSeen(){S.micTipsSeen=true;S.tipsOpen=false;S.micHeard=false},
+ tipsOpen(){S.tipsOpen=true;S.micHeard=false},
+ micTest(){S.micHeard=true},
+ tReset(){S.day=0;S.prog=null;S.setup=defSetup();S.screen='setup';S.step='intro';S.flash=null;S.confirm=null;S.edit=null;S.gate=null;S.badgeQ=[];S.micTipsSeen=false;S.micHeard=false;S.tipsOpen=false;S.breakLen=7;S.mock={overdue:false,pairsLow:false,model:true,mic:true}},
+ tab(v){S.tab=v;if(v==='prog'&&!S.prog){S.screen='setup'}},
+ go(v){S.step=v;S.flash=null},
+ sugg(){S.setup=Object.assign(defSetup(),{});S.step='sum'},
+ sMode(v){S.setup.mode=v},sJuz(v){S.setup.juz=+v},
+ sDay(v){const d=S.setup.days,i=d.indexOf(+v);if(i>=0){if(d.length===1){S.flash='oneDay';return}d.splice(i,1)}else d.push(+v);S.flash=null},
+ sBy(v){S.setup.by=v},sWard(v){S.setup.ward=+v},
+ sWeeks(v){S.setup.weeks=Math.max(1,Math.min(104,S.setup.weeks+ +v))},
+ sRev(v){S.setup.rev=+v},sRem(v){S.setup.rem=v},sPass(v){S.setup.pass=+v},
+ dl(){S.mock.model=true},
+ toSimple(){S.tab='simple'},
+ start(){startPlan()},
+ plan(){S.screen='plan';S.edit=null;S.flash=null;S.confirm=null},
+ planBack(){S.screen='main';S.flash=null;S.confirm=null},
+ newPlan(){S.prog=null;S.setup=defSetup();S.screen='setup';S.step='intro'},
+ /* today */
+ tq(){const t0=S.prog.today;if(t0.tq===4&&voiceBlock())return;t0.tq++;afterAction();return 1},
+ recStart(){const t0=S.prog.today;if(voiceBlock())return;t0.listening=true},
+ sim(v){const p=S.prog,t0=p.today;t0.listening=false;t0.att++;t0.objUsed=0;t0.last=+v;
+   if(t0.last>=p.pass){t0.recPass=true;t0.pct=t0.last;t0.passAtt=t0.att}
+   else if(t0.att>=3)t0.closed=true;else t0.needRead=true;afterAction();return 1},
+ readSight(){S.prog.today.needRead=false},
+ obj(){const p=S.prog,t0=p.today;if(t0.objUsed>=2)return;t0.objUsed++;t0.last=Math.min(100,t0.last+4);
+   if(t0.last>=p.pass){t0.recPass=true;t0.closed=false;t0.needRead=false;t0.pct=t0.last;t0.passAtt=t0.att}afterAction();return 1},
+ rev(){S.prog.today.rev=true;afterAction();return 1},
+ mut(){S.prog.today.mut++;afterAction();return 1},
+ optRev(){const p=S.prog;p.today.optRev=true;p.lastAttend=S.day},
+ gateStart(){if(voiceBlock())return;S.gate={}},
+ gSim(v){const p=S.prog,t0=p.today;t0.gatePct=+v;S.gate=null;
+   if(+v>=p.pass){t0.gateRes='pass';p.gateNeeded=false}else t0.gateRes='fail';afterAction();return 1},
+ absent(v){const p=S.prog;p.today.absentOK=true;p.lastAttend=S.day;p.gateNeeded=true;if(v==='adj'){S.screen='plan';S.edit=null}},
+ /* plan */
+ brk(v){S.breakLen=+v},
+ brkStart(){const p=S.prog;p.status='pause';p.pause={len:S.breakLen,from:S.day,until:S.day+S.breakLen};S.screen='main';S.flash=null},
+ breakEnd(){const p=S.prog;const len=S.day-p.pause.from;p.status='on';if(len>3)p.gateNeeded=true;p.lastAttend=S.day;p.pause=null;p.today=Object.assign(p.today,{});S.flash=null},
+ eDay(v){const d=S.edit.days,i=d.indexOf(+v);if(i>=0){if(d.length===1){S.flash='oneDay';return}d.splice(i,1)}else d.push(+v);if(S.flash==='oneDay')S.flash=null},
+ eW(v){S.edit.w=+v},eRev(v){S.edit.rev=+v},eRem(v){S.edit.rem=v},
+ eSave(){const p=S.prog,e=S.edit;p.pending={days:e.days.slice(),w:e.w,rev:e.rev,rem:e.rem};const d=endDate(p,e.days,e.w);S.flash=t('eSaved',d?fmtDate(d):'—')},
+ mast(v){const p=S.prog;v=+v;if(v===p.pass)return;
+   if(v>p.pass){p.pass=v;S.flash=t('mastUp',v)}
+   else{const cd=7-(S.day-p.passLow);if(cd>0)S.flash=t('cool',cnt(cd,'day',1));else{p.pass=v;p.passLow=S.day;S.flash=t('mastDown',v)}}},
+ widen(){const p=S.prog;p.total+=21;p.label+=S.lang==='ar'?' + جزء تبارك':" + Juz' Tabarak";const d=endDate(p,p.days,p.w);S.flash=t('widened',d?fmtDate(d):'—')},
+ confirm(v){S.confirm=v||null},
+ narrowOk(){const p=S.prog;p.total=Math.max(p.done+p.w,p.total-5);S.confirm=null;const d=endDate(p,p.days,p.w);S.flash=t('narrowed',d?fmtDate(d):'—')},
+ endOk(){S.prog.status='end';S.screen='main';S.confirm=null;S.flash=null},
+ closeBadge(){S.badgeQ.shift()},
+};
+const C={cSurah(v){S.setup.surah=+v},cFrom(v){S.setup.from=+v;if(S.setup.to<+v)S.setup.to=+v},cTo(v){S.setup.to=+v}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(!f)return;
+  const r=f(b.dataset.v);if(r!==1)render()});
+document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.dataset.c;if(c){C[c](e.target.value);render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.badgeQ.length){S.badgeQ.shift();render()}});
+window.__hz={S,A,advance,skipMiss,render,endDate,calc,stationList};
+render();
+</script>
+</body>
+</html>

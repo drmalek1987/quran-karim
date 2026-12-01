@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#32 برنامج الحفظ — Phase 1: Design</title>
+<style>
+:root{
+  --bg:#F2F4F3; --paper:#FFFFFF; --ink:#1B2321; --mute:#5B6763; --line:#D5DCD9;
+  --majlis:#2D5B4C; --majlis-2:#DCE9E3; --brass:#9C7426; --brass-2:#F3E9D2; --warn:#9E3B33; --warn-2:#F6E2DF;
+  --robe:#E9EEEC; --turban:#FFFFFF; --turban-sh:#C9D3CF; --face:#E6D6C2; --cap:#A23A34; --rug:#B9CFC6; --student:#3F4B48; --you:#9C7426;
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111816; --paper:#18211E; --ink:#E4EBE8; --mute:#9AA7A2; --line:#2C3834;
+  --majlis:#7FB8A3; --majlis-2:#1F3029; --brass:#D9B465; --brass-2:#2D2619; --warn:#E58A80; --warn-2:#331E1C;
+  --robe:#3A4743; --turban:#C9D2CF; --turban-sh:#8E9A96; --face:#8A7A68; --cap:#C2615A; --rug:#24362F; --student:#9AA7A2; --you:#D9B465;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.85 "Noto Naskh Arabic","Amiri","Segoe UI",Tahoma,sans-serif}
+main{max-width:860px;margin:auto;padding:24px 18px 80px}
+h1{font-size:30px;line-height:1.4;margin:8px 0 4px}
+h2{font-size:23px;margin:48px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--majlis)}
+h3{font-size:19px;margin:28px 0 6px;color:var(--majlis)}
+p,li{max-width:72ch}
+code{font:14px/1.5 Consolas,monospace;background:var(--majlis-2);padding:1px 5px;border-radius:4px;direction:ltr;unicode-bidi:isolate}
+.sub{color:var(--mute);margin:0 0 18px}
+.hero svg{width:100%;height:auto;display:block;background:var(--paper);border:1px solid var(--line);border-radius:var(--r)}
+nav.toc{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:10px 18px;margin:18px 0}
+nav.toc a{color:var(--majlis)}
+/* deliberation transcript */
+.say{display:grid;grid-template-columns:132px 1fr;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.say b{font-size:15px;color:var(--mute)}
+.say.eng b{color:var(--majlis)} .say.dev b{color:var(--warn)} .say.cus b{color:#5E62A8} .say.exp b{color:var(--brass)}
+@media (prefers-color-scheme:dark){.say.cus b{color:#A9ACE6}}
+.say p{margin:0 0 6px}
+.round{margin:30px 0 4px;font-weight:700;color:var(--mute);font-size:15px}
+.stage{font-style:italic;color:var(--mute);font-size:15px;margin:6px 0}
+.maestro{background:var(--paper);border:2px solid var(--brass);border-radius:var(--r);padding:6px 22px 18px;margin-top:40px}
+.maestro>h2{border-color:var(--brass)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:15.5px;background:var(--paper)}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:right;vertical-align:top}
+th{background:var(--majlis-2)}
+td.en{direction:ltr;text-align:left}
+.k{font-weight:700;color:var(--warn)}
+.ok{color:var(--majlis);font-weight:700}
+ol.flow>li{margin-bottom:8px}
+/* wireframes */
+.wf{display:flex;flex-wrap:wrap;gap:18px;margin:14px 0}
+.ph{width:236px;border:2px solid var(--ink);border-radius:22px;padding:12px 10px 14px;background:var(--paper);font-size:13px;line-height:1.6}
+.ph .cap{font-weight:700;text-align:center;margin-bottom:6px;font-size:13.5px}
+.ph .bar{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:6px;color:var(--mute)}
+/* question card: paper, green outline, brass edge on the reading side, tail pointing up at the sheikh */
+.ph .bub{position:relative;background:var(--paper);border:1.3px solid var(--majlis);border-radius:14px;padding:10px 12px;margin:12px 0 8px;box-shadow:3px 3px 0 var(--majlis-2);font-weight:700}
+.ph .bub::before{content:"";position:absolute;top:-8px;inset-inline-end:28px;width:12px;height:12px;background:var(--paper);border-top:1.3px solid var(--majlis);border-inline-start:1.3px solid var(--majlis);transform:rotate(45deg)}
+.ph .bub small{display:block;font-weight:400;color:var(--mute);margin-top:2px}
+.ph .btn{display:block;text-align:center;background:var(--majlis);color:var(--paper);border-radius:8px;padding:5px;margin-top:6px}
+.ph .btn.g{background:transparent;color:var(--majlis);border:1px solid var(--majlis)}
+.ph .chip{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:2px 9px;margin:2px 1px}
+.ph .chip.on{background:var(--majlis);color:var(--paper);border-color:var(--majlis)}
+.ph .st{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:4px 0}
+.ph .st.done{border-color:var(--majlis)} .ph .st.lock{opacity:.5}
+.ph .st i{font-style:normal;width:18px;text-align:center}
+.ph .warn{background:var(--warn-2);color:var(--warn);border-radius:8px;padding:5px 7px}
+.ph .mini svg{width:100%;height:auto}
+.size{display:inline-block;min-width:26px;text-align:center;border-radius:6px;padding:0 6px;font-weight:700;font-size:14px}
+.S{background:var(--majlis-2);color:var(--majlis)} .M{background:var(--brass-2);color:var(--brass)} .L{background:var(--warn-2);color:var(--warn)}
+footer{margin-top:50px;color:var(--mute);font-size:14px}
+@media (max-width:560px){.say{grid-template-columns:1fr;gap:0}.ph{width:100%}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- the majlis: one inline SVG, faceless, colours from CSS vars (light/dark), ~3 KB; the same drawing is the program header in the app -->
+<div class="hero" aria-hidden="true">
+<svg viewBox="0 0 360 176" xmlns="http://www.w3.org/2000/svg" role="img">
+  <!-- student seen from behind, seated, with a kufi (no face is ever visible) -->
+  <defs><symbol id="stu" viewBox="0 0 40 46">
+    <ellipse cx="20" cy="43" rx="17" ry="3.5"/>
+    <path d="M5 43C5 29 11 22 20 22s15 7 15 21z"/>
+    <circle cx="20" cy="13" r="7.5"/>
+    <path d="M12.6 12a7.4 6.4 0 0 1 14.8 0z" fill="var(--turban)"/>
+  </symbol></defs>
+  <!-- mihrab arch + lamp: thin lines only -->
+  <path d="M128 120V56Q128 16 180 10Q232 16 232 56v64" fill="none" stroke="var(--line)" stroke-width="2"/>
+  <path d="M180 0v9" stroke="var(--brass)" stroke-width="1.2"/>
+  <path d="M174 9h12l-2.5 7h-7z" fill="var(--brass)"/>
+  <!-- rug with a dotted border -->
+  <ellipse cx="180" cy="140" rx="174" ry="30" fill="var(--rug)"/>
+  <ellipse cx="180" cy="140" rx="160" ry="24" fill="none" stroke="var(--paper)" stroke-width="1.4" stroke-dasharray="2 6" opacity=".7"/>
+  <!-- sheikh, seated cross-legged: jubba, open bisht, turban with a tail; the head is a plain shape with no features -->
+  <ellipse cx="180" cy="118" rx="46" ry="11" fill="var(--robe)" stroke="var(--student)" stroke-width="1"/>
+  <path d="M150 118c0-31 11-48 30-48s30 17 30 48z" fill="var(--robe)" stroke="var(--student)" stroke-width="1"/>
+  <path d="M150 118c0-29 9-45 22-48l-4 48zM210 118c0-29-9-45-22-48l4 48z" fill="var(--majlis)"/>
+  <path d="M172 70h16l-8 16z" fill="var(--turban)" opacity=".9"/>
+  <ellipse cx="180" cy="57" rx="11" ry="12.5" fill="var(--face)"/>
+  <!-- Azhari imama: a red cap (tarboosh) crowned by a small tassel knot, wrapped by white cloth bands -->
+  <path d="M170.5 46c0-11 4.5-16 9.5-16s9.5 5 9.5 16z" fill="var(--cap)"/>
+  <circle cx="180" cy="30.5" r="1.8" fill="var(--cap)"/>
+  <!-- the white wrap: a thick shaded base covering the lower cap, then cloth bands wound across each other; the shade colour marks each band's lower edge -->
+  <path d="M164.5 52C164 42 171 37.5 180 37.5s16 4.5 15.5 14.5c-5.5 5.5-25.5 5.5-31 0z" fill="var(--turban-sh)"/>
+  <path d="M165 50c1-6 7-10 15-10.4 6-.2 11 1.4 14 4.9-8-1.3-16 .1-22.5 4.1-2.5 1.6-4.9 3-6.5 1.4z" fill="var(--turban)"/>
+  <path d="M195.2 49.8c-5.2-3.8-13.2-4-20.2-1.6-4 1.4-6.8 3.4-8.4 4.8 5.4 2 21.4 2 28.6-3.2z" fill="var(--turban)"/>
+  <path d="M164.8 51c6.2 4 24.2 4 30.4-.5.4 3.1-2.2 5.7-15.2 6.5-13-.8-15.5-3-15.2-6z" fill="var(--turban)"/>
+  <path d="M166.6 53c1.6-1.4 4.4-3.4 8.4-4.8M171.5 48.6c-2.2 1.4-4.6 2.6-6.1 1.8M165.5 53.6c6 3 23 3 29.4-1.6" fill="none" stroke="var(--turban-sh)" stroke-width=".9" stroke-linecap="round"/>
+  <path d="M173 42.2c4.4-1.8 10-2 15-.6" fill="none" stroke="var(--paper)" stroke-width="1" stroke-linecap="round" opacity=".9"/>
+  <!-- rahl with an open mushaf; the sheikh's hands rest on its edges -->
+  <path d="M166 136l28-26M194 136l-28-26" stroke="var(--brass)" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M158 109l22 5 22-5v-8l-22 5-22-5z" fill="var(--paper)" stroke="var(--majlis)" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M180 106v8" stroke="var(--majlis)" stroke-width="1"/>
+  <circle cx="160" cy="104" r="3.4" fill="var(--face)"/><circle cx="200" cy="104" r="3.4" fill="var(--face)"/>
+  <!-- students in a half circle, smaller further away; the user's place in brass, front and centre -->
+  <g fill="var(--student)" opacity=".88">
+    <use href="#stu" x="26" y="104" width="30" height="35"/>
+    <use href="#stu" x="78" y="116" width="36" height="41"/>
+    <use href="#stu" x="246" y="116" width="36" height="41"/>
+    <use href="#stu" x="304" y="104" width="30" height="35"/>
+  </g>
+  <ellipse cx="180" cy="172" rx="26" ry="3.5" fill="var(--you)" opacity=".35"/>
+  <use href="#stu" x="159" y="128" width="42" height="48" fill="var(--you)"/>
+  <!-- speech bubble -->
+  <!-- question card: one path (body + tail toward the sheikh), an offset "shadow" shape (no blur filter = cheap), step dots -->
+  <path d="M248 16h92a12 12 0 0 1 12 12v30a12 12 0 0 1-12 12h-86l-26 10 12-12a12 12 0 0 1-12-10V28a12 12 0 0 1 12-12z" fill="var(--majlis-2)" transform="translate(3 3)"/>
+  <path d="M248 16h92a12 12 0 0 1 12 12v30a12 12 0 0 1-12 12h-86l-26 10 12-12a12 12 0 0 1-12-10V28a12 12 0 0 1 12-12z" fill="var(--paper)" stroke="var(--majlis)" stroke-width="1.3" stroke-linejoin="round"/>
+  <g font-family="Noto Naskh Arabic,Amiri,Tahoma" direction="rtl" text-anchor="start">
+    <text x="338" y="38" font-size="13" font-weight="700" fill="var(--ink)">كم تريد أن تحفظ؟</text>
+    <text x="338" y="54" font-size="10" fill="var(--mute)">جزء أو سورة أو مدى</text>
+  </g>
+  <g fill="var(--line)"><circle cx="262" cy="62" r="2"/><circle cx="270" cy="62" r="2"/><circle cx="278" cy="62" r="2"/><circle cx="286" cy="62" r="2"/></g>
+  <circle cx="294" cy="62" r="2.4" fill="var(--majlis)"/>
+</svg>
+</div>
+
+<h1>#32 برنامج الحفظ: «تلقين ثنائي المسار، البسيط والبرنامج المتشدد»</h1>
+<p class="sub">Phase 1: Design (بلا code)، 2026-12-01، على 5.43 (91). قائمة الموجود في <code>plans/hifz-inventory.md</code>، وأرقام الأسطر من <code>web/app.js</code>.</p>
+
+<nav class="toc">
+<b>المحتوى:</b>
+<a href="#inv">0. جرد الموجود</a> ·
+<a href="#delib">1. نص المداولة</a> ·
+<a href="#maestro">2. قرار المايسترو</a> ·
+<a href="#phases">3. خطة Phase 2 و Phase 3</a>
+</nav>
+
+<h2 id="inv">0. جرد الموجود (qk-scout، تحقّق Opus)</h2>
+<table>
+<tr><th>الموجود</th><th>المكان</th><th>ماذا يفعل (وما يأخذه البرنامج منه)</th></tr>
+<tr><td>التلقين البسيط</td><td><code>showTalqin</code> 6552، القائمة 5855</td><td>شاشة في مجموعة «الحفظ»، ليست تبويبًا سفليًا. مجموعة آيات (1 افتراضيًا وحتى 20)، والقارئ يقرأ 1/3/5/7 مرات، ثم اسمع ← اقرأ ← سمّع، و<code>nextAy</code> 6578. الحالة <code>q.talqin</code>.</td></tr>
+<tr><td>التسميع واختبار الحفظ</td><td><code>showHifzTest</code> 6059، <code>hzTestStart</code> 4716، <code>hzParts</code> 4687</td><td>اختبار بالصوت أو باللمس، بمستويات إخفاء (ht-lv 6102).</td></tr>
+<tr><td>مصدر النتيجة الوحيد</td><td><code>hzRecord(marks,p,o)</code> 4608</td><td>يكتب <code>q.hifzAyat</code> (<code>rv</code> عند p≥80)، ويجدول كل وحدة اختُبر ≥50% منها عبر <code>hzNextIv</code>، و<code>hzSetRev</code>/<code>hzSetMemo</code> عند ≥80. المستدعون: 2673 و6255.</td></tr>
+<tr><td>جدولة المراجعة #51</td><td><code>HZ_LADDER</code>/<code>HZ_PASS</code> 4395، <code>hzNextIv</code> 4408، <code>hzDueList</code> 4544، <code>hzWard</code> 4558</td><td>السلّم 1/3/7/14/30. ≥90 يصعد، و80–89 يثبت، و&lt;80 يرجع ليوم واحد مع lapse. ورد المراجعة اليومي من <code>q.hzDaily</code>.</td></tr>
+<tr><td>خريطة الحفظ</td><td><code>showHifzMap</code> 5527، <code>hzUnitStates</code> 5416</td><td>تقرأ hzSched وhifzAyat وhifzLog وhzRev.</td></tr>
+<tr><td>الاختبار العشوائي</td><td><code>hzWardTest</code> 4727، <code>hzWardPlan(w,"r")</code> 4735</td><td>أجزاء عشوائية من 3 إلى 12 آية في كل وحدة مستحقة، والجوال يهتز عند الانتقال لموضع جديد (<code>hzPlaceBuzz</code>).</td></tr>
+<tr><td>المتشابهات</td><td><code>showMutashTest</code> 6460 (lazy <code>need("mut")</code>)، <code>mutScopeFn</code> 6425</td><td><code>q.mutScope</code> فيه mine|all|custom، و«mine» = المحفوظ والمراجَع.</td></tr>
+<tr><td>المكافآت 5.43</td><td><code>rewards</code> 4039، <code>BADGES</code> ~4035، <code>rewardCheck</code> 4047، <code>celebrate</code> 4061</td><td><code>q.rewards {days,khatmas,got}</code>، والأوسمة d1/s3/s7/s14/s30/k1.</td></tr>
+<tr><td>التذكيرات</td><td><code>syncAlarms</code> 5006 ← <code>AppBridge.setAlarms</code> 5045، Alarms.java/AlarmReceiver.java</td><td>تجهّز أحداث "rem" لثلاثين يومًا، ومنها تذكير المراجعة (5017).</td></tr>
+<tr><td>التتبع والإخفاء و#29</td><td><code>hzHidden</code> 1558، <code>hzWbMask</code> 1587، <code>hzNextWord</code> 2635، <code>hzSkips</code> 2612، <code>skipAlert</code> 42</td><td>متابعة الكلمة، والإخفاء، وتلوين المتجاوَز بالبنفسجي (rc-skipw)، وتنبيه عند تجاوز 5 كلمات.</td></tr>
+<tr><td>الخطط والسرعة</td><td><code>plan()</code> 3882 (ورد الختمة)، <code>goalDialog</code> 6019، <code>route()</code> 7322</td><td>منطق الورد اليومي والتذكير «ذكِّرني إن لم أُتمّ الورد». الراوتر يرسم الشاشة المفتوحة فقط، والملفات الثقيلة lazy.</td></tr>
+</table>
+
+<!-- ======================================================= -->
+<h2 id="delib">1. نص المداولة (تسجيل حرفي)</h2>
+<p class="stage">[قاعة عمليات مغلقة. على الطاولة قائمة الجرد أعلاه. المايسترو يجلس في الركن ولا يتكلم.]</p>
+
+<div class="round">الجولة 0: استدعاء الخبير</div>
+<div class="say"><b>المُسجل</b><div><p>بعد تحليل الهدف نستدعي: <b>«الخبير المتخصص»</b>، مقرئ مُجاز قضى ثلاثين عامًا في حلقات التحفيظ، وصمّم مسارات حفظ لمدارس قرآنية ومنصّات تعليمية، وتخصّصه ضبط المتشابهات وأنظمة التحفيز داخل الحلقات.</p></div></div>
+<div class="say exp"><b>الخبير</b><div><p>قبل أي شاشة، أسألكم: ما الذي يجعل حافظًا يثبت حفظه؟ ثلاثة أشياء في كل حلقة عرفتها: <b>الجديد</b> صغيرًا متقنًا، و<b>الماضي القريب</b> يُسمَّع كل يوم، و<b>الماضي البعيد</b> يُدار بدورة ثابتة. والتشدد الحقيقي ليس كثرة الأوامر، بل قاعدة واحدة لا تُكسر: <b>لا جديد مع قديم ضعيف</b>. احفظوا هذه الجملة، سأحاسبكم بها.</p></div></div>
+
+<div class="round">الجولة 1: المسودة الأولى للمهندس</div>
+<div class="say eng"><b>المهندس</b><div>
+<p>خطتي v0:</p>
+<p>١) تبويب جديد اسمه «المجلس» بجانب التبويبات السفلية. فيه شيخ متحرك يحرّك شفتيه وهو يسأل.</p>
+<p>٢) ستة أسئلة إجبارية: المقدار، والمدة، وأيام الأسبوع، ومقدار التسميع، ووقت التذكير، ونسبة الانتقال من 50% إلى 100%.</p>
+<p>٣) يوميًا: تلقين ← تسميع ← مراجعة ← متشابهات.</p>
+<p>٤) النتائج في مخزن جديد <code>q.hzProgResults</code> حتى لا نلمس القديم.</p>
+<p>٥) العقوبة: خصم نقاط، وقفل باقي أقسام التطبيق حتى يُنهي ورده.</p>
+<p>٦) المكافأة: نقاط وترتيب في لوحة شرف.</p>
+</div></div>
+
+<div class="say dev"><b>محامي الشيطان</b><div>
+<p>أرفضها كاملة، وعندي خمسة عيوب قاتلة، أبدأ بأخطرها:</p>
+<p><span class="k">القاتل الأول: مخزن نتائج ثانٍ.</span> <code>hzRecord</code> هو المصدر الوحيد، والخريطة وجدولة #51 تقرآن منه. إذا سجّلتَ في <code>hzProgResults</code> فسيرى المستخدم «محفوظة» في البرنامج و«ضعيفة» في الخريطة. حقيقتان متناقضتان تعني أنه لن يثق بأي منهما.</p>
+<p><span class="k">القاتل الثاني: نسبة 50%.</span> إذا انتقل بنصف الورد، فبرنامجك «المتشدد» أرخى من الخريطة نفسها التي تشترط 80.</p>
+<p><span class="k">القاتل الثالث: قفل التطبيق.</span> من يُقفَل عنه المصحف ليقرأ وِرده سيحذف التطبيق، وهذا تطبيق قرآن: لا يجوز أن يمنع أحدًا من القراءة.</p>
+<p><span class="k">القاتل الرابع: شيخ متحرك الشفاه.</span> هذا وجه، والمطلوب «بدون ملامح نهائيًا». والحركة نفسها ثقيلة على جوال 360px.</p>
+<p><span class="k">القاتل الخامس: المقدار + المدة + الأيام.</span> ثلاثة مدخلات تحدد مجهولًا واحدًا. من يطلب «القرآن كله في شهر، يومًا في الأسبوع» يحصل على 150 صفحة في الجلسة. خطتك تقبل المستحيل ثم تعاقبه عليه.</p>
+</div></div>
+
+<div class="say cus"><b>الزبون الغبي</b><div>
+<p>ستة أسئلة قبل أول آية؟ أنا أريد أن أحفظ جزء عمّ، انتهى. وما معنى «نسبة الانتقال»؟ سأضع 100% لأني شاطر.</p>
+<p>(وبصفتي ولي أمر) ابني فاته يومان وسيُعاقَب ويُقفَل عنه التطبيق؟ سأحذفه الليلة. <span class="k">العيب القاتل عندي:</span> البرنامج لا يعرف أن البشر يمرضون ويسافرون.</p>
+</div></div>
+
+<div class="round">الجولة 2: تفكيك الخبير إلى المبادئ الأولى</div>
+<div class="say exp"><b>الخبير</b><div>
+<p>لنفكك كل فكرة إلى جذرها، ثم نرى ما سيحدث بعد ستة أشهر (second-order).</p>
+<p><b>١. صرامة القواعد.</b> الصرامة التي تنفع هي صرامة <i>الترتيب</i> لا صرامة <i>الكمية</i>. لا يُفتح الجديد قبل تسميعه، ولا يُفتح ورد الغد قبل اجتياز ورد اليوم. أما المقدار فيجب أن يكون صغيرًا. الأثر بعد ستة أشهر: من أخذ وِردًا كبيرًا يرسب يومًا بعد يوم، فيتعلّم أن البرنامج ضده.</p>
+<p><b>٢. التسرّب.</b> أخطر لحظة في أي حلقة هي العودة بعد الغياب. إذا استقبل البرنامجُ الغائبَ بجبل من العقوبات المتراكمة فلن يعود. القاعدة إذن: <b>العقوبة لا تتراكم</b>. يُفرض على العائد بابٌ واحد يعبره، لا جدار.</p>
+<p><b>٣. عدالة العقوبات.</b> ولي الأمر محق. العقوبة العادلة هي «تبعة تعليمية» مرتبطة بسبب الضعف: فاتك يوم ← اختبار عشوائي قصير على ما حفظت لنتأكد أنه لم يتفلّت. أما قفل التطبيق أو خصم النقاط فلا علاقة لهما بالحفظ، فهما ظلم في نظر الطالب.</p>
+<p><b>٤. المتشابهات.</b> اختبار المتشابهات على ثلاث صفحات محفوظة بلا معنى، فلا يوجد ما يتشابه. يجب أن يُختبر فقط داخل المحفوظ (<code>q.mutScope</code> = mine موجود)، وأن يُتخطّى المحطة بلا عقوبة حين لا توجد أزواج.</p>
+<p><b>٥. نسبة الانتقال.</b> هنا كارثة خفية: التصحيح آلي، والنموذج يخطئ أحيانًا، خصوصًا مع الضوضاء. من يضع 100% سيرسب بسبب خطأ النموذج لا خطئه هو. لذلك يكون الحد الأعلى 95% والمقترح 85%، مع زر الاعتراض الموجود «قرأت بشكل صحيح» (<code>htFix</code>) ويكون له سقف.</p>
+<p><b>٦. الواجهة التخيلية.</b> المجلس رمز وليس لعبة. شيخ بلا وجه في ذاته جميل ووقور، لكن إذا صار عائقًا (رسوم تمتد على الشاشة كلها) قتل الاستخدام. يُرسم مرة في رأس الشاشة، وكلامه في فقاعة نصية واضحة، ويُصغَّر بعد أول يوم.</p>
+</div></div>
+
+<div class="round">الجولة 3: المهندس يعدّل (v1)</div>
+<div class="say eng"><b>المهندس</b><div>
+<p>قبلت القاتل الأول والثاني والرابع بلا نقاش. v1:</p>
+<p>١) <b>لا تبويب جديد.</b> شاشة «التلقين» الموجودة (<code>#/talqin</code>) تبدأ بمفتاح من خانتين: «التلقين البسيط | برنامج الحفظ». والخانة الأخيرة تُحفظ في <code>q.tqMode</code>، فمن يستخدم البسيط لا يرى سؤالًا بعد أول مرة.</p>
+<p>٢) <b>كل نتيجة تمرّ عبر <code>hzRecord</code></b>، والبرنامج يحفظ فقط حالته هو: أين الورد، وكم محاولة، ومتى غاب. أي لا شيء يخص «هل الآية محفوظة».</p>
+<p>٣) نسبة الانتقال من 80 إلى 95، والمقترح 85.</p>
+<p>٤) المقدار + الأيام + أحد اثنين: المدة <i>أو</i> الورد اليومي. المجهول الثاني يُحسب ويظهر فورًا، وللورد حدّ أعلى صفحتان في اليوم.</p>
+<p>٥) الشيخ SVG ثابت من ~3 KB، بلا وجه، يأخذ ألوانه من متغيرات CSS.</p>
+<p>٦) لا قفل للتطبيق ولا خصم نقاط. العقوبة: اختبار عشوائي بعد الغياب.</p>
+</div></div>
+
+<div class="say dev"><b>محامي الشيطان</b><div>
+<p>تحسّن، لكني ما زلت أرفض. ثلاثة عيوب جديدة:</p>
+<p><span class="k">القاتل السادس: «لا يمكن تجاوز قواعده» مع زر إيقاف.</span> إذا كان الإيقاف بلا ثمن فكل من يرسب سيوقف ثم يستأنف ليتخلص من الاختبار العشوائي. تشددك من ورق.</p>
+<p><span class="k">القاتل السابع: التسميع باللمس.</span> اختبار الحفظ يسمح بالتسميع باللمس (يضغط المستخدم الكلمة التي نسيها). ما الذي يمنعه من الضغط على «لم أنسَ شيئًا» دائمًا؟ يصبح البرنامج يصدّق كل كاذب.</p>
+<p><span class="k">القاتل الثامن: تراكم المراجعة.</span> بلغ ورد الجديد صفحة يوميًا، والمراجعة المستحقة تتراكم، ولا شيء في خطتك يوقف الجديد. بعد شهرين يكون قد «حفظ» جزءين ونسي جزءًا ونصفًا، والخبير قالها في أول جملة.</p>
+</div></div>
+
+<div class="say cus"><b>الزبون الغبي</b><div>
+<p>وما زلت لا أفهم: ما الفرق بين «مقدار الحفظ» و«مقدار التسميع» و«الورد»؟ ثلاث كلمات لشيء واحد في رأسي. <span class="k">عيب قاتل:</span> إن لم أفهم السؤال فسأضغط «التالي» على الأرقام الافتراضية، ثم أتفاجأ بخطة لا أعرف من أين جاءت.</p>
+<p>وزر «ابدأ» بعد الأسئلة يجب أن يقول لي بالضبط ماذا سأفعل غدًا، بجملة واحدة.</p>
+</div></div>
+
+<div class="round">الجولة 4: الاشتباك</div>
+<div class="say exp"><b>الخبير</b><div>
+<p>محامي الشيطان محق في الثامن، وهذه أهم قاعدة: <b>إذا تراكم القديم يُقفَل الجديد</b>. في الحلقات نقول: «من لم يُسمّع ماضيه لا يأخذ جديدًا». والرقم: إذا كانت الوحدات المستحقة المتأخرة ≥ 3 أيام عددها 6 أو أكثر، فلا ورد جديد اليوم، والمجلس كله مراجعة.</p>
+<p>وفي السابع: المحفّظ في الحلقة يسمع بأذنه. البرنامج أذنه النموذج. فالتسميع الذي يفتح الورد التالي يكون <b>بالصوت</b>. وإذا لم يكن النموذج محمّلًا أو لا يوجد ميكروفون، يُسمح بوضع «مُسمِّع» (ولي أمر أو زميل يستمع ويضغط) مع إقرار في البداية، ويُوسم السجل بأنه «تسميع على مُسمِّع». لا نتّهم أحدًا، لكن لا نجعل الطريق المختصر هو الافتراضي.</p><p class="stage">[ملاحظة لاحقة من صاحب المشروع، 2026-12-01: أُلغي وضع «المُسمِّع» نهائيًا؛ التسميع بالصوت إلزامي. قرار المايسترو أدناه معدَّل وفقه.]</p>
+</div></div>
+<div class="say eng"><b>المهندس</b><div>
+<p>اعتراض على الخبير: إذا أقفلنا الجديد بسبب التراكم، فالمستخدم الذي يغيب ثم يعود سيجد مراجعة ضخمة. ألم نقل لا جدار؟</p>
+</div></div>
+<div class="say exp"><b>الخبير</b><div>
+<p>صحيح، ولهذا لا تعني «المراجعة كلها» ما تراكم كله. ورد المراجعة له حدّ يومي (<code>hzWard</code> يقسّم على <code>q.hzDaily</code>). المجلس يعطيه ميزانية اليوم فقط. يُفتح الجديد يوم ينزل التراكم تحت 6. والجدولة نفسها (#51) لا تتغير: هي تقرر ما المستحق، والبرنامج يقرر <i>متى يُسمح بالجديد</i>.</p>
+</div></div>
+<div class="say dev"><b>محامي الشيطان</b><div>
+<p>وزر الإيقاف؟ لم يجب أحد.</p>
+</div></div>
+<div class="say eng"><b>المهندس</b><div>
+<p>الإيقاف «إجازة» محددة: من 1 إلى 30 يومًا يختارها، ولا عقوبة خلالها، وتتوقف التذكيرات. ثلاث شروط تجعلها غير صالحة للهروب:</p>
+<p>(أ) الإجازة لا تمحو بوابة قائمة. من عليه اختبار عشوائي يجده بعد العودة.</p>
+<p>(ب) العودة من إجازة أطول من 3 أيام تبدأ دائمًا ببوابة اختبار عشوائي، فلا مكسب من الإيقاف.</p>
+<p>(ج) سلسلة الأيام المتتالية تتوقف ولا تُصفَّر أثناء الإجازة، لكنها لا تزيد.</p>
+<p>وخفض نسبة الانتقال مسموح مرة كل 7 أيام فقط، ولا تنزل عن 80.</p>
+</div></div>
+<div class="say dev"><b>محامي الشيطان</b><div>
+<p>(ب) جيدة. لكن من يرسب ثلاث مرات في يوم؟ هل يرسب للأبد؟</p>
+</div></div>
+<div class="say exp"><b>الخبير</b><div>
+<p>ثلاث محاولات في اليوم، وبين كل محاولتين يعود لخطوة «اقرأ» نظرًا (من التلقين). بعد الثالثة يُغلق الورد لليوم، ويبدأ الغد بالتلقين نفسه من «اسمع». وإذا رسب الورد نفسه في يومين متتاليين يُقسَم الورد نصفين تلقائيًا. هذا ما يفعله أي محفّظ: إذا ثقل الورد صغّره، ولا يعاقب.</p>
+</div></div>
+<div class="say cus"><b>الزبون الغبي</b><div>
+<p>تقسيم الورد معناه أن خطتي ستتأخر، ولن أعرف إلا يوم الامتحان.</p>
+</div></div>
+<div class="say eng"><b>المهندس</b><div>
+<p>لا، تاريخ الختم المتوقع يظهر دائمًا في رأس المجلس، وكل تغيير يحرّكه يظهر في سطر واحد من الشيخ: «قسمتُ وِرد اليوم نصفين، فصار موعد الختم 14 رجب بدل 7 رجب.» لا مفاجآت.</p>
+</div></div>
+
+<div class="round">الجولة 5: الأسئلة والكلمات</div>
+<div class="say eng"><b>المهندس</b><div>
+<p>استجابة للزبون: الأسئلة تصير خمسة، وكلها لها إجابة مقترحة، والزر الأول في كل سؤال هو المقترح. والمصطلحات توحَّد بثلاث كلمات فقط في كل الشاشات:</p>
+<p>«<b>الورد الجديد</b>»: ما تحفظه اليوم. «<b>المراجعة</b>»: ما سبق حفظه. «<b>نسبة الإتقان</b>» بدل «نسبة الانتقال»، والشيخ يشرحها بجملة: «لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان 85% أو أكثر.»</p>
+<p>و«مقدار التسميع كل مرة» الذي في الطلب أفهمه كمقدار <b>المراجعة</b> في المجلس الواحد (ربع/نصف/جزء)، لأن تسميع الجديد هو الورد نفسه. وفي النهاية زر واحد يقول: «ابدأ: غدًا نصف صفحة من سورة النبأ».</p>
+</div></div>
+<div class="say cus"><b>الزبون الغبي</b><div>
+<p>أفضل. وإذا ضغطت «ابدأ بالمقترح» من أول سؤال؟</p>
+</div></div>
+<div class="say eng"><b>المهندس</b><div>
+<p>زر «ابدأ بالمقترح» يظهر بعد سؤال المقدار مباشرة (وهو السؤال الوحيد الذي لا بديل له): نصف صفحة يوميًا، وخمسة أيام (السبت حتى الأربعاء)، ومراجعة ربع جزء، وتذكير بعد الفجر بساعة، و85%.</p>
+</div></div>
+<div class="say dev"><b>محامي الشيطان</b><div>
+<p>«بعد الفجر بساعة» يعني أنك تعتمد على حساب مواقيت الصلاة. لو لم يحدد المستخدم موقعه؟</p>
+</div></div>
+<div class="say eng"><b>المهندس</b><div>
+<p>إذا لم تكن المواقيت معروفة فالمقترح 7:00 صباحًا. والتذكير يُبنى في <code>syncAlarms</code> كحدث "rem" من نفس النوع الموجود، في الأيام المختارة فقط، وواحد في اليوم. وإن أتمّ المجلس قبله لا يرنّ (المنطق الموجود في «ذكِّرني إن لم أُتمّ الورد»).</p>
+</div></div>
+
+<div class="round">الجولة 6: الهجوم الأخير على التنفيذ</div>
+<div class="say dev"><b>محامي الشيطان</b><div>
+<p>ثلاث نقاط لتنفيذك:</p>
+<p><span class="k">١) «المسار البسيط يبقى كما هو بالظبط».</span> إذا كان المجلس يعيد استخدام شاشة التلقين فسوف تلمس <code>showTalqin</code>. أي سطر تضيفه هناك قد يكسر البسيط.</p>
+<p><span class="k">٢) السرعة.</span> البرنامج يحسب التراكم والبوابات. إذا حسبتها عند فتح التطبيق فقد أبطأته.</p>
+<p><span class="k">٣) المحطة الرابعة تُقفل؟</span> لو فشل في المتشابهات هل يُمنع من الجديد؟</p>
+</div></div>
+<div class="say eng"><b>المهندس</b><div>
+<p>١) المجلس لا يستدعي شاشة التلقين، بل <b>محرّكها</b>. في Phase 3 نستخرج خطوات اسمع/اقرأ/سمّع من <code>showTalqin</code> إلى دالة <code>tqSteps(el, s, a, b, N, onDone)</code>، ويستدعيها البسيط بنفس المدخلات كما الآن. وإثبات «بالظبط» يكون بلقطة شاشة لكل خطوة قبل التغيير وبعده (pixel diff)، ومجموعة ui.js الموجودة للتلقين يجب أن تمرّ بلا تعديل.</p>
+<p>٢) كود البرنامج كله في ملف منفصل <code>web/hzprog.js</code> يُحمَّل بـ <code>need()</code> فقط عند فتح المجلس، مثل <code>mutashabihat.js</code>. عند فتح التطبيق لا يُقرأ إلا <code>q.hzProg</code> داخل <code>syncAlarms</code> الموجود، وهو قراءة JSON صغيرة.</p>
+<p>٣) لا. المتشابهات للتدريب: نتيجتها تظهر وتُحسب في المكافآت، ولا تُقفل شيئًا. وتُتخطّى تلقائيًا إذا كانت أزواج المحفوظ أقل من 3.</p>
+</div></div>
+<div class="say exp"><b>الخبير</b><div>
+<p>أوافق على الثالث بشرط: إذا أخطأ في متشابه، يضاف موضعه إلى مراجعة الغد. هكذا يكون للخطأ أثر تعليمي بلا عقوبة.</p>
+</div></div>
+<div class="say eng"><b>المهندس</b><div>
+<p>هذا ممكن بلا تغيير في الجدولة: موضع الخطأ يُكتب في قائمة <code>q.hzProg.mutDue</code> ويُعرض في محطة المراجعة غدًا كاختبار قصير، ونتيجته تذهب كالعادة إلى <code>hzRecord</code>.</p>
+</div></div>
+<div class="say dev"><b>محامي الشيطان</b><div>
+<p>والمكافآت؟ نقاطك ولوحة شرفك ماتت؟</p>
+</div></div>
+<div class="say exp"><b>الخبير</b><div>
+<p>لوحة شرف في تطبيق بلا حسابات ولا إنترنت تعني لوحة فيها شخص واحد. المكافأة الأصدق في الحلقة ثلاث: <b>ثناء الشيخ</b> بجملة محددة («أتقنتَ ورد اليوم من أول مرة»)، و<b>أثر مرئي</b> لما تراكم، و<b>وسام</b> عند الإنجازات. وعلى التطبيق أن يستخدم <code>rewards</code>/<code>celebrate</code> الموجودين ولا يخترع نقاطًا.</p>
+</div></div>
+<div class="say cus"><b>الزبون الغبي</b><div>
+<p>وأين أنا في الرسمة؟</p>
+</div></div>
+<div class="say eng"><b>المهندس</b><div>
+<p>أنت الطالب الذهبي الأقرب للشيخ. وحول الرحل حلقة تمتلئ بنسبة ما حفظت من المقدار. هذا كل الأثر المرئي، بلا حركة إلا امتلاء الحلقة لحظة الاجتياز (ويتوقف مع prefers-reduced-motion).</p>
+</div></div>
+<div class="say dev"><b>محامي الشيطان</b><div>
+<p>لم يعد عندي عيب قاتل. عندي ملاحظة: اكتبوا الأرقام كلها في جدول واحد، فلا يجب أن يخمّن المنفّذ أي رقم.</p>
+</div></div>
+<div class="say cus"><b>الزبون الغبي</b><div>
+<p>وأنا فهمت ما سيحدث غدًا. هذا يكفيني.</p>
+</div></div>
+<p class="stage">[المايسترو يقف للمرة الأولى.]</p>
+
+<!-- ======================================================= -->
+<div class="maestro">
+<h2 id="maestro">2. قرار المايسترو: الحل النهائي</h2>
+
+<h3>2.1 الهوية والمدخل</h3>
+<ul>
+<li>شاشة <code>#/talqin</code> نفسها، وفي أعلاها مفتاح من خانتين: <b>«التلقين البسيط» | «برنامج الحفظ»</b>. الاختيار يُحفظ في <code>q.tqMode</code> (<code>"s"</code> افتراضيًا). من لا يلمس المفتاح يرى البسيط كما هو.</li>
+<li>الروابط المباشرة <code>#/talqin/N</code> تفتح البسيط دائمًا. البرنامج له مسار <code>#/talqin/p</code>.</li>
+<li>الاسم في الواجهة: «برنامج الحفظ» / EN «Memorisation programme». ورأس الشاشة: «المجلس».</li>
+</ul>
+
+<h3>2.2 الـ flow خطوة بخطوة</h3>
+<ol class="flow">
+<li><b>أول دخول لـ«برنامج الحفظ»</b>: رأس المجلس (SVG) وفقاعة الشيخ: «السلام عليكم. سأسألك خمسة أسئلة لنضع خطة حفظك.» ثم زر «ابدأ».</li>
+<li><b>س١ المقدار</b> (لا يُتخطّى): جزء أو سورة أو مدى من/إلى (منتقي السورة والآية نفسه من التلقين). المقترح: جزء عمّ. يُحسب حجمه بأوجه المصحف (صفحات مصحف المدينة)، وما سبق حفظه فيه (من <code>hzUnitStates</code>) يُعرض: «حفظت منه 3 أوجه، ستبدأ مما بعدها».<br>بعده مباشرة زر ثانوي «ابدأ بالمقترح» ينقله إلى الملخص (الخطوة 7).</li>
+<li><b>س٢ أيام الحفظ</b>: سبعة أزرار للأيام، يوم واحد على الأقل. المقترح: السبت حتى الأربعاء (5).</li>
+<li><b>س٣ الورد أو المدة</b>: مفتاح «حدّد الورد اليومي | حدّد مدة الخطة». يحدد أحدهما، ويظهر الآخر محسوبًا فورًا. الورد: ¼ أو ½ أو 1 أو 1½ أو 2 وجه (المقترح ½). المدة: بالأسابيع، والورد الناتج يُقرَّب لأقرب ربع وجه في حدود [¼، 2]. إن خرج عن الحدين ظهر تنبيه الشيخ، ولا يتابع حتى يعدّل.</li>
+<li><b>س٤ المراجعة في كل مجلس</b>: ربع أو نصف أو جزء كامل (= ميزانية <code>hzWard</code> للمجلس). المقترح ربع. ويظهر سطر: «ستُراجع ما حان موعده فقط، والباقي في موعده.»</li>
+<li><b>س٥ التذكير ونسبة الإتقان</b>: وقت التذكير (المقترح: بعد الفجر بساعة، أو 7:00 إن لم تُعرف المواقيت، أو «بلا تذكير»). ونسبة الإتقان 80 أو 85 أو 90 أو 95 (المقترح 85). ويقول الشيخ: «لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان 85% أو أكثر. التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من 90.»</li>
+<li><b>الملخص</b>: جملة واحدة، «من سورة النبأ إلى الناس: نصف وجه، 5 أيام في الأسبوع، الختم المتوقع 12 شعبان.» ثم فحص التسميع بالصوت: إذا لم يكن النموذج محمّلًا يُطلب تحميله (micGate الموجود) ولا تبدأ الخطة قبله. وإذا لم يوجد ميكروفون يظهر «البرنامج يحتاج إلى الميكروفون»، ويبقى التلقين البسيط متاحًا كالعادة. ثم زر «ابدأ: غدًا نصف وجه من سورة النبأ» (أو «ابدأ الآن» إذا كان اليوم من أيام الحفظ).</li>
+<li><b>مجلس اليوم</b> (كل يوم حفظ): رأس المجلس مصغرًا، وتحته سطر الحالة «الورد 4 من 60 · الختم المتوقع 12 شعبان». ثم أربع محطات بترتيب ثابت، ولا تُفتح محطة قبل التي قبلها:
+  <ol>
+  <li><b>البوابة</b> (تظهر فقط عند الحاجة، انظر القواعد): اختبار عشوائي.</li>
+  <li><b>تلقين الورد الجديد</b>: محرّك التلقين (اسمع N مرات ← اقرأ ← سمّع) على مجموعات الورد، 1 إلى 5 آيات لكل مجموعة حسب الطول.</li>
+  <li><b>تسميع الورد كاملًا</b>: اختبار حفظ بالصوت على الورد كله، مخفيًا، يُسجَّل بـ <code>hzRecord</code>. النتيجة ≥ نسبة الإتقان ← «اجتزت».</li>
+  <li><b>مراجعة القديم</b>: <code>hzWard</code> بميزانية س٤ + مواضع أخطاء المتشابهات من الأمس، بالسرد. النتائج إلى <code>hzRecord</code>.</li>
+  <li><b>المتشابهات</b>: 3 أسئلة من <code>showMutashTest</code> بنطاق «mine». تُتخطّى إذا كانت الأزواج في المحفوظ &lt; 3.</li>
+  </ol>
+</li>
+<li><b>نهاية المجلس</b>: ثناء الشيخ بجملة محددة، وامتلاء الحلقة حول الرحل، و<code>rewardCheck</code>/<code>celebrate</code> عند وسام. ثم «الورد التالي: السبت».</li>
+<li><b>يوم ليس من أيام الحفظ</b>: يقول الشيخ «لا حفظ اليوم. إن شئت راجِع.» ومعه زر للمراجعة الاختيارية، ولا شيء يُحتسب ضده.</li>
+</ol>
+
+<h3>2.3 الشاشات (wireframes)</h3>
+<div class="wf">
+  <div class="ph"><div class="cap">أ. المفتاح أعلى التلقين</div>
+    <div class="bar"><span>التلقين</span><span>‹</span></div>
+    <span class="chip on">التلقين البسيط</span><span class="chip">برنامج الحفظ</span>
+    <div style="border:1px dashed var(--line);border-radius:8px;padding:8px;margin-top:8px;color:var(--mute)">شاشة التلقين الحالية كما هي بلا أي تغيير</div>
+  </div>
+  <div class="ph"><div class="cap">ب. سؤال الشيخ (س٣)</div>
+    <div class="mini"><svg viewBox="0 0 360 70"><ellipse cx="180" cy="62" rx="120" ry="9" fill="var(--rug)"/><path d="M160 62c1-18 8-28 20-28s19 10 20 28z" fill="var(--robe)" stroke="var(--student)"/><circle cx="180" cy="26" r="9" fill="var(--robe)" stroke="var(--student)"/><path d="M170 23c0-8 5-11 10-11s10 3 10 11c-6-3-14-3-20 0z" fill="var(--turban)" stroke="var(--student)"/></svg></div>
+    <div class="bub">كم تحفظ في اليوم؟<small>أو حدّد المدة وأحسب لك الورد.</small></div>
+    <span class="chip on">الورد اليومي</span><span class="chip">مدة الخطة</span><br>
+    <span class="chip">¼</span><span class="chip on">½ وجه</span><span class="chip">1</span><span class="chip">1½</span><span class="chip">2</span>
+    <div style="color:var(--mute)">= 60 مجلسًا · الختم ~12 شعبان</div>
+    <span class="btn">التالي</span><span class="btn g">رجوع</span>
+    <div style="text-align:center;color:var(--mute)">3 / 5</div>
+  </div>
+  <div class="ph"><div class="cap">ج. مجلس اليوم</div>
+    <div class="bar"><span>المجلس</span><span>⏸ ✎</span></div>
+    <div style="color:var(--mute)">الورد 4 من 60 · الختم 12 شعبان · 🔥 6</div>
+    <div class="st done"><i>✓</i>تلقين: النبأ 17–25</div>
+    <div class="st"><i>●</i>تسميع الورد · محاولة 1 من 3</div>
+    <div class="st lock"><i>🔒</i>مراجعة: الربع 2 (مستحق)</div>
+    <div class="st lock"><i>🔒</i>متشابهات: 3 أسئلة</div>
+    <span class="btn">سمّع الورد</span>
+  </div>
+  <div class="ph"><div class="cap">د. النتيجة والقاعدة</div>
+    <div class="bub">78%: لم تبلغ 85%. أعد قراءة الورد نظرًا ثم سمّعه. بقي لك محاولتان اليوم.</div>
+    <div style="color:var(--mute)">الكلمات الخاطئة بالأحمر، والمتجاوَزة بالبنفسجي (#29)</div>
+    <span class="btn">اقرأ الورد نظرًا</span>
+    <span class="btn g">قرأت بشكل صحيح (اعتراض: 2 متبقيان)</span>
+  </div>
+  <div class="ph"><div class="cap">هـ. البوابة بعد الغياب</div>
+    <div class="warn">غبت عن مجلسَي الأحد والإثنين.</div>
+    <div class="bub">قبل الجديد، أسمعني ثلاثة مواضع مما حفظت. إتقان 85% يفتح ورد اليوم.</div>
+    <span class="btn">ابدأ الاختبار العشوائي</span>
+    <div style="color:var(--mute)">إن لم تجتز: مجلس اليوم مراجعة فقط، وغدًا محاولة جديدة.</div>
+  </div>
+  <div class="ph"><div class="cap">و. إيقاف / تعديل</div>
+    <div class="bar"><span>الخطة</span><span>‹</span></div>
+    <div class="st"><i>⏸</i>إجازة: <span class="chip">3</span><span class="chip on">7</span><span class="chip">14</span><span class="chip">30</span> يومًا</div>
+    <div class="st"><i>✎</i>عدّل الأيام / الورد / التذكير</div>
+    <div class="st"><i>%</i>نسبة الإتقان 85 (الخفض مرة كل 7 أيام)</div>
+    <div class="st"><i>■</i>إنهاء الخطة (سجلّ حفظك يبقى)</div>
+  </div>
+</div>
+<p><b>بطاقة السؤال والترجمة:</b> المشهد وحده SVG (بلا نص). البطاقة نفسها HTML فوقه، فيترجمها <code>i18n.js</code> الموجود كباقي التطبيق. وحين تكون لغة التطبيق EN يصير <code>dir="ltr"</code> فتنعكس البطاقة وذيلها ونقاط الخطوات تلقائيًا (CSS logical properties: <code>inset-inline-end</code>). كل سؤال وتلميحه له مفتاح EN في 2.9، ويُفحص بـ i18n_scan + لقطة EN على 360px.</p>
+<div class="wf">
+  <div class="ph"><div class="cap">ز. البطاقة بالعربية</div><div class="bub">كم تريد أن تحفظ؟<small>جزء أو سورة أو مدى</small></div><div style="text-align:center;color:var(--mute)">● ○ ○ ○ ○</div></div>
+  <div class="ph" dir="ltr" style="text-align:left"><div class="cap">H. Same card, app in English</div><div class="bub">How much do you want to memorise?<small>A juz', a surah, or a range</small></div><div style="text-align:center;color:var(--mute)">● ○ ○ ○ ○</div></div>
+</div>
+<p>المقاسات: الرأس SVG بارتفاع 120px على الجوال، ويُصغَّر إلى 56px في مجلس اليوم بعد أول يوم. وعلى التابلت (≥ 768px) يكون الرأس جانبيًا يمين المحطات. الألوان كلها من متغيرات الـ theme الموجودة (light/dark). لا صور نقطية، ولا خطوط جديدة.</p>
+
+<h3>2.4 القواعد بالأرقام</h3>
+<table>
+<tr><th>القاعدة</th><th>الرقم</th><th>ما يحدث</th></tr>
+<tr><td>نسبة الإتقان (البرنامج فقط)</td><td>80 / 85 / 90 / 95، المقترح 85</td><td>النتيجة = نسبة كلمات الورد الصحيحة، كما في اختبار الحفظ، والمتجاوَز يُحسب خطأ. الخريطة والجدولة تبقيان على 80 (<code>HZ_PASS</code>، و<code>hzRecord</code> بلا تغيير).</td></tr>
+<tr><td>الورد اليومي</td><td>¼ إلى 2 وجه، يُقرَّب لحدود الآيات</td><td>لا يتجاوز 2 وجه أبدًا. والمدة التي تتطلب أكثر تُرفض بتنبيه.</td></tr>
+<tr><td>محاولات تسميع الورد</td><td>3 في اليوم</td><td>بين المحاولتين يعود إلزاميًا لخطوة «اقرأ» نظرًا. بعد الثالثة يُغلق الورد لليوم، والغد يبدأ من «اسمع».</td></tr>
+<tr><td>الاعتراض «قرأت بشكل صحيح»</td><td>2 لكل محاولة</td><td>يصحح خطأ النموذج في كلمة. لا يزيد عن 2، حتى لا يتحول إلى تجاوز.</td></tr>
+<tr><td>رسوب نفس الورد يومين متتاليين</td><td>2</td><td>يُقسَم الورد نصفين تلقائيًا (بحد أدنى ¼ وجه)، ويتحرك تاريخ الختم ويُعلَن بسطر.</td></tr>
+<tr><td>غياب يوم حفظ واحد</td><td>1</td><td>بوابة: اختبار عشوائي، 3 مواضع (<code>hzWardPlan</code> way "r") من المحفوظ في البرنامج. الاجتياز ≥ نسبة الإتقان يفتح ورد اليوم.</td></tr>
+<tr><td>رسوب البوابة</td><td>—</td><td>مجلس اليوم مراجعة فقط، والبوابة تتكرر غدًا. بوابة واحدة في اليوم كحد أقصى، والعقوبات لا تتراكم.</td></tr>
+<tr><td>غياب يومين متتاليين أو أكثر</td><td>≥ 2</td><td>البوابة + الورد الجديد نصفًا في المجلسين التاليين.</td></tr>
+<tr><td>غياب طويل</td><td>≥ 7 أيام</td><td>الخطة تتوقف تلقائيًا (لا تذكيرات تلاحقه)، وعند العودة يعرض الشيخ «نكمل كما كنا» أو «نعدّل الخطة»، وكلاهما يبدأ بالبوابة.</td></tr>
+<tr><td>لا جديد مع قديم ضعيف</td><td>≥ 6 وحدات متأخرة ≥ 3 أيام</td><td>لا يُفتح الورد الجديد، والمجلس مراجعة بميزانية س٤. يُفتح الجديد حين ينزل العدد تحت 6.</td></tr>
+<tr><td>المتشابهات</td><td>3 أسئلة، تُتخطّى إن كانت الأزواج &lt; 3</td><td>لا تُقفل شيئًا. والخطأ يضاف إلى مراجعة الغد (<code>mutDue</code>).</td></tr>
+<tr><td>التسميع بالصوت</td><td>إلزامي في كل البرنامج</td><td>لا تسميع باللمس ولا «مُسمِّع» (قرار المستخدم 2026-12-01): كل نتيجة تصل إلى <code>hzRecord</code> سمعها النموذج. بلا نموذج أو ميكروفون لا تبدأ الخطة.</td></tr>
+<tr><td>سلسلة الأيام</td><td>أيام الحفظ فقط</td><td>اليوم غير المجدول لا يقطع السلسلة، والإجازة تُجمّدها.</td></tr>
+</table>
+
+<h3>2.5 المكافآت</h3>
+<ul>
+<li><b>ثناء الشيخ</b> بعد كل مجلس بجملة واحدة مرتبطة بما حدث: «من أول محاولة بإتقان 96%»، «رجعت بعد غياب واجتزت البوابة».</li>
+<li><b>الحلقة حول الرحل</b> تمتلئ بنسبة الأوجه المجتازة من المقدار.</li>
+<li><b>أوسمة جديدة</b> تُضاف إلى <code>BADGES</code> الموجودة وتُسجَّل في <code>q.rewards.got</code> نفسه: <code>p1</code> أول ورد، و<code>p7</code> سبعة مجالس متتالية، و<code>p30</code> ثلاثون مجلسًا، و<code>pq</code> عشرة أوراد من أول محاولة ≥ 95%، و<code>pend</code> ختم مقدار الخطة. الاحتفال بـ <code>celebrate</code> الموجود.</li>
+<li>لا نقاط ولا لوحة شرف.</li>
+</ul>
+
+<h3>2.6 الإيقاف والتعديل والإنهاء</h3>
+<ul>
+<li><b>إجازة</b>: 3 أو 7 أو 14 أو 30 يومًا. لا عقوبات، وتتوقف التذكيرات، وتتجمد السلسلة. البوابة القائمة تبقى. العودة من إجازة أطول من 3 أيام تبدأ بالبوابة. ويمكن إنهاء الإجازة مبكرًا.</li>
+<li><b>تعديل</b> في أي وقت: الأيام، والورد/المدة، والمراجعة، والتذكير. ويظهر تاريخ الختم الجديد قبل الحفظ. يُطبَّق من المجلس التالي، لا على مجلس بدأ.</li>
+<li><b>نسبة الإتقان</b>: الرفع في أي وقت. الخفض مرة كل 7 أيام، ولا يقل عن 80.</li>
+<li><b>المقدار</b>: يمكن توسيعه. التضييق يتطلب تأكيدًا، وما حُفظ خارجه يبقى في سجل الحفظ والخريطة.</li>
+<li><b>إنهاء الخطة</b>: تأكيد بسطر «ستبقى نتائجك في خريطة الحفظ والمراجعة». الخطة تُؤرشف (<code>st:"end"</code>)، ولا يُحذف أي سجل.</li>
+<li>لا يوجد زر «تخطَّ» في أي مكان.</li>
+</ul>
+
+<h3>2.7 الـ data model</h3>
+<p>مفتاح واحد جديد <code>q.hzProg</code>، وهو حالة البرنامج فقط. «هل الآية محفوظة؟» لا تُخزَّن فيه أبدًا: تُقرأ من <code>hzRecord</code>/<code>q.hifzAyat</code>/<code>q.hzSched</code>.</p>
+<pre style="direction:ltr;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:13.5px">q.tqMode  = "s" | "p"                       // last choice of the switch on #/talqin
+q.hzProg  = {
+  v: 1, st: "on" | "pause" | "end",
+  from: "78:1", to: "114:6",                // the plan range (ayah keys)
+  days: [6,0,1,2,3],                        // 0 = Sunday … 6 = Saturday
+  ward: 0.5,                                // pages (wajh) per majlis; or set from weeks:
+  weeks: null,
+  rev: 0.25,                                // review budget per majlis, in juz' (feeds hzWard)
+  pass: 85, passLow: "2026-12-01",          // last time pass was lowered (7-day cooldown)
+  rem: "fajr+60" | "07:00" | null,
+  start: "2026-12-02", cur: "78:17",        // next new ayah
+  w: { a: "78:17", b: "78:25", d: "2026-12-04", tries: 1, fails: 0, half: 0 },   // today's wird
+  day: { d: "2026-12-04", gate: 0|1|2, s: [1,0,0,0] },   // today's stations: talqin, tasmee', review, mutash
+  miss: { last: "2026-12-03", run: 0 }, halfLeft: 0,
+  pause: { from: null, to: null, gate: 0 },
+  mutDue: ["2:70"], fix: 0,                 // mutash slips for tomorrow; objections used
+  hist: [ { d, a, b, p, t, gate } ]     // one row per majlis, capped at 400 rows
+}</pre>
+<table>
+<tr><th>الحدث في البرنامج</th><th>كيف يُسجَّل</th></tr>
+<tr><td>تسميع الورد (محطة 3)</td><td><code>hzRecord(marks, p, {memo: …})</code> كما في اختبار الحفظ (2673/6255). البرنامج يقارن <code>p</code> بـ <code>q.hzProg.pass</code> لنفسه فقط. و<code>hzRecord</code> يكتب <code>rv</code>/الحفظ عند ≥80 كعادته، فيرى المستخدم الأثر في الخريطة فورًا.</td></tr>
+<tr><td>تلقين (محطة 2)</td><td>كالبسيط تمامًا: علامات حية في <code>q.hifzAyat</code> (2576/2580، لا <code>rv</code>). لا تُعدّ اجتيازًا.</td></tr>
+<tr><td>المراجعة والبوابة</td><td><code>hzTestStart</code> + <code>hzWardPlan</code> ← <code>hzRecord</code> ← <code>hzNextIv</code> يحرّك السلّم 1/3/7/14/30. البرنامج لا يكتب <code>q.hzSched</code> أبدًا.</td></tr>
+<tr><td>«لا جديد مع قديم ضعيف»</td><td>قراءة فقط: <code>hzDueList(today, hzSchedData())</code>، وعدّ ما تأخر ≥ 3 أيام.</td></tr>
+<tr><td>المتشابهات</td><td>نتيجة المجلس في <code>hist</code>، والخطأ في <code>mutDue</code>. لا علامات آيات، ولا <code>hzRecord</code>.</td></tr>
+<tr><td>التذكير</td><td><code>syncAlarms</code> يضيف حدث "rem" في أيام <code>days</code> عند <code>rem</code>، ما لم يُتمّ المجلس ولم تكن إجازة.</td></tr>
+</table>
+<p>انتبه (لـ Phase 3): <code>hzRecord</code> يجدول الوحدة فقط إذا اختُبر ≥ 50% من آياتها (4623). ورد نصف وجه لا يجدول ربعًا كاملًا، وهذا صحيح وليس خطأ: الربع يدخل الجدولة حين تكتمل آياته بأوراد متتالية، أو عند اختبار الربع كاملًا في المراجعة.</p>
+
+<h3>2.8 الجديد مقابل الموجود</h3>
+<table>
+<tr><th>يُستخدم كما هو (موجود)</th><th>يُبنى جديدًا</th></tr>
+<tr><td>
+<code>hzRecord</code>، <code>hzNextIv</code>، <code>HZ_LADDER</code>/<code>HZ_PASS</code>، <code>hzSchedData</code>/<code>hzDueList</code>/<code>hzWard</code>/<code>hzWardPlan</code><br>
+<code>hzTestStart</code>/<code>hzParts</code> واختبار الحفظ بالصوت، و<code>hzSkips</code>/#29، و<code>htFix</code><br>
+<code>showMutashTest</code> بنطاق mine<br>
+<code>rewards</code>/<code>BADGES</code>/<code>rewardCheck</code>/<code>celebrate</code><br>
+<code>syncAlarms</code> + <code>AppBridge.setAlarms</code> (لا Java جديد)<br>
+micGate وتحميل النموذج، ومنتقي السورة والآية، و<code>need()</code> للتحميل الكسول<br>
+خريطة الحفظ (بلا تغيير)
+</td><td>
+<code>web/hzprog.js</code> (lazy): الإعداد بخمسة أسئلة، ومجلس اليوم، ومحرك القواعد، وشاشة الخطة<br>
+<code>tqSteps()</code>: استخراج خطوات التلقين من <code>showTalqin</code> (refactor بلا تغيير سلوك)<br>
+مفتاح الخانتين أعلى <code>#/talqin</code> + <code>q.tqMode</code> + مسار <code>#/talqin/p</code><br>
+SVG المجلس (~3 KB) + CSS قليل يعتمد متغيرات الـ theme<br>
+<code>q.hzProg</code> وحساب الورد/المدة بالأوجه<br>
+5 أوسمة في <code>BADGES</code>، وحدث تذكير البرنامج في <code>syncAlarms</code><br>
+نصوص i18n فصحى + EN، ومجموعة ui.js، وعناصر في features.json وqa-items.json
+</td></tr>
+</table>
+
+<h3>2.9 نصوص أساسية (فصحى + EN، على نمط sprint6-glossary)</h3>
+<table>
+<tr><th>العربية</th><th>English</th></tr>
+<tr><td>التلقين البسيط</td><td class="en">Simple talqin</td></tr>
+<tr><td>برنامج الحفظ</td><td class="en">Memorisation programme</td></tr>
+<tr><td>المجلس</td><td class="en">The circle</td></tr>
+<tr><td>السلام عليكم ورحمة الله وبركاته، كيف حالك؟ ← [بخير، والحمد لله] ← بارك الله فيك، سأطرح عليك خمسة أسئلة لنضع خطة حفظك.</td><td class="en">Peace be upon you, and God's mercy and blessings. How are you? → [Well, praise be to God] → May God bless you. I will ask you five questions to set your memorisation plan.</td></tr>
+<tr><td>كم تريد أن تحفظ؟</td><td class="en">How much do you want to memorise?</td></tr>
+<tr><td>جزء أو سورة أو مدى</td><td class="en">A juz', a surah, or a range</td></tr>
+<tr><td>أو حدّد المدة وأحسب لك الورد.</td><td class="en">Or set the plan length and I will work out the daily portion.</td></tr>
+<tr><td>السؤال # من #</td><td class="en">Question # of #</td></tr>
+<tr><td>كم يومًا في الأسبوع يلزمك للحفظ؟</td><td class="en">How many days a week do you need for memorisation?</td></tr><tr><td>ما مقدار حفظك اليومي؟ (ربع وجه، نصف وجه، وجه، وجه ونصف، وجهان)</td><td class="en">What is your daily memorisation portion? (a quarter page … two pages)</td></tr>
+<tr><td>حدّد الورد اليومي | حدّد مدة الخطة</td><td class="en">Set the daily portion | Set the plan length</td></tr>
+<tr><td>كم ستراجع في كل مجلس؟ — ستُراجع ما حان موعد مراجعته فقط، والباقي وفق جدوله الزمني.</td><td class="en">How much will you review each session? — You will review only what is due; the rest follows its schedule.</td></tr>
+<tr><td>نسبة الإتقان</td><td class="en">Mastery level</td></tr>
+<tr><td>لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان #٪ أو أكثر. (نفي لا نهي: البرنامج يمنع الانتقال)</td><td class="en">You will not move to the next portion until you recite this one at #% or more.</td></tr><tr><td>الأعداد والورد تُكتب نصًّا بمطابقة نحوية: يومان، 3 أيام، 12 يومًا، نصف وجه في كل مجلس.</td><td class="en">Counts agree in number: 1 day / 2 days; portions in words.</td></tr>
+<tr><td>ابدأ بالمقترح</td><td class="en">Start with the suggested plan</td></tr>
+<tr><td>الورد الجديد</td><td class="en">New portion</td></tr>
+<tr><td>تسميع الورد</td><td class="en">Recite the portion</td></tr>
+<tr><td>المراجعة</td><td class="en">Review</td></tr>
+<tr><td>المتشابهات</td><td class="en">Similar verses</td></tr>
+<tr><td>محاولة # من #</td><td class="en">Attempt # of #</td></tr>
+<tr><td>غبت عن مجلس #. قبل الجديد، أسمعني ثلاثة مواضع مما حفظت.</td><td class="en">You missed the # session. Before new memorisation, recite three passages you have memorised.</td></tr>
+<tr><td>لا جديد اليوم: راجِع ما حان موعده أولًا.</td><td class="en">No new portion today: review what is due first.</td></tr>
+<tr><td>الختم المتوقع</td><td class="en">Expected completion</td></tr>
+<tr><td>إجازة</td><td class="en">Break</td></tr>
+<tr><td>إنهاء الخطة</td><td class="en">End the plan</td></tr>
+<tr><td>ستبقى نتائجك في خريطة الحفظ والمراجعة.</td><td class="en">Your results stay in the memorisation map and reviews.</td></tr>
+<tr><td>البرنامج يحتاج إلى الميكروفون</td><td class="en">The programme needs the microphone</td></tr>
+</table>
+<p>كل نص آخر يُضاف في Phase 3 بنفس القاعدة (فصحى + EN مفحوص)، ويُراجع بـ i18n_scan.</p>
+
+<h3>2.10 السرعة</h3>
+<ul>
+<li>فتح التطبيق: لا تغيير إلا قراءة <code>q.hzProg</code> داخل <code>syncAlarms</code>، وهي قراءة JSON واحدة.</li>
+<li>فتح <code>#/talqin</code> في الوضع البسيط: المفتاح فقط (سطر HTML). لا يُحمَّل <code>hzprog.js</code>.</li>
+<li>فتح البرنامج: <code>need("hzp")</code> مرة واحدة. الهدف ≤ 150 ms على Phone_API35 حتى أول رسم، ويُقاس في Phase 3.</li>
+</ul>
+</div>
+
+<!-- ======================================================= -->
+<h2 id="phases">3. خطة Phase 2 (prototype) و Phase 3 (التنفيذ)</h2>
+<p>الأحجام: <span class="size S">S</span> أقل من ساعة عمل · <span class="size M">M</span> جلسة قصيرة · <span class="size L">L</span> جلسة كاملة أو أكثر. وكل checkpoint ينتهي بسطر Resume في progress.md وفحص usage.</p>
+
+<h3>Phase 2: prototype قابل للنقر (بلا لمس كود التطبيق)</h3>
+<table>
+<tr><th>CP</th><th>المحتوى</th><th>الحجم</th><th>المنفّذ</th><th>التحقق</th></tr>
+<tr><td>P2.1</td><td>SVG المجلس النهائي + tokens من style.css (light/dark)</td><td><span class="size S">S</span></td><td>qk-dev (Sonnet)، skill: impeccable</td><td>لقطات light/dark على 360 و768</td></tr>
+<tr><td>P2.2</td><td>ملف <code>plans/hifz-prototype.html</code>: الأسئلة الخمسة + الحساب الحي للورد/المدة + الملخص</td><td><span class="size M">M</span></td><td>qk-dev</td><td>حالات حدّية: يوم واحد في الأسبوع، مدة قصيرة، مدى يحوي محفوظًا</td></tr>
+<tr><td>P2.3</td><td>مجلس اليوم: المحطات بحالاتها، والنتيجة، والاعتراض، والبوابة، و«لا جديد»، والإجازة/التعديل (بيانات وهمية)</td><td><span class="size M">M</span></td><td>qk-dev</td><td>كل صف في جدول 2.4 له شاشة</td></tr>
+<tr><td>P2.4</td><td>مراجعة Opus + لقطات 360/tablet/dark ← أرسلها لك للموافقة</td><td><span class="size S">S</span></td><td>Opus (low)</td><td>موافقتك قبل Phase 3</td></tr>
+</table>
+
+<h3>Phase 3: التنفيذ (بعد موافقتك على الـ prototype)</h3>
+<table>
+<tr><th>CP</th><th>المحتوى</th><th>الحجم</th><th>المنفّذ</th><th>التحقق</th></tr>
+<tr><td>C1</td><td>qk-impact (الميزات المتأثرة) + analogical reasoning (precedent: <code>showMutashTest</code>/<code>need("mut")</code> للتحميل الكسول، و<code>plan()</code> للحساب). ثم <code>hzprog.js</code> core: حساب الورد/المدة بالأوجه + محرك القواعد كدوال نقية</td><td><span class="size M">M</span></td><td>Opus يخطط، qk-dev ينفّذ</td><td>اختبارات وحدة لكل صف في جدول القواعد</td></tr>
+<tr><td>C2</td><td>استخراج <code>tqSteps()</code> من <code>showTalqin</code> بلا تغيير سلوك</td><td><span class="size M">M</span></td><td>qk-dev</td><td>pixel diff للخطوات الثلاث قبل/بعد + مجموعة ui.js التلقين بلا تعديل</td></tr>
+<tr><td>C3</td><td>المفتاح + <code>q.tqMode</code> + <code>#/talqin/p</code> + الإعداد بخمسة أسئلة + SVG + i18n فصحى/EN</td><td><span class="size M">M</span></td><td>qk-dev</td><td>i18n_scan، ومقاس 360/tablet، وdark</td></tr>
+<tr><td>C4</td><td>مجلس اليوم: المحطات 2 و3 (التلقين + تسميع الورد ← <code>hzRecord</code>)، والمحاولات، والاعتراض، وفحص النموذج والميكروفون</td><td><span class="size L">L</span></td><td>qk-dev، ومراجعة Opus</td><td>الخريطة تعكس الورد المجتاز فورًا، و<code>hzSched</code> لا يكتبه البرنامج</td></tr>
+<tr><td>C5</td><td>المحطتان 4 و5 (<code>hzWard</code> بميزانية الخطة + <code>mutDue</code>، والمتشابهات mine + التخطّي)</td><td><span class="size M">M</span></td><td>qk-dev</td><td>محفوظ صغير ← المتشابهات تُتخطّى</td></tr>
+<tr><td>C6</td><td>القواعد الزمنية: الغياب، والبوابة، والنصف، والتوقف التلقائي، و«لا جديد مع قديم ضعيف»، والإجازة، والتعديل، والإنهاء، وتهدئة خفض النسبة</td><td><span class="size L">L</span></td><td>qk-dev، ومراجعة Opus</td><td>ui.js بتقديم الساعة (اليوم الوهمي) لكل صف</td></tr>
+<tr><td>C7</td><td>المكافآت (5 أوسمة + ثناء الشيخ) + تذكير البرنامج في <code>syncAlarms</code></td><td><span class="size S">S</span></td><td>qk-dev</td><td>المحاكي: التذكير يرنّ في يوم حفظ فقط، ولا يرنّ بعد الإتمام</td></tr>
+<tr><td>C8</td><td>features.json + qa-items.json + مجموعة ui.js «برنامج الحفظ» + full QA على 4 editions (run-parallel) + matrix 360/fold/tablet + قياس زمن الفتح</td><td><span class="size M">M</span></td><td>qk-qa (Haiku)</td><td>كل المجموعات خضراء، و<code>--check-registry</code> OK</td></tr>
+<tr><td>C9</td><td>بناء 5.44 + signer 7d8b31d2 + اختبار الجوال (مع قواعد السلامة: mCallState=0، واسترجاع البيانات) ← release عند موافقتك</td><td><span class="size S">S</span></td><td>Opus + qk-qa</td><td>تقرير phone-results</td></tr>
+</table>
+
+<h3>الخطة الزمنية والـ workflow</h3>
+<ul>
+<li><b>Phase 2</b>: جلسة واحدة (P2.1 حتى P2.4) ← توقف لموافقتك على الـ prototype.</li>
+<li><b>Phase 3</b>: ثلاث إلى أربع جلسات: (C1+C2) ثم (C3+C4) ثم (C5+C6) ثم (C7+C8+C9). ويمكن تشغيل C2 بالتوازي مع C1 لأنهما في ملفات مختلفة.</li>
+<li>الـ workflow في كل CP: goal check ← qk-impact ← analogical reasoning (للـ CP الكبيرة) ← التنفيذ بـ qk-dev ← مجموعات ui.js المتأثرة فقط (<code>impact.js --run</code>) ← CRLF check ← commit محلي ← Resume line. الـ full QA مرة واحدة في C8. لا push ولا release بلا موافقتك.</li>
+<li>المخاطر الأولى: (1) <code>tqSteps</code> قد تكسر البسيط، والحماية pixel diff في C2. (2) <code>hzTestStart</code> قد لا يقبل مدى آيات حرًّا (السابقة: اختبار الكلمات 6255 بـ <code>rg</code>)، ويُتحقق منه أول C4. (3) حساب «الوجه» يختلف بين الطبعات، فالمرجع مصحف المدينة (kfgqpc) دائمًا.</li>
+</ul>
+
+<footer>تم التوليد في Phase 1 (بلا code). المهارات: superpowers:brainstorming (إطار المداولة)، وfrontend-design (المجلس: ألوان خضرة المجلس والنحاس بدل القالب الكريمي، وSVG واحد بلا وجه). لا شيء يُبنى قبل موافقتك.</footer>
+</main>
+</body>
+</html>
