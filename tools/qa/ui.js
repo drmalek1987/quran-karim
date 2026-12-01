@@ -2796,6 +2796,92 @@ async function fresh(ctx, vp) {
       for (const s of ['hello2', 'q1', 'q2', 'q3', 'q4', 'q5', 'sum']) await hzClick('go', s);
       out.push([w, q, await ev(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)]); await c.close(); }
     return assert(out.every(o => o[1][1] <= 20 && o[1][0] > 60 && o[2] <= 0), JSON.stringify(out)); });
+  // ================= برنامج الحفظ #32 (C4): تلقين الورد + تسميع الورد (صارم، بالصوت فقط) =================
+  // the plan is written straight into q.hzProg (every weekday, so today is a majlis day); tq: the talqin station is already done today
+  const hzPlan = async (o = {}) => {
+    const r = await hzOpen('#/talqin/p', o);
+    await ev(([from, ward, o]) => { const d = new Date(), t = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+      const pr = HZP.create({ from, to: '114:6', days: [0, 1, 2, 3, 4, 5, 6], ward, rev: 0.25, pass: 85, known: {} }, ED_KFGQPC.p, t); Object.assign(pr, o.top || {});
+      if (o.tq) pr.day = { d: HZP.fromDay(t), gate: 0, s: [0, 0, 0, 0], done: 0, tq: 1 };
+      localStorage.setItem('q.hzProg', JSON.stringify(pr)); }, [o.from || '112:1', o.ward || 0.25, o]);
+    await p.reload(); await wait(900); return r; };
+  const hzWords = (s, a1, a2) => ev(([s, a1, a2]) => { const r = []; for (let a = a1; a <= a2; a++) r.push(QURAN.t[s - 1][a - 1]); return r.join(' ').split(' ').filter(w => /[ء-يٱ]/.test(w)); }, [s, a1, a2]);
+  // the voice: the mic button, then each piece of speech as one final (the same path as the hifz test and the simple talqin)
+  const hzSay = async (...txt) => { await p.click('#tqMic'); await wait(100); await ev(() => onRecite('', 'state:listening')); for (const t of txt) { await ev(t => onRecite(t, 'final'), t.join(' ')); await wait(250); } await wait(300); };
+  const hzProg = () => ev(() => JSON.parse(localStorage.getItem('q.hzProg')));
+  const hzTqRun = async () => { await p.click('.hz-go[data-v=tq]'); await wait(300);
+    for (let i = 0; i < 4; i++) { await p.click('#tqSkip'); await p.click('#tqHide'); await p.click('#tqDone'); await wait(150); await p.click('#tqNext'); await wait(400); if (await ev(() => !!document.querySelector('.hz-home'))) break; } };
+  const hzStations = () => ev(() => [...document.querySelectorAll('.hz-st')].map(l => l.className.replace('hz-st ', '').trim() + '|' + l.innerText.replace(/\s+/g, ' ')));
+  await check(GH, 'C4: «تسميع الورد» مقفولة لحد ما يخلص التلقين، وبعدها بتفتح', async () => {
+    const { c } = await hzPlan({ ward: 1, from: '113:1' }); const a = await hzStations(); const rec0 = await ev(() => !!document.querySelector('.hz-go[data-v=rec]'));
+    await hzTqRun(); const b2 = await hzStations(); const pr = await hzProg(); await c.close();
+    return assert(/^cur\|/.test(a[0]) && /^locked\|/.test(a[1]) && !rec0 && /^done\|/.test(b2[0]) && /^cur\|.*محاولة ١ من ٣/.test(b2[1]) && pr.day.tq === 1 && pr.w.a === '113:1' && pr.w.b === '114:6' && pr.w.tries === 0, JSON.stringify([a, b2, pr.day])); });
+  await check(GH, 'C4: ورد بيعدّي على سورتين: جزأين في التلقين (والرجوع بيكمّل من الجزء التاني)، ومحاولة تسميع واحدة بدرجة واحدة', async () => {
+    const { c } = await hzPlan({ ward: 1, from: '113:1' }); await p.click('.hz-go[data-v=tq]'); await wait(300); const l1 = await hzTxt('#hzLbl');
+    await p.click('#tqSkip'); await p.click('#tqHide'); await p.click('#tqDone'); await wait(150); const nx = await hzTxt('#tqNext'); await p.click('#tqNext'); await wait(400); const l2 = await hzTxt('#hzLbl');
+    await p.reload(); await wait(900); await p.click('.hz-go[data-v=tq]'); await wait(300); const l3 = await hzTxt('#hzLbl');
+    await p.click('#tqSkip'); await p.click('#tqHide'); await p.click('#tqDone'); await wait(150); const nx2 = await hzTxt('#tqNext'); await p.click('#tqNext'); await wait(500);
+    await p.click('.hz-go[data-v=rec]'); await wait(300); const r1 = await hzTxt('#hzLbl'); const w1 = await hzWords(113, 1, 5); await hzSay(w1);
+    const m1 = await hzTxt('#hzMsg'); await p.click('[data-a=nextpc]'); await wait(300); const r2 = await hzTxt('#hzLbl'); const w2 = await hzWords(114, 1, 6); await hzSay(w2);
+    const m2 = await hzTxt('#hzMsg'); const pr = await hzProg(); const H = await ev(() => JSON.parse(localStorage.getItem('q.hifzAyat'))); await c.close();
+    return assert(/الجزء ١ من ٢/.test(l1) && /الجزء التالي/.test(nx) && /الجزء ٢ من ٢/.test(l2) && /الجزء ٢ من ٢/.test(l3) && /أتممت التلقين/.test(nx2) && /الجزء ١ من ٢/.test(r1) && /محاولة ١ من ٣/.test(r1) && /١٠٠٪/.test(m1) && /الجزء ٢ من ٢/.test(r2)
+      && /١٠٠٪: أحسنت، اجتزت الورد/.test(m2) && pr.w.ok === 1 && pr.w.tries === 1 && pr.w.passP === 100 && H['113:5'] && H['113:5'].ok === 1 && H['114:6'].ok === 1 && H['113:1'].rv && H['114:1'].rv, JSON.stringify([l1, nx, l2, l3, nx2, r1, m1, r2, m2, pr.w])); });
+  await check(GH, 'C4: «انتهيت» من غير تسميع = صفر والكلمات كلها أخطاء (محاولة ١ من ٣)، وبتتسجّل في hifzAyat', async () => {
+    const { c } = await hzPlan({ tq: 1 }); await p.click('.hz-go[data-v=rec]'); await wait(300);
+    const a = await ev(() => [!!document.querySelector('.tq-steps[hidden]'), !!document.getElementById('tqRe'), !!document.getElementById('tqMic'), document.querySelectorAll('#tqText .ht-w.shown').length]);
+    await p.click('#tqText .ht-w >> nth=0'); const tapped = await ev(() => document.querySelectorAll('#tqText .ht-w.shown').length);   // a tap opens nothing
+    await p.click('#tqDone'); await wait(300);
+    const r = await ev(() => [document.querySelectorAll('#tqText .ht-w').length, document.querySelectorAll('#tqText .ht-w.miss').length, document.querySelectorAll('#tqText .ht-w.skp').length, document.getElementById('hzMsg').innerText, JSON.parse(localStorage.getItem('q.hifzAyat'))['112:1'].ok]);
+    const pr = await hzProg(); await c.close();
+    return assert(a[0] && !a[1] && a[2] && a[3] === 0 && tapped === 0 && r[0] > 10 && r[1] === r[0] && r[2] === r[0] && /^٠٪: لم تبلغ ٨٥٪\. أعد قراءة الورد نظرًا ثم سمّعه\. بقي لك محاولتان اليوم/.test(r[3]) && r[4] === 0 && pr.w.tries === 1 && pr.w.last === 0 && pr.w.needRead === 1 && !pr.w.ok, JSON.stringify([a, tapped, r, pr.w])); });
+  await check(GH, 'C4: التسميع الناجح: hzRecord بيكتب rv لآيات الورد، والخريطة بتلوّن السورة، و q.hzSched زي ما hzRecord لوحدها بتعمل (البرنامج ما بيكتبهاش)', async () => {
+    const { c } = await hzPlan({ tq: 1 }); await p.click('.hz-go[data-v=rec]'); await wait(300); await hzSay(await hzWords(112, 1, 4)); const m = await hzTxt('#hzMsg');
+    const st = await ev(() => ({ H: JSON.parse(localStorage.getItem('q.hifzAyat')), S: localStorage.getItem('q.hzSched'), L: JSON.parse(localStorage.getItem('q.hifzLog') || '{}')[112] }));
+    const pr = await hzProg(); await p.click('[data-a=stback]'); await wait(500); const home = await hzStations();
+    await go('#/hifzmap', 700); const cls = await ev(() => document.querySelector('.hm-grid .hm-c[data-u="s112"]').className);
+    // hzRecord alone, with the same marks: the same q.hzSched
+    await ev(() => { ['q.hifzAyat', 'q.hzSched', 'q.hifzLog', 'q.hzRev'].forEach(k => localStorage.removeItem(k)); }); await p.reload(); await wait(700);
+    await ev(() => hzRecord({ '112:1': true, '112:2': true, '112:3': true, '112:4': true }, 100, { rev: false, memo: () => true, sp: { 112: 100 } })); const alone = await ev(() => localStorage.getItem('q.hzSched'));
+    const src = require('fs').readFileSync(__dirname + '/../../web/app.js', 'utf8'); const sec = src.slice(src.indexOf('// ---------- #32 برنامج الحفظ'), src.indexOf('// ---------- السبحة'));
+    await c.close();
+    return assert(/١٠٠٪: أحسنت، اجتزت الورد/.test(m) && ['112:1', '112:2', '112:3', '112:4'].every(k => st.H[k] && st.H[k].ok === 1 && st.H[k].rv) && st.L && pr.w.ok === 1 && /^done\|.*تم: ١٠٠٪/.test(home[1]) && !/\bc0\b/.test(cls)
+      && st.S === alone && !/save\("hzSched"/.test(sec) && sec.length > 5000, JSON.stringify([m, st, home, cls, alone, sec.length])); });
+  await check(GH, 'C4: الرسوب: لازم «اقرأ الورد نظرًا» قبل المحاولة ٢، و٣ رسوب بيقفلوا الورد لليوم', async () => {
+    const { c } = await hzPlan({ tq: 1 }); const out = [];
+    for (let i = 1; i <= 3; i++) {
+      if (i === 1) { await p.click('.hz-go[data-v=rec]'); await wait(300); } const lbl = await hzTxt('#hzLbl'); const w = await hzWords(112, 1, 4); await hzSay(w.slice(0, 5)); await p.click('#tqDone'); await wait(300);
+      const m = await hzTxt('#hzMsg'); const pr = await hzProg(); out.push([lbl, m, pr.w.tries, pr.w.needRead, pr.w.closed]);
+      if (i < 3) { await p.click('[data-a=stback]'); await wait(400); const h = await hzStations();
+        const rd = await hzTxt('.hz-go'); await p.click('.hz-go'); await wait(300); const rv = await ev(() => [!document.getElementById('tqText'), !!document.querySelector('[data-a=readdone]')]);
+        out.push([h[1], rd, rv[0], rv[1]]); await p.click('[data-a=readdone]'); await wait(300); } }
+    await p.click('[data-a=stback]'); await wait(400); const fin = await hzStations(); const noBtn = await ev(() => !document.querySelector('.hz-go')); await c.close();
+    return assert(/محاولة ١ من ٣/.test(out[0][0]) && /بقي لك محاولتان اليوم/.test(out[0][1]) && out[0][3] === 1 && /اقرأ الورد نظرًا/.test(out[1][1]) && out[1][2] && out[1][3] && /محاولة ٢ من ٣/.test(out[2][0]) && /بقي لك محاولة واحدة اليوم/.test(out[2][1])
+      && /محاولة ٣ من ٣/.test(out[4][0]) && /أُغلق الورد لليوم، وغدًا نبدأ من الاستماع/.test(out[4][1]) && out[4][4] === 1 && /^locked closed\|.*أُغلق لليوم/.test(fin[1]) && noBtn, JSON.stringify([out, fin]).slice(0, 900)); });
+  await check(GH, 'C4: «قرأت بشكل صحيح»: بتحوّل رسوب لنجاح وتسجّل hzRecord تاني بالنتيجة المصحّحة، والحد ٢ لكل محاولة', async () => {
+    const A = await hzPlan({ tq: 1 }); await p.click('.hz-go[data-v=rec]'); await wait(300); const w = await hzWords(112, 1, 4); const bad = (...i) => w.map((x, k) => i.includes(k) ? 'زززز' : x);
+    await hzSay(bad(1, 2, 3)); const m0 = await hzTxt('#hzMsg'); const fx0 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('htFix').innerText]); const pr0 = await hzProg();
+    await p.click('#htFix'); await wait(300); const m1 = await hzTxt('#hzMsg'); const pr1 = await hzProg(); const H = await ev(() => JSON.parse(localStorage.getItem('q.hifzAyat'))); const fx1 = await ev(() => document.getElementById('htFix').hidden); await A.c.close();
+    // the cap: 4 stretches, mastery 95: two objections never pass
+    const B = await hzPlan({ tq: 1, top: { pass: 95 } }); await p.click('.hz-go[data-v=rec]'); await wait(300);
+    await hzSay(bad(1).slice(0, 4), bad(5).slice(4, 8), bad(9).slice(8, 12), bad(13).slice(12));
+    const o1 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('htFix').innerText, document.querySelectorAll('#tqText .ht-w.miss').length]);
+    await p.click('#htFix'); await wait(300); const o2 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('htFix').innerText, document.querySelectorAll('#tqText .ht-w.miss').length, JSON.parse(localStorage.getItem('q.hzProg')).fix]);
+    await p.click('#htFix'); await wait(300); const o3 = await ev(() => [document.getElementById('htFix').hidden, document.querySelectorAll('#tqText .ht-w.miss').length, JSON.parse(localStorage.getItem('q.hzProg')).fix, JSON.parse(localStorage.getItem('q.hzProg')).w.ok]);
+    await B.c.close();
+    return assert(/^٨٠٪: لم تبلغ ٨٥٪/.test(m0) && fx0[0] === false && /الاعتراضات المتبقية: ٢/.test(fx0[1]) && pr0.w.ok === 0 && pr0.w.closed === 0 && /^١٠٠٪: أحسنت/.test(m1) && pr1.w.ok === 1 && pr1.w.passP === 100 && pr1.fix === 1 && pr1.w.tries === 1
+      && ['112:1', '112:2', '112:3', '112:4'].every(k => H[k].ok === 1) && fx1 === true
+      && o1[0] === false && /الاعتراضات المتبقية: ٢/.test(o1[1]) && o1[2] === 4 && o2[0] === false && /الاعتراضات المتبقية: ١/.test(o2[1]) && o2[2] === 3 && o2[3] === 1 && o3[0] === true && o3[1] === 2 && o3[2] === 2 && o3[3] === 0, JSON.stringify([m0, fx0, pr0.w, m1, pr1.w, o1, o2, o3])); });
+  await check(GH, 'C4: بدون ميكروفون: «البرنامج يحتاج إلى الميكروفون» في تسميع الورد، والتلقين شغّال', async () => {
+    const { c } = await hzPlan({ tq: 1, mic: false }); await p.click('.hz-go[data-v=rec]'); await wait(300);
+    const r = await ev(() => [document.getElementById('hzMsg').innerText, !document.getElementById('tqText'), !!document.querySelector('[data-a=simple]')]); await c.close();
+    const d = await hzPlan({ mic: false }); await p.click('.hz-go[data-v=tq]'); await wait(300); const t = await ev(() => !!document.getElementById('tqPlay')); await d.c.close();
+    return assert(/البرنامج يحتاج إلى الميكروفون/.test(r[0]) && r[1] && r[2] && t, JSON.stringify([r, t])); });
+  await check(GH, 'C4: نصائح الميكروفون من محطة التسميع، ومن غير تمرير أفقي، وبالإنجليزي كل شيء مترجم', async () => {
+    const { c } = await hzPlan({ tq: 1, pre: { lang: 'en' } }); const bad = [], seen = async n => { const t = await ev(() => [...document.querySelectorAll('.hz *')].filter(e => !e.closest('.tq-text') && !e.children.length).map(e => e.innerText).join(' | ')); const m = t.match(/[؀-ۿ][^\n]*/g); if (m) bad.push(n + ': ' + m.join(' | ')); };
+    await seen('home'); await p.click('.hz-go[data-v=rec]'); await wait(300); await seen('rec'); await p.click('[data-a=stips]'); const tips = await ev(() => !!document.querySelector('#hzTipsBox .hz-tips')); await p.click('[data-a=tipsok]'); const tips2 = await ev(() => !document.querySelector('#hzTipsBox .hz-tips'));
+    await p.click('#tqDone'); await wait(300); await seen('fail'); const m = await hzTxt('#hzMsg'); await p.click('[data-a=stback]'); await wait(300); await p.click('.hz-go'); await wait(300); await seen('read');
+    const sw = await ev(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); await c.close();
+    return assert(!bad.length && tips && tips2 && /0%: below 85%\. Read the portion by sight, then recite it again\. 2 attempts left today\./.test(m) && sw <= 0, JSON.stringify([bad, tips, tips2, m, sw])); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات', () => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));

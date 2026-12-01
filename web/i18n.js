@@ -535,6 +535,13 @@
     put("تُفتح بعد المحطة السابقة", "Opens after the previous step"); put("الخطة", "Plan"); put("نصائح الميكروفون", "Microphone tips");
     put("نسبة الإتقان #%", "Mastery level #%"); put("إنهاء الخطة", "End the plan");
     put("إنهاء الخطة؟ ستبقى نتائجك في خريطة الحفظ والمراجعة.", "End the plan? Your results stay in the memorisation map and reviews.");
+    // #32 C4: the stations
+    put("ابدأ التلقين", "Start the talqin"); put("سمّع الورد", "Recite the portion"); put("اقرأ الورد نظرًا", "Read the portion by sight"); put("قرأته", "I have read it");
+    put("العودة إلى المجلس", "Back to the circle"); put("أُغلق لليوم", "Closed for today"); put("الجزء التالي", "Next part"); put("أتممت التلقين", "I have finished the talqin");
+    put("اقرأ الورد من المصحف أولًا، ثم تُفتح المحاولة التالية.", "Read the portion from the mushaf first; then the next attempt opens.");
+    put("حمّل نموذج التسميع أولًا.", "Download the recitation model first."); put("الجزء # من #", "Part # of #"); put("محاولة # من #", "Attempt # of #");
+    put("تم: #٪", "Done: #%"); put("الاعتراضات المتبقية: #", "Objections left: #");
+    put("سمّع الورد من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", "Recite the portion from memory with the microphone. Anything not heard counts as a mistake; tap “Done” at the end.");
   })();
   for (var c in CITY) D[c] = CITY[c];
 

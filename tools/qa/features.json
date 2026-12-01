@@ -1437,7 +1437,16 @@
      "hzVoice",
      "hzSprite",
      "hzTips",
-     "tqSwitch"
+     "tqSwitch",
+     "hzOpenDay",
+     "hzStn",
+     "hzPiece",
+     "hzOnPiece",
+     "hzOnObject",
+     "hzVerdict",
+     "hzRec",
+     "hzAcc",
+     "hzMount"
     ],
     "keys": [
      "q.tqMode",
@@ -1448,7 +1457,8 @@
     "css": [
      ".hz-seg",
      ".hz-qcard",
-     ".hz-scene"
+     ".hz-scene",
+     ".hz-stn"
     ],
     "files": [
      "web/hzprog.js"

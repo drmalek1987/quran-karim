@@ -1523,6 +1523,12 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-ico { flex: none; inline-size: 26px; block-size: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--accent); }
 .hz-ico svg { inline-size: 15px; block-size: 15px; }
 .hz-tag { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; padding-inline-start: 36px; }
+.hz-st.cur { border-color: var(--accent); }
+.hz-st.done .hz-ico { background: var(--accent); color: var(--accent-ink); }
+.hz-go { margin-block-start: 8px; margin-inline-start: 36px; }
+.hz-stn { display: grid; gap: 8px; min-width: 0; }
+.hz-stn .ht-w.miss.skp { background: #8e44ad2e; border-color: #8e44ad; }
+:root.pdark .hz-stn .ht-w.miss.skp { background: #c39bd338; border-color: #c39bd3; }
 @media (min-width: 768px) {
   .hz-split { grid-template-columns: 360px minmax(0, 1fr); align-items: start; }
   .hz-scene { position: sticky; inset-block-start: 10px; }
