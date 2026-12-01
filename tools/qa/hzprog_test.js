@@ -257,6 +257,31 @@ test('purity: inputs are never mutated', () => {
   assert.strictEqual(JSON.stringify(p), s);
 });
 
+// ---- C5: objections on every piece, the mutashabihat score in the hist row, a whole day -------------------
+test('C5 pieceObjection: counts up to 2 an attempt, then objectionMax; the count restarts after readDone, not after a score', () => {
+  let p = H.openWard(mk(), T, PG); assert.strictEqual(p.fix, 0);
+  let o = H.pieceObjection(p); assert.deepStrictEqual(o.events, ['objection']); assert.strictEqual(o.fixLeft, 1); assert.strictEqual(o.prog.fix, 1);
+  o = H.pieceObjection(o.prog); assert.deepStrictEqual(o.events, ['objection']); assert.strictEqual(o.fixLeft, 0);
+  o = H.pieceObjection(o.prog); assert.deepStrictEqual(o.events, ['objectionMax']); assert.strictEqual(o.prog.fix, 2); assert.strictEqual(o.fixLeft, undefined);
+  const r = H.reciteResult(o.prog, T, 50); assert.strictEqual(r.prog.fix, 2);                      // scoring keeps the count (the last piece's objections follow)
+  assert.strictEqual(H.objection(r.prog, T, 99).events[0], 'objectionMax');                        // so the last piece cannot object again
+  const n = H.readDone(r.prog); assert.strictEqual(n.fix, 0); assert.strictEqual(n.w.needRead, 0);  // the next attempt starts clean
+  assert.strictEqual(H.pieceObjection(p).prog.fix, 1); assert.strictEqual(p.fix, 0);              // pure
+});
+test('C5 endMajlis: the mutashabihat score goes to the hist row as m, and is omitted when absent', () => {
+  const a = day(mk(), T, { summary: { mutSlips: ['2:5'], mut: { ok: 2, n: 3 } } }).prog, b = day(mk(), T, { summary: { mutSlips: [] } }).prog;
+  assert.deepStrictEqual(a.hist[0].m, [2, 3]); assert.deepStrictEqual(a.mutDue, ['2:5']);
+  assert.ok(!('m' in b.hist[0]));
+});
+test('C5 a whole day: open, pass, endMajlis moves cur to w.next, counts one pass, and the second call is a no-op', () => {
+  const p0 = mk(), plan = H.dayPlan(p0, T), w0 = H.openWard(plan.prog, T, PG), w = w0.w;
+  const pass = H.reciteResult(w0, T, 96).prog, e1 = H.endMajlis(pass, T, { mutSlips: ['2:3'], mut: { ok: 3, n: 3 } }, PG);
+  assert.strictEqual(e1.prog.cur, w.next); assert.strictEqual(e1.prog.nPass, 1); assert.strictEqual(e1.prog.nMaj, 1); assert.strictEqual(e1.prog.day.done, 1); assert.ok(e1.events.indexOf('badge:p1') >= 0);
+  const e2 = H.endMajlis(e1.prog, T, { mutSlips: [] }, PG);
+  assert.deepStrictEqual(e2.events, ['dayDone']); assert.strictEqual(e2.prog.cur, w.next); assert.strictEqual(e2.prog.nPass, 1); assert.strictEqual(e2.prog.hist.length, 1); assert.deepStrictEqual(e2.prog.mutDue, ['2:3']);
+  assert.strictEqual(H.dayPlan(e2.prog, T).prog.day.done, 1);                                      // reopening the screen the same day keeps it done
+});
+
 let fail = 0;
 tests.forEach(([name, fn]) => { try { fn(); } catch (e) { fail++; console.log('FAIL ' + name + '\n  ' + String(e.message).split('\n').slice(0, 4).join('\n  ')); } });
 console.log('hzprog ' + (tests.length - fail) + '/' + fail);

@@ -1525,6 +1525,9 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-tag { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; padding-inline-start: 36px; }
 .hz-st.cur { border-color: var(--accent); }
 .hz-st.done .hz-ico { background: var(--accent); color: var(--accent-ink); }
+.hz-st.skipped .hz-ico { background: var(--soft); color: var(--muted); }
+.hz-stn .mt-q { margin: 6px 0; }
+.hz-stn .hz-note .mt-full { margin-top: 6px; }
 .hz-go { margin-block-start: 8px; margin-inline-start: 36px; }
 .hz-stn { display: grid; gap: 8px; min-width: 0; }
 .hz-stn .ht-w.miss.skp { background: #8e44ad2e; border-color: #8e44ad; }

@@ -542,6 +542,12 @@
     put("حمّل نموذج التسميع أولًا.", "Download the recitation model first."); put("الجزء # من #", "Part # of #"); put("محاولة # من #", "Attempt # of #");
     put("تم: #٪", "Done: #%"); put("الاعتراضات المتبقية: #", "Objections left: #");
     put("سمّع الورد من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", "Recite the portion from memory with the microphone. Anything not heard counts as a mistake; tap “Done” at the end.");
+    // #32 C5: the review and the similar-verses stations, the end of the majlis (counts and dates are written in both languages in app.js)
+    put("ابدأ المراجعة", "Start the review"); put("تابع المراجعة", "Continue the review"); put("ابدأ المتشابهات", "Start the similar verses"); put("تابع المتشابهات", "Continue the similar verses");
+    put("لا مراجعة مستحقة اليوم، والباقي في موعده.", "Nothing is due for review today; the rest is on schedule.");
+    put("تُتخطّى هذه المحطة: المتشابهات في محفوظك أقل من ثلاثة أزواج.", "This step is skipped: you have fewer than three similar-verse pairs among what you have memorised.");
+    put("تعذّر تحميل المتشابهات، تحقّق من الاتصال وحاول مرة أخرى.", "The similar verses could not be loaded. Check the connection and try again.");
+    put("إنهاء المجلس", "Finish the session"); put("أتممت مجلس اليوم.", "Today's session is complete."); put("تُخطّيت", "Skipped");
   })();
   for (var c in CITY) D[c] = CITY[c];
 

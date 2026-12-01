@@ -2801,8 +2801,9 @@ async function fresh(ctx, vp) {
   const hzPlan = async (o = {}) => {
     const r = await hzOpen('#/talqin/p', o);
     await ev(([from, ward, o]) => { const d = new Date(), t = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-      const pr = HZP.create({ from, to: '114:6', days: [0, 1, 2, 3, 4, 5, 6], ward, rev: 0.25, pass: 85, known: {} }, ED_KFGQPC.p, t); Object.assign(pr, o.top || {});
-      if (o.tq) pr.day = { d: HZP.fromDay(t), gate: 0, s: [0, 0, 0, 0], done: 0, tq: 1 };
+      let pr = HZP.create({ from, to: '114:6', days: [0, 1, 2, 3, 4, 5, 6], ward, rev: 0.25, pass: 85, known: {} }, ED_KFGQPC.p, t); Object.assign(pr, o.top || {});
+      if (o.wd) { pr = HZP.openWard(pr, t, ED_KFGQPC.p, {}); Object.assign(pr.w, o.wd); }   // C5: today's portion is already passed / closed
+      if (o.tq) pr.day = { d: HZP.fromDay(t), gate: 0, s: o.s || [0, 0, 0, 0], done: 0, tq: 1 };
       localStorage.setItem('q.hzProg', JSON.stringify(pr)); }, [o.from || '112:1', o.ward || 0.25, o]);
     await p.reload(); await wait(900); return r; };
   const hzWords = (s, a1, a2) => ev(([s, a1, a2]) => { const r = []; for (let a = a1; a <= a2; a++) r.push(QURAN.t[s - 1][a - 1]); return r.join(' ').split(' ').filter(w => /[ء-يٱ]/.test(w)); }, [s, a1, a2]);
@@ -2854,7 +2855,7 @@ async function fresh(ctx, vp) {
       if (i < 3) { await p.click('[data-a=stback]'); await wait(400); const h = await hzStations();
         const rd = await hzTxt('.hz-go'); await p.click('.hz-go'); await wait(300); const rv = await ev(() => [!document.getElementById('tqText'), !!document.querySelector('[data-a=readdone]')]);
         out.push([h[1], rd, rv[0], rv[1]]); await p.click('[data-a=readdone]'); await wait(300); } }
-    await p.click('[data-a=stback]'); await wait(400); const fin = await hzStations(); const noBtn = await ev(() => !document.querySelector('.hz-go')); await c.close();
+    await p.click('[data-a=stback]'); await wait(400); const fin = await hzStations(); const noBtn = await ev(() => !document.querySelector('.hz-go[data-v=rec]')); await c.close();   // C5: a closed portion still opens the review, so only the recitation button is gone
     return assert(/محاولة ١ من ٣/.test(out[0][0]) && /بقي لك محاولتان اليوم/.test(out[0][1]) && out[0][3] === 1 && /اقرأ الورد نظرًا/.test(out[1][1]) && out[1][2] && out[1][3] && /محاولة ٢ من ٣/.test(out[2][0]) && /بقي لك محاولة واحدة اليوم/.test(out[2][1])
       && /محاولة ٣ من ٣/.test(out[4][0]) && /أُغلق الورد لليوم، وغدًا نبدأ من الاستماع/.test(out[4][1]) && out[4][4] === 1 && /^locked closed\|.*أُغلق لليوم/.test(fin[1]) && noBtn, JSON.stringify([out, fin]).slice(0, 900)); });
   await check(GH, 'C4: «قرأت بشكل صحيح»: بتحوّل رسوب لنجاح وتسجّل hzRecord تاني بالنتيجة المصحّحة، والحد ٢ لكل محاولة', async () => {
@@ -2882,6 +2883,118 @@ async function fresh(ctx, vp) {
     await p.click('#tqDone'); await wait(300); await seen('fail'); const m = await hzTxt('#hzMsg'); await p.click('[data-a=stback]'); await wait(300); await p.click('.hz-go'); await wait(300); await seen('read');
     const sw = await ev(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); await c.close();
     return assert(!bad.length && tips && tips2 && /0%: below 85%\. Read the portion by sight, then recite it again\. 2 attempts left today\./.test(m) && sw <= 0, JSON.stringify([bad, tips, tips2, m, sw])); });
+  // ================= برنامج الحفظ #32 (C5): المراجعة (محطة ٤) + المتشابهات (محطة ٥) + نهاية المجلس =================
+  // three short surahs due (q.hzSched), today's portion already passed: the review list is s112 + s113 + s114 (+ the ayat of q.mutDue)
+  const DUE = { s112: { r: '2020-1-1', iv: 1, lp: 0 }, s113: { r: '2020-1-1', iv: 1, lp: 0 }, s114: { r: '2020-1-1', iv: 1, lp: 0 } };
+  const WOK = { ok: 1, passP: 100, passTry: 1, tries: 1, last: 100 };
+  const hzDay = () => ev(() => JSON.parse(localStorage.getItem('q.hzProg')).day);
+  const hzGoSt = async v => { await p.click('.hz-go[data-v=' + v + ']'); await wait(500); };
+  // the mutashabihat question on screen: the wrong choice's index, the right one's, and the asked ayah's key (from the surah name in the reference line)
+  const mtInfo = () => ev(() => { const ref = document.querySelector('.hz-stn .mut-ref').innerText.trim(), m = /^سورة (.+) · الآية (\S+)$/.exec(ref), ar2n = t => +t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const sn = QURAN.s.findIndex(x => x[0] === m[1]) + 1, a = ar2n(m[2]), aft = !!document.querySelector('.hz-stn .mt-aft'), ok = [], bad = [];
+    document.querySelectorAll('.hz-stn .mt-ch').forEach((b, i) => { const t = /^سورة (.+) · الآية (\S+)$/.exec(b.querySelector('.mt-src').textContent.trim()); const good = aft ? (t[1] === m[1] && ar2n(t[2]) === a + 1) : t[0] === ref; (good ? ok : bad).push(i); });
+    return { key: sn + ':' + a, ok: ok[0], bad: bad[0], n: document.querySelectorAll('.hz-stn .mt-ch').length, ref }; });
+  const mtPick = async (i) => { await p.click('.hz-stn .mt-ch >> nth=' + i); await wait(200); };
+  await check(GH, 'C5: «المراجعة» مقفولة قبل نهاية الورد، وبتفتح بعد النجاح أو الإغلاق، والقايمة = وحدات hzWard(0, rev×20) بترتيب المصحف + mutDue (من غير اللي جوّه وحدة)', async () => {
+    const A = await hzPlan({ tq: 1, pre: { hzSched: DUE } }); const a = await hzStations(); const noBtn = await ev(() => !document.querySelector('.hz-go[data-v=rev]')); await A.c.close();
+    const B = await hzPlan({ tq: 1, wd: WOK, top: { mutDue: ['2:5', '112:2'] }, pre: { hzSched: DUE } });
+    const b = await hzStations(); const exp = await ev(() => hzWard(0, 5).list.map(x => x.id).sort().join()); await hzGoSt('rev');
+    const d = await hzDay(), lbl = await hzTxt('#hzLbl'), ttl = await hzTxt('.hz-stn .hz-big'), hz = await ev(() => localStorage.getItem('q.hzDaily')); await B.c.close();
+    const C = await hzPlan({ tq: 1, wd: { closed: 1, tries: 3, last: 0 }, pre: { hzSched: DUE } }); const c = await hzStations(); await C.c.close();
+    return assert(/^locked\|/.test(a[2]) && /^locked\|/.test(a[3]) && noBtn && /^cur\|.*المراجعة/.test(b[2]) && /^locked\|/.test(b[3]) && exp === 's112,s113,s114' && JSON.stringify(d.rv) === '[[112,1,4],[113,1,5],[114,1,6],[2,5,5]]' && d.rn[0] === 4 && d.rn[1] >= 1 && d.ri === 0
+      && /الموضع ١ من ٤/.test(lbl) && /الإخلاص/.test(lbl) && ttl === 'المراجعة' && hz === null && /^locked closed\|/.test(c[1]) && /^cur\|.*المراجعة/.test(c[2]), JSON.stringify([a, b, exp, d, lbl, c])); });
+  await check(GH, 'C5: كل موضع تسميع صارم (بالصوت)، و«الموضع التالي» بين المواضع، والخروج والرجوع بيكمّل من الموضع اللي وقفت عنده', async () => {
+    const { c } = await hzPlan({ tq: 1, wd: WOK, pre: { hzSched: DUE } }); await hzGoSt('rev');
+    const a = await ev(() => [!!document.querySelector('.tq-steps[hidden]'), !!document.getElementById('tqRe'), !!document.getElementById('tqMic'), document.querySelectorAll('#tqText .ht-w.shown').length]);
+    await hzSay(await hzWords(112, 1, 4)); const m1 = await hzTxt('#hzMsg'); const d1 = await hzDay();
+    await p.click('[data-a=stback]'); await wait(500); const home = await hzStations(); await hzGoSt('rev'); const l2 = await hzTxt('#hzLbl'); const d2 = await hzDay();
+    await hzSay(await hzWords(113, 1, 5)); const m2 = await hzTxt('#hzMsg'); const nx = await ev(() => !!document.querySelector('#hzMsg [data-a=nextrv]'));
+    await p.click('[data-a=nextrv]'); await wait(300); const l3 = await hzTxt('#hzLbl'); const d3 = await hzDay(); await c.close();
+    return assert(a[0] && !a[1] && a[2] && a[3] === 0 && /^١٠٠٪/.test(m1) && /الموضع التالي/.test(m1) && d1.ri === 1 && d1.rr.length === 1 && /^cur\|.*الموضع ٢ من ٣/.test(home[2]) && /تابع المراجعة/.test(home[2]) && /الموضع ٢ من ٣/.test(l2) && d2.ri === 1
+      && /^١٠٠٪/.test(m2) && nx && /الموضع ٣ من ٣/.test(l3) && d3.ri === 2 && d3.rr.length === 2, JSON.stringify([a, m1, d1.ri, home[2], l2, m2, l3, d3.ri])); });
+  await check(GH, 'C5: نهاية المراجعة: hzRecord بـ rev:true (hzRev بيتكتب ومفيش hifzLog)، وحدة الجدولة من hzRecord بس، والمحطة تتقفل ومعاها «٤ مواضع»، والمتشابهات بتفتح', async () => {
+    const { c } = await hzPlan({ tq: 1, wd: WOK, top: { mutDue: ['2:5'] }, pre: { hzSched: DUE } }); await hzGoSt('rev');
+    await hzSay(await hzWords(112, 1, 4)); await p.click('[data-a=nextrv]'); await wait(300); await hzSay(await hzWords(113, 1, 5)); await p.click('[data-a=nextrv]'); await wait(300);
+    await hzSay(await hzWords(114, 1, 6)); await p.click('[data-a=nextrv]'); await wait(300);
+    const bad = (await hzWords(2, 5, 5)); await hzSay(bad); const msg = await hzTxt('#hzMsg'); const st = await ev(() => ({ H: JSON.parse(localStorage.getItem('q.hifzAyat')), R: JSON.parse(localStorage.getItem('q.hzRev') || 'null'), L: localStorage.getItem('q.hifzLog'), S: JSON.parse(localStorage.getItem('q.hzSched')), D: localStorage.getItem('q.hzDaily'), P: JSON.parse(localStorage.getItem('q.hzProg')) }));
+    await p.click('[data-a=stback]'); await wait(500); const home = await hzStations(); const btn = await ev(() => !!document.querySelector('.hz-go[data-v=mut]')); await c.close();
+    const iv = k => st.S[k] && st.S[k].iv; const r0 = DUE.s112.r;
+    return assert(/^١٠٠٪: اكتملت مراجعة اليوم/.test(msg) && st.H['112:1'].rv && st.H['114:6'].rv && st.H['2:5'] && st.R && st.R['112'] && st.L === null && st.D === null && st.P.day.s[2] === 1 && st.P.day.ri === 4
+      && ['s112', 's113', 's114'].every(k => st.S[k].r !== r0 && iv(k) > 1) && /^done\|.*٤ مواضع/.test(home[2]) && /وجه/.test(home[2]) && /^cur\|/.test(home[3]) && btn && !/المراجعة/.test(JSON.stringify(st.P.mutDue)), JSON.stringify([msg, home, st.S, st.P.day.s])); });
+  await check(GH, 'C5: لو مفيش مراجعة مستحقة ومفيش mutDue: المحطة بتقول «لا مراجعة مستحقة اليوم» وبتتعلّم تمّت فورًا (من غير ما hzSched يتكتب)', async () => {
+    const { c } = await hzPlan({ tq: 1, wd: WOK }); await hzGoSt('rev'); const t = await hzTxt('.hz-stn'); const d = await hzDay(); const S = await ev(() => localStorage.getItem('q.hzSched'));
+    await p.click('[data-a=stback]'); await wait(500); const home = await hzStations(); await c.close();
+    return assert(/لا مراجعة مستحقة اليوم، والباقي في موعده\./.test(t) && d.s[2] === 1 && d.rv.length === 0 && S === null && /^done\|.*المراجعة.*تم/.test(home[2]) && /^cur\|/.test(home[3]), JSON.stringify([t, d, home])); });
+  await check(GH, 'C5: «المتشابهات» أقل من ٣ أزواج في المحفوظ = تُتخطّى (s[3]=2) من غير عقوبة، والمجلس بيخلص: cur اتقدّم، nPass ١، «أتممت مجلس اليوم»', async () => {
+    const { c } = await hzPlan({ tq: 1, wd: WOK, s: [0, 0, 1, 0] }); const before = await hzProg(); await hzGoSt('mut'); const t = await hzTxt('.hz-stn'); const pr = await hzProg();
+    await p.click('[data-a=stback]'); await wait(500); const home = await hzStations(); const hl = await hzTxt('.hz-t b'); const info = await hzTxt('.hz-main'); await c.close();
+    return assert(/تُتخطّى هذه المحطة: المتشابهات في محفوظك أقل من ثلاثة أزواج\./.test(t) && pr.day.s[3] === 2 && pr.day.done === 1 && pr.cur === before.w.next && pr.cur !== before.cur && pr.nPass === 1 && pr.nMaj === 1 && pr.streak === 1 && pr.failDays === 0 && pr.halfLeft === 0 && pr.hist.length === 1 && pr.hist[0].m === undefined && pr.mutDue.length === 0
+      && /^done skipped\|.*المتشابهات.*تُخطّيت/.test(home[3]) && /أتممت مجلس اليوم\./.test(info) && /المجلس القادم/.test(info) && /^الورد ١ من /.test(hl), JSON.stringify([t, pr.day, home, hl, info.slice(0, 160)])); });
+  await check(GH, 'C5: «المتشابهات»: ٣ أسئلة داخل البرنامج (من غير شريط النطاق)، الغلط في mutDue بعد نهاية المجلس، النتيجة في hist.m، وبدون hifzMark ولا تغيير mutScope', async () => {
+    const hl = { 2: { m: '2026-11-01', d: '2026-11-01', score: 90 } };
+    const { c } = await hzPlan({ tq: 1, wd: WOK, s: [0, 0, 1, 0], pre: { hifzLog: hl } }); const before = await hzProg(); await hzGoSt('mut'); await wait(600);
+    const a = await ev(() => [!!document.querySelector('.hz-stn .mt-q'), !document.querySelector('.mt-scope'), !document.querySelector('.hz-nav a'), document.querySelectorAll('.hz-stn .mt-ch').length, !!document.getElementById('hzMtMic'), document.getElementById('hzLbl').innerText]);
+    const q1 = await mtInfo(); await mtPick(q1.bad); const r1 = await ev(() => [document.querySelector('#hzMtRes').innerText, document.querySelectorAll('.mt-ch.miss').length, document.querySelectorAll('.mt-ch.ok').length, document.querySelectorAll('.mt-ch mark').length, document.getElementById('hzMsg').innerText]);
+    const pr1 = await hzDay();
+    await p.click('[data-a=stback]'); await wait(500); const homeMid = await hzStations(); await hzGoSt('mut'); await wait(600); const lbl2 = await hzTxt('#hzLbl');
+    const q2 = await mtInfo(); await mtPick(q2.ok); const r2 = await hzTxt('#hzMtRes'); await p.click('[data-a=mtnext]'); await wait(300); const lbl3 = await hzTxt('#hzLbl');
+    const q3 = await mtInfo(); await mtPick(q3.ok); const endTxt = await hzTxt('#hzMsg'); const mid = await hzDay();
+    await p.click('[data-a=mtend]'); await wait(600);
+    const pr = await hzProg(), home = await hzStations(), info = await hzTxt('.hz-main'), st = await ev(() => ({ H: localStorage.getItem('q.hifzAyat'), M: localStorage.getItem('q.mutScope'), A: localStorage.getItem('q.mutAll') })); await c.close();
+    return assert(a[0] && a[1] && a[2] && a[3] >= 2 && a[4] && /السؤال ١ من ٣/.test(a[5]) && /خطأ/.test(r1[0]) && r1[1] === 1 && r1[2] === 1 && r1[3] === 0 && /السؤال التالي/.test(r1[4]) && JSON.stringify(pr1.mo) === '[0,1]' && pr1.ms[0] === q1.key && pr1.mi === 1
+      && /^cur\|.*المتشابهات.*السؤال ٢ من ٣/.test(homeMid[3]) && /تابع المتشابهات/.test(homeMid[3]) && /السؤال ٢ من ٣/.test(lbl2) && /صح/.test(r2) && /السؤال ٣ من ٣/.test(lbl3) && /إنهاء المجلس/.test(endTxt) && mid.mi === 3 && !mid.done
+      && JSON.stringify(pr.day.mo) === '[2,3]' && pr.day.done === 1 && pr.day.s[3] === 1 && JSON.stringify(pr.mutDue) === JSON.stringify([q1.key]) && JSON.stringify(pr.hist[0].m) === '[2,3]' && pr.cur === before.w.next && pr.nPass === 1
+      && /^done\|.*المتشابهات.*صح ٢ من ٣/.test(home[3]) && /أتممت مجلس اليوم\./.test(info) && st.H === null && st.M === null && st.A === null, JSON.stringify([a, q1, r1, pr1, homeMid[3], lbl2, lbl3, endTxt, pr.mutDue, pr.hist, home, st])); });
+  await check(GH, 'C5: «الورد ن من N»: N ما بيتحرّكش بعد النجاح ولا بعد نهاية المجلس، ويوم تاني «الورد ٢ من N»', async () => {
+    const { c } = await hzPlan({ tq: 1, from: '110:1', ward: 0.25 }); const n0 = await hzTxt('.hz-t b');
+    await hzGoSt('rec'); const wv = await ev(() => { const w = JSON.parse(localStorage.getItem('q.hzProg')).w, a = w.a.split(':').map(Number), b = w.b.split(':').map(Number); return [a[0], a[1], b[1], a[0] === b[0]]; }); await hzSay(await hzWords(wv[0], wv[1], wv[2])); await p.click('[data-a=stback]'); await wait(500); const n1 = await hzTxt('.hz-t b');
+    const pr0 = await hzProg(); const d0 = pr0.w.ok;
+    // skip the two stations after it: no review due, no pool: the day ends
+    await hzGoSt('rev'); await p.click('[data-a=stback]'); await wait(400); await hzGoSt('mut'); await p.click('[data-a=stback]'); await wait(500); const n2 = await hzTxt('.hz-t b');
+    // a day later: the saved day is yesterday's
+    await ev(() => { const pr = JSON.parse(localStorage.getItem('q.hzProg')), y = HZP.fromDay(HZP.toDay(pr.day.d) - 1); pr.day.d = y; pr.w.d = y; pr.att = y; localStorage.setItem('q.hzProg', JSON.stringify(pr)); });
+    await p.reload(); await wait(900); const n3 = await hzTxt('.hz-t b'); const pr3 = await hzProg(); await c.close();
+    const N = s => (/من (\S+)،/.exec(s) || [])[1];
+    return assert(d0 === 1 && /^الورد ١ من /.test(n0) && /^الورد ١ من /.test(n1) && /^الورد ١ من /.test(n2) && N(n0) === N(n1) && N(n1) === N(n2) && /^الورد ٢ من /.test(n3) && N(n3) === N(n2) && pr3.nPass === 1, JSON.stringify([n0, n1, n2, n3])); });
+  await check(GH, 'C5: الاعتراض على جزء مش الأخير في «تسميع الورد»: بيتحسب من الحد ٢ (hzProg.fix)، ونتيجة الجزء بتتبدّل، والزر بيختفي لما يخلص', async () => {
+    const { c } = await hzPlan({ tq: 1, from: '113:1', ward: 1, top: { pass: 95 } }); await p.click('.hz-go[data-v=rec]'); await wait(300);
+    const w1 = await hzWords(113, 1, 5), w2 = await hzWords(114, 1, 6), bad = (w, ...i) => w.map((x, k) => i.includes(k) ? 'زززز' : x);
+    await hzSay(bad(w1, 1)); const a0 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('htFix').innerText, document.getElementById('hzMsg').innerText]);
+    await p.click('#htFix'); await wait(300); const a1 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('hzMsg').innerText, JSON.parse(localStorage.getItem('q.hzProg')).fix, JSON.parse(localStorage.getItem('q.hzProg')).w.tries, !!document.querySelector('#hzMsg [data-a=nextpc]')]);
+    await p.click('[data-a=nextpc]'); await wait(300); await hzSay(bad(w2, 2, 3, 4)); const b0 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('htFix').innerText, document.getElementById('hzMsg').innerText.slice(0, 40)]);
+    await p.click('#htFix'); await wait(300); const b1 = await ev(() => [document.getElementById('htFix').hidden, JSON.parse(localStorage.getItem('q.hzProg')).fix, JSON.parse(localStorage.getItem('q.hzProg')).w.ok, document.getElementById('hzMsg').innerText.slice(0, 40)]); await c.close();
+    return assert(a0[0] === false && /الاعتراضات المتبقية: ٢/.test(a0[1]) && /^[٠-٩]+٪/.test(a0[2]) && a1[0] === true && /^١٠٠٪/.test(a1[1]) && a1[2] === 1 && a1[3] === 0 && a1[4]
+      && b0[0] === false && /الاعتراضات المتبقية: ١/.test(b0[1]) && /^[٠-٩]+٪/.test(b0[2]) && b1[0] === true && b1[1] === 2 && b1[2] === 1 && /^١٠٠٪: أحسنت/.test(b1[3]), JSON.stringify([a0, a1, b0, b1])); });
+  await check(GH, 'C5: الاعتراضات في «المراجعة»: حد ٢ لليوم كله (rfix) عبر المواضع، ونتيجة الموضع بتتبدّل', async () => {
+    const { c } = await hzPlan({ tq: 1, wd: WOK, pre: { hzSched: DUE } }); await hzGoSt('rev');
+    const w1 = await hzWords(112, 1, 4), w2 = await hzWords(113, 1, 5), w3 = await hzWords(114, 1, 6), bad = (w, ...i) => w.map((x, k) => i.includes(k) ? 'زززز' : x);
+    await hzSay(bad(w1, 1)); const a0 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('htFix').innerText, document.getElementById('hzMsg').innerText]);
+    await p.click('#htFix'); await wait(300); const a1 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('hzMsg').innerText, JSON.parse(localStorage.getItem('q.hzProg')).day.rfix, JSON.parse(localStorage.getItem('q.hzProg')).fix || 0]);
+    await p.click('[data-a=nextrv]'); await wait(300); await hzSay(bad(w2, 1)); const b0 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('htFix').innerText]);
+    await p.click('#htFix'); await wait(300); const b1 = await ev(() => [document.getElementById('htFix').hidden, JSON.parse(localStorage.getItem('q.hzProg')).day.rfix]);
+    await p.click('[data-a=nextrv]'); await wait(300); await hzSay(bad(w3, 1)); const c0 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('hzMsg').innerText]); const d = await hzDay(); await c.close();
+    return assert(a0[0] === false && /الاعتراضات المتبقية: ٢/.test(a0[1]) && /^[٠-٩]+٪/.test(a0[2]) && a1[0] === true && /^١٠٠٪/.test(a1[1]) && a1[2] === 1 && a1[3] === 0 && b0[0] === false && /الاعتراضات المتبقية: ١/.test(b0[1])
+      && b1[0] === true && b1[1] === 2 && c0[0] === true && /٪/.test(c0[1]) && d.rfix === 2 && d.s[2] === 1 && d.rr.length === 3 && d.rr[0].score === 100 && d.rr[1].score === 100 && d.rr[2].score < 100, JSON.stringify([a0, a1, b0, b1, c0, d.rfix, d.rr.map(r => r.score)])); });
+  await check(GH, 'C5: بدون ميكروفون: «المراجعة» بتقول البرنامج يحتاج الميكروفون (الصوت إجباري)', async () => {
+    const { c } = await hzPlan({ tq: 1, wd: WOK, mic: false, pre: { hzSched: DUE } }); await hzGoSt('rev');
+    const r = await ev(() => [document.getElementById('hzMsg').innerText, !document.getElementById('tqText'), !!document.querySelector('[data-a=simple]')]); await c.close();
+    return assert(/البرنامج يحتاج إلى الميكروفون/.test(r[0]) && r[1] && r[2], JSON.stringify(r)); });
+  await check(GH, 'C5: بالإنجليزي: المراجعة والمتشابهات والتخطي ونهاية المجلس كلها مترجمة، ومن غير تمرير أفقي', async () => {
+    const bad = [], seen = async n => { const t = await ev(() => [...document.querySelectorAll('.hz *')].filter(e => !e.closest('.tq-text') && !e.closest('.ay-text') && !e.children.length).map(e => e.innerText).join(' | ')); const m = t.match(/[؀-ۿ][^\n]*/g); if (m) bad.push(n + ': ' + m.join(' | ')); };
+    const A = await hzPlan({ tq: 1, wd: WOK, top: { mutDue: ['2:5'] }, pre: { hzSched: DUE, lang: 'en' } }); await seen('home'); await hzGoSt('rev'); await seen('rev1'); const l1 = await hzTxt('#hzLbl');
+    await hzSay(await hzWords(112, 1, 4)); await seen('rev-mid'); const m1 = await hzTxt('#hzMsg'); await p.click('[data-a=nextrv]'); await wait(300);
+    await hzSay(await hzWords(113, 1, 5)); await p.click('[data-a=nextrv]'); await wait(300); await hzSay(await hzWords(114, 1, 6)); await p.click('[data-a=nextrv]'); await wait(300); await hzSay(await hzWords(2, 5, 5));
+    await seen('rev-end'); const m2 = await hzTxt('#hzMsg'); const sw = await ev(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); await p.click('[data-a=stback]'); await wait(400); const tags = await hzStations(); await seen('home2'); await A.c.close();
+    const B = await hzPlan({ tq: 1, wd: WOK, s: [0, 0, 1, 0], pre: { lang: 'en' } }); await hzGoSt('mut'); await seen('skip'); const sk = await hzTxt('.hz-stn'); await p.click('[data-a=stback]'); await wait(400); await seen('done'); const dn = await hzTxt('.hz-main'); const tg = await hzStations(); await B.c.close();
+    const C = await hzPlan({ tq: 1, wd: WOK, s: [0, 0, 1, 0], pre: { lang: 'en', hifzLog: { 2: { m: '2026-11-01', d: '2026-11-01', score: 90 } } } }); await hzGoSt('mut'); await wait(600); await seen('q'); const ql = await hzTxt('#hzLbl'); await mtPick(0); await seen('q-ans'); const qn = await hzTxt('#hzMsg'); await C.c.close();
+    return assert(!bad.length && /Passage 1 of 4, /.test(l1) && /^100%/.test(m1) && /Next passage/.test(m1) && /100%: today's review is complete\./.test(m2) && sw <= 0 && /4 passages, 1 page/.test(tags[2]) && /This step is skipped/.test(sk) && /Today's session is complete\./.test(dn) && /Next session: /.test(dn) && /Skipped/.test(tg[3]) && /Question 1 of 3/.test(ql) && /Next question/.test(qn), JSON.stringify([bad, l1, m1, m2, sw, tags[2], sk.slice(0, 80), dn.slice(0, 120), tg[3], ql, qn])); });
+  await check(GH, 'C5: مفيش تمرير أفقي عند ٣٦٠px في المراجعة والمتشابهات والصفحة بعد المجلس', async () => {
+    const out = [], sw = () => ev(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const A = await hzPlan({ tq: 1, wd: WOK, pre: { hzSched: DUE }, w: 360, h: 760 }); out.push(['home', await sw()]); await hzGoSt('rev'); out.push(['rev', await sw()]);
+    await hzSay(await hzWords(112, 1, 4)); out.push(['rev-res', await sw()]); await A.c.close();
+    const B = await hzPlan({ tq: 1, wd: WOK, s: [0, 0, 1, 0], pre: { hifzLog: { 2: { m: '2026-11-01', d: '2026-11-01', score: 90 } } }, w: 360, h: 760 }); await hzGoSt('mut'); await wait(600); out.push(['q', await sw()]);
+    const q1 = await mtInfo(); await mtPick(q1.bad); out.push(['q-ans', await sw()]); await p.click('[data-a=mtnext]'); await wait(300); const q2 = await mtInfo(); await mtPick(q2.ok); await p.click('[data-a=mtnext]'); await wait(300); const q3 = await mtInfo(); await mtPick(q3.ok); await p.click('[data-a=mtend]'); await wait(500); out.push(['done', await sw()]); await B.c.close();
+    return assert(out.every(o => o[1] <= 0), JSON.stringify(out)); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات', () => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));

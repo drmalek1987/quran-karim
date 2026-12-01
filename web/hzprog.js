@@ -225,7 +225,7 @@
     var n = clone(prog), w = n.w, ev = [];
     if (!w || w.d !== fromDay(toDay(today)) || w.ok || w.closed) return { prog: n, events: ["blocked"] };
     if (w.needRead) return { prog: n, events: ["needRead"] };
-    w.tries++; n.fix = 0; w.last = p;
+    w.tries++; w.last = p;
     if (p >= n.pass) { w.ok = 1; w.passP = p; w.passTry = w.tries; ev.push("pass"); }
     else {
       ev.push("fail");
@@ -238,7 +238,15 @@
     }
     return { prog: n, events: ev, left: Math.max(0, 3 - w.tries) };
   }
-  function readDone(prog) { var n = clone(prog); if (n.w) n.w.needRead = 0; return n; }
+  // the read-by-sight step ends: the next attempt starts, so its objection count (max 2 an attempt) starts again (openWard resets it for the first)
+  function readDone(prog) { var n = clone(prog); if (n.w) n.w.needRead = 0; n.fix = 0; return n; }
+  // «قرأت بشكل صحيح» on a piece that is not the attempt's last: nothing is scored yet, only the count (shared with objection()).
+  function pieceObjection(prog) {
+    var n = clone(prog);
+    if (n.fix >= 2) return { prog: n, events: ["objectionMax"] };
+    n.fix++;
+    return { prog: n, events: ["objection"], fixLeft: 2 - n.fix };
+  }
   // "I recited it correctly": the caller recomputes the percent after correcting one word (newP). Max 2 per attempt.
   function objection(prog, today, newP) {
     var n = clone(prog), w = n.w, ev = [];
@@ -266,7 +274,7 @@
   }
 
   // ---- end of the majlis ------------------------------------------------------------------------------------
-  // summary {mutSlips: [ayah keys to review tomorrow]}. Scheduled day: counts streak/majlis, advances cur after a pass,
+  // summary {mutSlips: [ayah keys to review tomorrow], mut: {ok, n} (the mutashabihat station's score, kept in the hist row as m)}. Scheduled day: counts streak/majlis, advances cur after a pass,
   // writes the hist row (cap 400) and returns newly earned badges. Unscheduled day: only marks attendance.
   function endMajlis(prog, today, summary, pg, known) {
     summary = summary || {};
@@ -289,7 +297,9 @@
     if (n.streak >= 7) add("p7");
     if (n.nMaj >= 30) add("p30");
     if (n.q95 >= 10) add("pq");
-    n.hist.push({ d: ds, a: w ? w.a : null, b: w ? w.b : null, p: w ? (w.ok ? w.passP : w.last) : null, t: w ? w.tries : 0, gate: n.day.gate || 0 });
+    var row = { d: ds, a: w ? w.a : null, b: w ? w.b : null, p: w ? (w.ok ? w.passP : w.last) : null, t: w ? w.tries : 0, gate: n.day.gate || 0 };
+    if (summary.mut) row.m = [summary.mut.ok, summary.mut.n];
+    n.hist.push(row);
     while (n.hist.length > 400) n.hist.shift();
     return { prog: n, events: ev, badges: got };
   }
@@ -371,7 +381,7 @@
   var HZP = {
     toDay: toDay, fromDay: fromDay, dow: dow, calc: calc, create: create, nextWard: nextWard, openWard: openWard,
     endDate: endDate, openDay: openDay, dayPlan: dayPlan, reciteResult: reciteResult, readDone: readDone,
-    objection: objection, gateResult: gateResult, endMajlis: endMajlis, touch: touch, pause: pause, endPause: endPause,
+    objection: objection, pieceObjection: pieceObjection, gateResult: gateResult, endMajlis: endMajlis, touch: touch, pause: pause, endPause: endPause,
     edit: edit, setPass: setPass, widen: widen, narrow: narrow, end: end
   };
   if (typeof window !== "undefined") window.HZP = HZP;
