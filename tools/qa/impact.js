@@ -89,7 +89,11 @@ function checkRegistry() {
   const allJs = webJs.map(f => [f, src(f)]);
   const hasJs = n => { const re = new RegExp('(?:function\\s*\\*?\\s+' + n + '\\s*\\(|(?:var|let|const)\\s+' + n + '\\b|\\b' + n + '\\s*=\\s*function|window\\.' + n + '\\s*=|\\b' + n + '\\s*:\\s*function|\\b' + n + '\\s*=\\s*\\()'); return allJs.some(([, t]) => re.test(t)); };
   const css = src('web/style.css'), html = src('web/index.html'), appjs = src('web/app.js');
-  const phoneN = (rd('plans/phone-test-5.43.html').match(/^\s*\["[^"\n]+",\s*"[^"\n]+",\s*\[/gm) || []).length;
+  // phone ids are ptNNN-row: NNN names the release whose plans/phone-test-<ver>.html holds that row (rows counted in order)
+  const phoneRows = v => (rd('plans/phone-test-' + v + '.html').match(/^\s*\["[^"\n]+",\s*"[^"\n]+",\s*\[/gm) || []).length;
+  const PHONE = { pt543: '5.43', pt544: '5.44' }, phoneCnt = {};
+  for (const k in PHONE) phoneCnt[k] = phoneRows(PHONE[k]);
+  const phoneN = Object.values(phoneCnt).reduce((a, b) => a + b, 0);
   const idRe = /^[a-z0-9]+(?:\.[a-z0-9-]+)+$/;
   for (const f of FEATURES) {
     const tag = 'feature ' + f.id + ': ';
@@ -111,7 +115,7 @@ function checkRegistry() {
     }
     for (const p of a.files || []) if (!fs.existsSync(path.join(ROOT, p))) fail.push(tag + 'file not found: ' + p);
     for (const g of f.ui_groups || []) if (!groups.includes(g)) fail.push(tag + 'ui group not in ui.js: ' + g);
-    for (const p of f.phone || []) { const m = /^pt543-(\d+)$/.exec(p); if (!m || +m[1] < 1 || +m[1] > phoneN) fail.push(tag + 'phone id invalid: ' + p + ' (phone-test-5.43 has ' + phoneN + ')'); }
+    for (const p of f.phone || []) { const m = /^(pt\d+)-(\d+)$/.exec(p); if (!m || !PHONE[m[1]] || +m[2] < 1 || +m[2] > phoneCnt[m[1]]) fail.push(tag + 'phone id invalid: ' + p + (m && PHONE[m[1]] ? ' (phone-test-' + PHONE[m[1]] + ' has ' + phoneCnt[m[1]] + ')' : '')); }
     if (!(f.routes || []).every(r => typeof r === 'string')) fail.push(tag + 'routes must be strings');
     for (const r of f.routes || []) { const base = r.replace(/\/?[:{(].*$/, '').replace(/\/$/, ''); if (base && base !== '#' && !appjs.includes(base.replace(/^#\//, '')) ) fail.push(tag + 'route not in app.js: ' + r); }
   }
