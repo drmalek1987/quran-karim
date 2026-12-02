@@ -2771,6 +2771,11 @@ async function fresh(ctx, vp) {
     const a = await ev(() => [document.querySelectorAll('.hz-tips li').length, !!document.querySelector('.hz-tips [data-a=mic]'), document.querySelector('[data-a=start]').disabled]);
     await hzClick('tipsok'); const b2 = await ev(() => [!document.querySelector('.hz-tips'), localStorage.getItem('q.hzTips'), document.querySelector('[data-a=start]').disabled]);
     await c.close(); return assert(a[0] === 4 && a[1] && !a[2] && b2[0] && b2[1] === '1' && !b2[2], JSON.stringify([a, b2])); });
+  await check(GH, 'الملخص والنموذج جاهز: الشاشة ما بتترسمش من تاني بعد ١٫٥ ث (كانت بتمسح نتيجة «جرّب» على الهاتف، 5.44)', async () => {
+    const { c } = await hzOpen('#/talqin/p'); for (const s of ['hello2', 'q1', 'q2', 'q3', 'q4', 'q5', 'sum']) await hzClick('go', s);
+    await ev(() => { document.querySelector('.hz-big').__mark = 1; }); await wait(2200);
+    const same = await ev(() => !!document.querySelector('.hz-big') && document.querySelector('.hz-big').__mark === 1);
+    await c.close(); return assert(same, 'summary was redrawn'); });
   await check(GH, 'ابدأ: بيعمل q.hzProg بالقيم المختارة، والدخول تاني بيفتح مجلس اليوم مباشرة (محطات للقراءة بس)', async () => {
     const { c } = await hzOpen('#/talqin/p'); for (const s of ['hello2', 'q1', 'q2']) await hzClick('go', s);
     await hzClick('day', 3); await hzClick('day', 5); await hzClick('go', 'q3'); await hzClick('ward', 1); await hzClick('go', 'q4'); await hzClick('rev', 0.5); await hzClick('go', 'q5'); await hzClick('rem', '07'); await hzClick('pass', 90);

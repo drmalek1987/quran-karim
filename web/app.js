@@ -6974,6 +6974,7 @@
   }
   function hzWatchModel() {   // the summary refreshes by itself when the model download finishes
     clearInterval(hzWatch); var t = Date.now();
+    if (hzVoice() !== "model") return;   // already ready (or no mic): nothing to wait for; a redraw would wipe a running mic check
     hzWatch = setInterval(function () {
       if (!hzOnHash() || !HZS || HZS.step !== "sum" || Date.now() - t > 6e5) return clearInterval(hzWatch);
       if (hzVoice() !== "model") { clearInterval(hzWatch); hzSetup(); }
