@@ -1524,6 +1524,15 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-ico svg { inline-size: 15px; block-size: 15px; }
 .hz-tag { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; padding-inline-start: 36px; }
 .hz-st.cur { border-color: var(--accent); }
+.hz-pc { display: block; }
+.hz-done { display: grid; gap: 10px; justify-items: center; text-align: center; min-width: 0; }
+.hz-sc-e { inline-size: min(100%, 360px); block-size: auto; background: var(--soft); border-radius: 16px; }
+.hz-done .hz-row { inline-size: 100%; }
+.hz-bdg { display: grid; justify-items: center; gap: 2px; inline-size: 100%; box-sizing: border-box; }
+.hz-bdg .rw-ic { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; background: var(--gold-soft); color: var(--gold); }
+.hz-bdg .rw-ic .ic { inline-size: 26px; block-size: 26px; }
+.hz-bdg small { color: var(--muted); font-size: 12.5px; }
+.hz-praise { font-weight: 700; }
 .hz-st.done .hz-ico { background: var(--accent); color: var(--accent-ink); }
 .hz-st.skipped .hz-ico { background: var(--soft); color: var(--muted); }
 .hz-stn .mt-q { margin: 6px 0; }

@@ -4035,7 +4035,11 @@
     ["d1", "أول ورد", "أتممت ورد اليوم لأول مرة"], ["s3", "ثلاثة أيام", "التزمت بالورد ٣ أيام متتالية"],
     ["s7", "أسبوع كامل", "التزمت بالورد ٧ أيام متتالية"], ["s14", "أسبوعان", "التزمت بالورد ١٤ يومًا متتالية"],
     ["s30", "شهر من الالتزام", "التزمت بالورد ٣٠ يومًا متتالية"], ["k1", "أول ختمة", "أتممت ختمة كاملة"],
-    ["k3", "ثلاث ختمات", "أتممت ٣ ختمات"], ["k5", "خمس ختمات", "أتممت ٥ ختمات"], ["k10", "عشر ختمات", "أتممت ١٠ ختمات"]];
+    ["k3", "ثلاث ختمات", "أتممت ٣ ختمات"], ["k5", "خمس ختمات", "أتممت ٥ ختمات"], ["k10", "عشر ختمات", "أتممت ١٠ ختمات"],
+    // #32 C7: the badges of the memorisation programme (ids start with "p"; they are awarded by hzEnd, never by rewardCheck)
+    ["p1", "أول ورد محفوظ", "اجتزت أول ورد في برنامج الحفظ"], ["p7", "سبعة مجالس متتالية", "حضرت سبعة مجالس حفظ متتالية"],
+    ["p30", "ثلاثون مجلسًا", "حضرت ثلاثين مجلسًا من برنامج الحفظ"], ["pq", "عشرة أوراد من أول محاولة", "عشرة أوراد من أول محاولة بإتقان ٩٥٪ أو أكثر"],
+    ["pend", "ختم المقدار", "أتممت حفظ مقدار الخطة كله"]];
   function rewards() { var r = load("rewards", null) || {}; r.days = r.days || {}; r.khatmas = r.khatmas || 0; r.got = r.got || []; return r; }
   // Days in a row the portion was read, up to today (or yesterday, while today's is still to read).
   function streak(r) {
@@ -4051,6 +4055,7 @@
     if (P.finished && !P.k.counted) { r.khatmas++; var k = load(edKey("khatma")); k.counted = true; save(edKey("khatma"), k); }
     var st = streak(r), total = Object.keys(r.days).length, fresh = [];
     BADGES.forEach(function (b) {
+      if (b[0][0] === "p") return;   // the programme's badges (#32) are given by hzEnd; "p1" must not read as «khatmas >= 1»
       var c = b[0][0], v = +b[0].slice(1);
       var ok = c === "d" ? total >= v : c === "s" ? st >= v : r.khatmas >= v;
       if (ok && r.got.indexOf(b[0]) < 0) { r.got.push(b[0]); fresh.push(b); }
@@ -5005,7 +5010,7 @@
   }
   function syncAlarms() {
     if (!window.AppBridge || !AppBridge.setAlarms) return;
-    var ev = [], rc = remCfg(), cfg = prayerCfg(), loc = load("qiblaLoc", null), k = load(edKey("khatma"), null), base = new Date();
+    var ev = [], rc = remCfg(), cfg = prayerCfg(), loc = load("qiblaLoc", null), k = load(edKey("khatma"), null), base = new Date(), hp = load("hzProg", null);
     for (var d = 0; d < 30; d++) {
       var day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d);
       function at(t) { var p = t.split(":"); return new Date(day.getFullYear(), day.getMonth(), day.getDate(), +p[0], +p[1]).getTime(); }
@@ -5025,6 +5030,11 @@
         if (gn < gp) ev.push({ at: at(rc.goal.t), kind: "rem", title: "هدف القراءة", text: gn ? "بقي لك " + ar(gp - gn) + " صفحة وتحقق هدف اليوم." : "هدفك اليوم " + ar(gp) + " صفحة، هيا نبدأ؟", hash: "#/" });
       }
       if (rc.wird.on && k) ev.push({ at: at(rc.wird.t), kind: "rem", title: "ورد الختمة اليومي", text: "ورد اليوم في انتظارك، اضغط لتكمل من حيث توقفت.", hash: "#/khatma" });
+      if (hp && hp.st === "on" && hp.rem && hp.rem !== "none" && hp.days && hp.days.indexOf(day.getDay()) >= 0) {   // #32 C7: the programme's majlis, on its days only (not while paused or ended)
+        var hds = day.getFullYear() + "-" + ("0" + (day.getMonth() + 1)).slice(-2) + "-" + ("0" + day.getDate()).slice(-2), hat = at("07:00");
+        if (hp.rem === "fajr" && loc) hat = prayerTimes(day, loc[0], loc[1], cfg.method, cfg.hanafi).fajr.getTime() + 36e5;
+        if (hds >= hp.start && !(d === 0 && hp.day && hp.day.d === hds && hp.day.done)) ev.push({ at: hat, kind: "rem", title: "مجلس الحفظ", text: "حان موعد مجلس الحفظ: ورد اليوم في انتظارك.", hash: "#/talqin/p" });
+      }
       if (loc) {
         var t = prayerTimes(day, loc[0], loc[1], cfg.method, cfg.hanafi);
         PRAYERS.forEach(function (p) {
@@ -6549,6 +6559,7 @@
   // The talqin step engine (listen > read > recite) on the ayat a..b of surah s, appended into root. Split out of showTalqin so the
   // hifz programme (#32) can run the same three steps inside its own container; the ids/classes (tqText, tqBtns, tqRes...) stay for ui.js and CSS.
   // opt: { step, onNext, onRepeat, onFinish(result), nextLabel }; returns { go, listen, setN, step }.
+  // opt.hint (strict only): the text of step 3 when it is not the portion's own (the gate and the review recite «الموضع»).
   // opt.strict (the programme's «تسميع الورد», #32): starts at step 3, the words cannot be tapped open, «انتهيت» counts every word not
   // recognised as a mistake, the verdict goes to opt.onFinish({score, missed, n, right, s, a, b, marks}) (no hifzMark, no result line:
   // the caller records it) and a «قرأت بشكل صحيح» correction goes to opt.onObject(result, left); opt.objLeft() = corrections still allowed.
@@ -6586,7 +6597,7 @@
         document.getElementById("tqAgain").onclick = function () { player.playRange(s, a, b, 1); };
         document.getElementById("tqHide").onclick = function () { player.stop(); go(3); };
       } else {
-        H.textContent = strict ? "سمّع الورد من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت»." : "سمّع الآية من حفظك. إذا نسيت كلمة اضغط عليها لتظهر، وفي النهاية اضغط «انتهيت».";
+        H.textContent = strict ? opt.hint || "سمّع الورد من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت»." : "سمّع الآية من حفظك. إذا نسيت كلمة اضغط عليها لتظهر، وفي النهاية اضغط «انتهيت».";
         B.innerHTML = (window.ReciteBridge ? '<button class="continue ht-mic" id="tqMic">' + ic("mic") + " سمّع بالصوت</button>" : "") +
           '<button class="continue" id="tqDone">' + ic("check") + "<span>انتهيت</span></button>" + (strict ? "" : "<button class=\"continue\" id=\"tqRe\">" + ic("rep") + "<span>من البداية</span></button>");
         document.getElementById("tqDone").onclick = finish;
@@ -6844,6 +6855,7 @@
     var p = load("hzProg", null);
     HZM = null; hzCool = 0;
     if (p && (p.st === "on" || p.st === "pause")) { HZS = null; hzHome(hzOpenDay(p)); return; }
+    if (p && p.st === "end" && p.endReason === "complete" && !HZS) return hzDoneScreen(p);   // C7: a finished plan shows its completion screen, not the setup
     if (!HZS) HZS = hzDef();
     hzSetup();
   }
@@ -6857,6 +6869,7 @@
     else if (st === "hello2") { card = "<b>بارك الله فيك، سأطرح عليك خمسة أسئلة لنضع خطة حفظك.</b>"; body = '<button type="button" class="hz-btn block" data-a="go" data-v="q1">ابدأ</button>'; }
     else if (st === "sum") { card = "<b>ملخص خطتك</b>"; body = hzSum(); }
     else if (st === "edit") { card = "<b>تعديل الخطة</b><small>تُطبَّق التعديلات من المجلس القادم.</small>"; body = hzEditBody(); }
+    else if (st === "amt") { card = "<b>تعديل المقدار</b><small>اختر آخر آية في المقدار الجديد: بعد الحالية للتوسعة، أو قبلها للتضييق.</small>"; body = hzAmtBody(); }
     else {
       var dots = ""; for (var i = 1; i <= 5; i++) dots += '<i class="hz-dot' + (i === n ? " on" : i < n ? " pass" : "") + '"></i>';
       card = "<b>" + HZ_Q[n][0] + "</b><small>" + HZ_Q[n][1] + '</small><div class="hz-qmeta"><span class="hz-dots" aria-hidden="true">' + dots + "</span><span>السؤال " + ar(n) + " من " + ar(5) + "</span></div>";
@@ -6968,6 +6981,7 @@
   }
   function hzChg(c, v) {
     var z = HZS;
+    if (z.step === "amt") { if (c === "t0") z.t = [v, Q.s[v - 1][3]]; else if (c === "t1") z.t[1] = v; return hzSetup(); }   // C7: only the end of the amount moves
     if (c === "jz") z.juz = v; else if (c === "su") z.s = v;
     else if (c === "f0") z.f = [v, 1]; else if (c === "f1") z.f[1] = v;
     else if (c === "t0") z.t = [v, Q.s[v - 1][3]]; else if (c === "t1") z.t[1] = v;
@@ -6977,7 +6991,12 @@
   function hzAct(a, v, el) {
     var z = HZS, p;
     if (a === "plan") { hzPlanOpen = !hzPlanOpen; hzCool = 0; return hzHome(load("hzProg", null)); }
-    if (a === "end") return askYes("إنهاء الخطة؟ ستبقى نتائجك في خريطة الحفظ والمراجعة.", function () { save("hzProg", HZP.end(load("hzProg", null))); hzPlanOpen = false; HZS = null; showHzProg(); }, "إنهاء الخطة", true);
+    if (a === "end") return askYes("إنهاء الخطة؟ ستبقى نتائجك في خريطة الحفظ والمراجعة.", function () { save("hzProg", HZP.end(load("hzProg", null))); syncAlarms(); hzPlanOpen = false; HZS = null; showHzProg(); }, "إنهاء الخطة", true);
+    if (a === "amt") return hzAmtOpen(load("hzProg", null));
+    if (a === "amtsave") return hzAmtSave();
+    if (a === "newplan") return askYes("بدء خطة جديدة؟ يُحفظ سجل هذه الخطة في الجهاز نسخةً واحدةً فقط (آخر خطة مكتملة)، وتبدأ الخطة الجديدة بسجل فارغ. ستبقى نتائجك في خريطة الحفظ والمراجعة.", function () {
+      save("hzProgOld", load("hzProg", null)); HZS = hzDef(); HZS.step = "q1"; hzSetup(); window.scrollTo(0, 0);
+    }, "خطة جديدة");
     if (a === "tipst") { hzTipsOpen = !hzTipsOpen; return hzHome(load("hzProg", null)); }
     if (a === "mic") return micTest(document.getElementById("hzMicOut"), el);
     if (a === "tipsok") { save("hzTips", 1); hzTipsOpen = false; if (HZM) { document.getElementById("hzTipsBox").innerHTML = ""; return; } return z ? hzSetup() : hzHome(load("hzProg", null)); }
@@ -6993,9 +7012,9 @@
       if (!sr.err) save("hzProg", sr.prog);
       return hzHome(load("hzProg", null));
     }
-    if (a === "pause") { var pr = HZP.pause(load("hzProg", null), hzTodayN(), +v); if (pr.err) return; save("hzProg", pr.prog); hzPlanOpen = false; hzCool = 0; return hzHome(hzOpenDay(pr.prog)); }
+    if (a === "pause") { var pr = HZP.pause(load("hzProg", null), hzTodayN(), +v); if (pr.err) return; save("hzProg", pr.prog); syncAlarms(); hzPlanOpen = false; hzCool = 0; return hzHome(hzOpenDay(pr.prog)); }
     if (a === "endpause" || a === "apcont" || a === "apedit") {
-      var ep = HZP.endPause(load("hzProg", null), hzTodayN()); save("hzProg", ep.prog); hzPlanOpen = false;
+      var ep = HZP.endPause(load("hzProg", null), hzTodayN()); save("hzProg", ep.prog); syncAlarms(); hzPlanOpen = false;
       if (a === "apedit") return hzEditOpen(ep.prog);
       return hzHome(hzOpenDay(ep.prog));   // after a long absence endPause has set gateOwed: the home starts with the gate
     }
@@ -7004,7 +7023,7 @@
     if (a === "editsave") {
       var ec = z && z.step === "edit" ? hzEditCalc(z) : null;
       if (!ec || ec.out) return;
-      save("hzProg", ec.prog); HZS = null; hzPlanOpen = true; return hzHome(hzOpenDay(ec.prog));
+      save("hzProg", ec.prog); syncAlarms(); HZS = null; hzPlanOpen = true; return hzHome(hzOpenDay(ec.prog));
     }
     if (a === "mtnext") return hzMutQ();
     if (a === "mtend") return hzMutEnd();
@@ -7030,7 +7049,7 @@
     if (z.by === "weeks") cfg.weeks = z.weeks; else cfg.ward = z.ward;
     var p = HZP.create(cfg, window.ED_KFGQPC.p, hzTodayN());
     if (p.err) return toast(hzEn() ? "The plan cannot be built, change the answers" : "تعذّر بناء الخطة، عدّل الإجابات");
-    save("hzProg", p); save("tqMode", "p"); HZS = null; hzHome(hzOpenDay(p));   // from now #/talqin opens the majlis
+    save("hzProg", p); save("tqMode", "p"); syncAlarms(); HZS = null; hzHome(hzOpenDay(p));   // from now #/talqin opens the majlis
   }
 
   // ----- C4: the stations «الورد الجديد: تلقين» (tq) and «تسميع الورد» (rec) -----
@@ -7225,7 +7244,7 @@
     var z = HZM, c = z.pc[z.pi], root = document.getElementById("hzWork"), N = load("talqin", { n: 3 }).n || 3;
     root.innerHTML = ""; document.getElementById("hzMsg").innerHTML = "";
     hzLabel2(z, null, c);
-    z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, onFinish: hzRevOnPiece, onObject: hzRevOnObject, objLeft: function () { return 2 - ((load("hzProg", null).day || {}).rfix || 0); } });
+    z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, hint: "سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", onFinish: hzRevOnPiece, onObject: hzRevOnObject, objLeft: function () { return 2 - ((load("hzProg", null).day || {}).rfix || 0); } });
     z.tq.go(3);
   }
   function hzRevNext() { var z = HZM; player.stop(); if (z.pi >= z.pc.length - 1) return; z.pi++; hzRevPiece(); window.scrollTo(0, 0); }
@@ -7292,7 +7311,7 @@
     var z = HZM, c = z.pc[z.pi], root = document.getElementById("hzWork"), N = load("talqin", { n: 3 }).n || 3;
     root.innerHTML = ""; document.getElementById("hzMsg").innerHTML = "";
     hzLabel2(z, null, c);
-    z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, onFinish: hzGtOnPiece, onObject: hzGtOnObject, objLeft: function () { return 2 - ((load("hzProg", null).day || {}).gfix || 0); } });
+    z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, hint: "سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", onFinish: hzGtOnPiece, onObject: hzGtOnObject, objLeft: function () { return 2 - ((load("hzProg", null).day || {}).gfix || 0); } });
     z.tq.go(3);
   }
   function hzGtNext() { var z = HZM; player.stop(); if (!z || z.k !== "gate" || z.pi >= z.pc.length - 1) return; z.pi++; hzGtPiece(); window.scrollTo(0, 0); }
@@ -7324,8 +7343,94 @@
     document.getElementById("hzWork").innerHTML = ""; document.getElementById("hzMsg").innerHTML = h + hzBackBtn();
   }
   function hzEnd(p) {   // the majlis ends (after the verses station, or when it is skipped): the engine moves cur after a pass and writes the hist row
-    var D = p.day, o = HZP.endMajlis(p, hzTodayN(), { mutSlips: D.ms || [], mut: D.mo ? { ok: D.mo[0], n: D.mo[1] } : undefined }, window.ED_KFGQPC.p, hzKnown());
-    save("hzProg", o.prog); return o;
+    var D = p.day, W = p.w && p.w.d === D.d ? p.w : null, o = HZP.endMajlis(p, hzTodayN(), { mutSlips: D.ms || [], mut: D.mo ? { ok: D.mo[0], n: D.mo[1] } : undefined }, window.ED_KFGQPC.p, hzKnown());
+    if (o.events.indexOf("dayDone") < 0) o.prog.day.pr = hzPraiseKey(D, W);   // C7: the sheikh's sentence is chosen once, so it is the same after a reload
+    save("hzProg", o.prog); hzBadges(o.badges); syncAlarms(); return o;
+  }
+  // C7: the programme's badges go into q.rewards.got (once each) and the last new one is celebrated
+  function hzBadges(ids) {
+    var r = rewards(), fresh = [];
+    ids.forEach(function (id) { if (r.got.indexOf(id) < 0) { r.got.push(id); BADGES.forEach(function (b) { if (b[0] === id) fresh.push(b); }); } });
+    if (fresh.length) { save("rewards", r); celebrate(fresh[fresh.length - 1]); }
+  }
+  function hzPraiseKey(D, W) {
+    var ev = D.ev || [];
+    if (D.gate === "pass" && ev.indexOf("gateOwed") >= 0) return "gate";
+    if (W && W.ok) return W.passTry === 1 ? (W.passP >= 95 ? "first" : "first2") : "later";
+    if (W && W.closed) return "closed";
+    if (D.gate === "fail") return "gateF";
+    return "rev";
+  }
+  function hzPraise(p) {   // the sentence of the finished majlis, tied to what happened in it
+    var D = p.day || {}, W = p.w && p.w.d === D.d ? p.w : null, k = D.pr, en = hzEn(), t;
+    if (!k || ((k === "first" || k === "first2" || k === "later") && !W)) return "";
+    if (k === "first") return en ? "On the first attempt, at " + hzPct(W.passP) + ". Mashallah." : "من أول محاولة بإتقان " + hzPct(W.passP) + "، ما شاء الله.";
+    if (k === "first2") return en ? "You passed the portion on the first attempt, at " + hzPct(W.passP) + ". Well done." : "اجتزت الورد من أول محاولة بإتقان " + hzPct(W.passP) + "، أحسنت.";
+    if (k === "later") { t = W.passTry === 2 ? ["second", "الثانية"] : ["third", "الثالثة"]; return en ? "You held the portion on the " + t[0] + " attempt. Well done." : "ثبتّ الورد في المحاولة " + t[1] + "، أحسنت."; }
+    return { gate: "رجعت بعد غياب واجتزت البوابة، بارك الله فيك.", gateF: "أتممتَ المراجعة، وغدًا محاولة جديدة للبوابة.", closed: "لا بأس، نعيده غدًا من الاستماع.", rev: "المراجعة اليوم حفظٌ للغد." }[k] || "";
+  }
+  // C7: the share of the plan's pages that have passed: the hist rows whose portion lies before cur (cur moves only after a pass), over those and what is left
+  function hzRing(p, known) {
+    var pg = window.ED_KFGQPC.p, seen = {}, done = 0, rest = 0, cur = p.cur ? p.cur.split(":").map(Number) : null;
+    (p.hist || []).forEach(function (r) {
+      if (!r.a || !r.b || seen[r.a]) return;
+      var b = r.b.split(":").map(Number);
+      if (cur && (b[0] > cur[0] || (b[0] === cur[0] && b[1] >= cur[1]))) return;
+      seen[r.a] = 1; done += HZP.calc({ from: r.a, to: r.b }, pg, "ward", 1, [0]).pages;
+    });
+    if (cur) rest = HZP.calc({ from: p.cur, to: p.to }, pg, "ward", 1, [0], { known: known }).pages;
+    return { done: done, total: done + rest, pct: !cur ? 100 : done + rest > 0 ? Math.min(99, Math.round(100 * done / (done + rest))) : 0 };
+  }
+  window.hzRing = hzRing; window.hzPraise = hzPraise; window.syncAlarms = syncAlarms;   // QA
+  function hzRingSvg(pct, sw) {   // on the floor around the rahl (the prototype's ring), drawn over the scene
+    return '<ellipse cx="180" cy="131" rx="64" ry="15" fill="none" stroke="var(--line)" stroke-width="' + sw + '"/><ellipse class="hz-ringc" cx="180" cy="131" rx="64" ry="15" fill="none" stroke="var(--gold)" stroke-width="' + sw +
+      '" stroke-linecap="' + (pct ? "round" : "butt") + '" pathLength="100" stroke-dasharray="' + pct + ' 100"/>';
+  }
+  function hzDoneScreen(p) {   // the plan is complete (st "end", endReason "complete"): the scene with the full ring, the badge, widen or start anew
+    var ds = HZP.fromDay(hzTodayN()), pr = p.day && p.day.d === ds && p.day.done ? hzPraise(p) : "", bd = null;
+    BADGES.forEach(function (b) { if (b[0] === "pend") bd = b; });
+    titleEl.textContent = "المجلس";
+    hzMount('<div class="hz-done"><svg class="hz-sc-e" viewBox="0 0 360 176" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/>' + hzRingSvg(100, 3.5) + "</svg>" +
+      '<p class="hz-big" role="status">ختمتَ المقدار كله. بارك الله لك فيه.</p><p class="hz-mute">' + hzLabel(p.from, p.to) + (hzEn() ? " · Passed 100% of the amount" : " · المجتاز ١٠٠٪ من المقدار") + "</p>" +
+      (pr ? '<div class="hz-note hz-sheikh" role="status">' + pr + "</div>" : "") +
+      (bd && p.badges && p.badges.pend ? '<div class="hz-note ok hz-bdg"><span class="rw-ic">' + ic("medal") + "</span><b>" + bd[1] + "</b><small>" + bd[2] + "</small></div>" : "") +
+      '<div class="hz-row"><button type="button" class="hz-btn" data-a="amt">وسّع المقدار</button><button type="button" class="hz-btn ghost" data-a="newplan">خطة جديدة</button></div></div>');
+  }
+  // C7: the amount (design 2.6): a later end widens (a finished plan reopens), an earlier one narrows after a confirmation; the new completion date shows before saving
+  function hzAmtOpen(p) {
+    HZS = { step: "amt", f: p.from.split(":").map(Number), t: p.to.split(":").map(Number) };
+    hzFlash = ""; hzSetup(); window.scrollTo(0, 0);
+  }
+  function hzAmtCalc(z, p) {   // {kind: "same" | "widen" | "narrow", r: the engine's answer, to}
+    var to = z.t[0] + ":" + z.t[1], a = p.to.split(":").map(Number), later = z.t[0] > a[0] || (z.t[0] === a[0] && z.t[1] > a[1]), pg = window.ED_KFGQPC.p, known = hzKnown(), r;
+    if (to === p.to) return { kind: "same", to: to };
+    r = later ? HZP.widen(p, hzTodayN(), to, pg, known) : HZP.narrow(p, hzTodayN(), to, true, pg, known);
+    return { kind: later ? "widen" : "narrow", r: r, to: to };
+  }
+  function hzAmtBody() {
+    var z = HZS, p = load("hzProg", null), c = hzAmtCalc(z, p), en = hzEn(), bad = c.kind !== "same" && c.r.err, h;
+    h = '<span class="hz-lbl">آخر آية في المقدار</span><div class="hz-pair"><select class="input" data-c="t0" aria-label="إلى السورة">' + hzOpts(1, 114, z.t[0], function (i) { return ar(i) + ". " + Q.s[i - 1][0]; }) +
+      '</select><select class="input" data-c="t1" aria-label="إلى الآية">' + hzOpts(1, Q.s[z.t[0] - 1][3], z.t[1], function (i) { return "الآية " + ar(i); }) + "</select></div>";
+    if (c.kind === "same") h += '<div class="hz-info">' + (en ? "Current amount: " : "المقدار الحالي: ") + hzLabel(p.from, p.to) + "</div>";
+    else if (bad) h += '<div class="hz-note warn hz-sheikh" role="alert">لا يمكن أن تسبق آخر آية أول آية في المقدار.</div>';
+    else {
+      h += '<div class="hz-info" aria-live="polite">' + hzLabel(p.from, c.to) + "<br>" + (c.r.end ? (en ? "Expected completion after the change: " : "الختم المتوقع بعد التغيير: ") + hzFmt(c.r.end) : en ? "The amount is complete with this change." : "يكتمل المقدار بهذا التغيير.") + "</div>";
+      if (c.kind === "narrow") h += '<div class="hz-note">ما حفظته خارج المقدار يبقى في سجل الحفظ والخريطة.</div>';
+    }
+    return h + '<div class="hz-nav"><button type="button" class="hz-btn ghost" data-a="editx">رجوع</button><button type="button" class="hz-btn" data-a="amtsave"' + (c.kind === "same" || bad ? " disabled" : "") + ">حفظ المقدار</button></div>";
+  }
+  function hzAmtSave() {
+    var z = HZS, p = load("hzProg", null), c = z && z.step === "amt" && p ? hzAmtCalc(z, p) : null;
+    if (!c || c.kind === "same" || c.r.err) return;
+    var go = function () {
+      var np = c.r.prog;
+      if (c.kind === "narrow" && !np.cur && np.st !== "end") { np.st = "end"; np.endReason = "complete"; if (!np.badges.pend) np.badges.pend = HZP.fromDay(hzTodayN()); }   // the new end lies behind what was passed: the amount is complete
+      save("hzProg", np); if (np.st === "end") hzBadges(["pend"]);
+      syncAlarms(); HZS = null;
+      if (np.st === "end") return showHzProg();
+      hzPlanOpen = true; hzHome(hzOpenDay(np));
+    };
+    if (c.kind === "narrow") askYes("تضييق المقدار؟ ما حفظته خارج المقدار يبقى في سجل الحفظ والخريطة.", go, "ضيّق المقدار", true); else go();
   }
   function hzMut() {
     var p = load("hzProg", null);
@@ -7401,7 +7506,8 @@
     var p = load("hzProg", null);
     if (!p || !p.day || p.day.done || !p.day.s[2]) return showHzProg();
     if (!p.day.s[3]) p.day.s[3] = 1;
-    mtvOff(); hzHome(hzEnd(p).prog); window.scrollTo(0, 0);
+    mtvOff(); var eo = hzEnd(p); if (eo.prog.st === "end" && eo.prog.endReason === "complete") hzDoneScreen(eo.prog); else hzHome(eo.prog);
+    window.scrollTo(0, 0);
   }
   function hzNextLine(nd) { return hzEn() ? "Next session: " + hzWd(nd) + " · " + hzFmt(nd) : "المجلس القادم: " + hzWd(nd) + "، " + hzFmt(nd); }
   function hzRevTag(D) {   // «٣ مواضع، ٥ أوجه»
@@ -7454,19 +7560,21 @@
       else gs = st("cur", HZ_IC.dot, "البوابة", D.gp && D.gp.length ? hzPassLbl(hzGtFlat(D).pn[Math.min(D.gi || 0, hzGtFlat(D).pn.length - 1)] + 1, D.gp.length) : hzCnt(3, "passage"), stb("gate", D.gp ? "تابع البوابة" : "ابدأ البوابة"));
     }
     if (gk) { s1 = st("locked", HZ_IC.lock, "الورد الجديد: تلقين", gl); s2 = st("locked", HZ_IC.lock, "تسميع الورد", gl); }
-    h = '<div class="hz-home"><div class="hz-side"><div class="hz-hdr"><svg class="hz-sc-s" viewBox="124 22 112 126" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/></svg>' +
-      '<svg class="hz-sc-w" viewBox="0 0 360 176" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/></svg><div class="hz-t">';
+    var rg = hzRing(p, known);
+    h = '<div class="hz-home"><div class="hz-side"><div class="hz-hdr"><svg class="hz-sc-s" viewBox="112 24 136 126" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/>' + hzRingSvg(rg.pct, 5) + "</svg>" +
+      '<svg class="hz-sc-w" viewBox="0 0 360 176" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/>' + hzRingSvg(rg.pct, 3.5) + '</svg><div class="hz-t">';
     if (!p.cur) h += "<b>ختمتَ المقدار كله. بارك الله لك فيه.</b>";
+    else if (p.st === "pause") h += "<b>" + (p.pause && p.pause.reason !== "auto" ? (hzEn() ? "On leave until " : "في إجازة حتى ") + hzFmt(p.pause.to) : "الخطة موقوفة حاليًا.") + "</b>";   // C7: no completion date while the plan is paused
     else h += "<b>" + (hzEn() ? "Portion " + n + " of " + N + " · Expected completion " : "الورد " + ar(n) + " من " + ar(N) + "، الختم المتوقع ") + hzFmt(end) + "</b>";
-    h += '<span class="hz-mute">' + hzLabel(r.from, r.to) + '</span></div></div></div><div class="hz-main">';
+    h += '<span class="hz-mute">' + hzLabel(r.from, r.to) + '</span><span class="hz-mute hz-pc">' + (hzEn() ? "Passed " + rg.pct + "% of the amount" : "المجتاز " + hzPct(rg.pct) + " من المقدار") + '</span></div></div></div><div class="hz-main">';
     if (p.st === "pause" && p.pause) {   // C6: no stations while paused
       if (p.pause.reason === "auto") h += '<div class="hz-note hz-sheikh" role="status">طال غيابك، فأوقفنا الخطة.</div><div class="hz-row"><button type="button" class="hz-btn sm" data-a="apcont">نكمل كما كنا</button><button type="button" class="hz-btn ghost sm" data-a="apedit">نعدّل الخطة</button></div>';
       else h += '<div class="hz-note" role="status">' + (hzEn() ? "On leave until " : "في إجازة حتى ") + hzFmt(p.pause.to) + '</div><button type="button" class="hz-btn block" data-a="endpause">إنهاء الإجازة الآن</button>';
     } else if (p.st === "pause") h += '<div class="hz-note">الخطة موقوفة حاليًا.</div>';
     else if (!today && p.cur) h += '<div class="hz-info">' + hzNextLine(nx) + "</div>";
-    else if (today && D.done) {   // the majlis is over: the next scheduled day (no praise or badges yet, C7)
-      var nd = t0 + 1; while (p.days.indexOf(HZP.dow(nd)) < 0) nd++;
-      h += '<div class="hz-note ok">أتممت مجلس اليوم.</div>' + (p.cur ? '<div class="hz-info">' + hzNextLine(nd) + "</div>" : "");
+    else if (today && D.done) {   // the majlis is over: the sheikh's sentence of the day and the next scheduled day
+      var nd = t0 + 1, pz = hzPraise(p); while (p.days.indexOf(HZP.dow(nd)) < 0) nd++;
+      h += '<div class="hz-note ok">أتممت مجلس اليوم.</div>' + (pz ? '<div class="hz-note hz-sheikh hz-praise" role="status">' + pz + "</div>" : "") + (p.cur ? '<div class="hz-info">' + hzNextLine(nd) + "</div>" : "");
     }
     if (p.st === "on" && today && !D.done) {   // the sheikh's lines of C6
       var sy = "", ev = D.ev || [];
@@ -7489,7 +7597,7 @@
       }
       h += '<div class="hz-chips" role="group" aria-label="نسبة الإتقان">' + [80, 85, 90, 95].map(function (v) { return hzChip("spass", v, v + "%", p.pass === v); }).join("") + "</div>";
       if (hzCool) h += '<div class="hz-note warn hz-sheikh" role="alert">' + (hzEn() ? "The mastery level can be lowered once every seven days. " + hzCnt(hzCool, "day") + " left." : "يمكن خفض النسبة مرة كل سبعة أيام. بقي " + hzCnt(hzCool, "day") + ".") + "</div>";
-      if (p.st === "on") h += '<span class="hz-lbl">إجازة</span><div class="hz-chips" role="group">' + [3, 7, 14, 30].map(function (n) { return hzChip("pause", n, hzCnt(n, "day"), false); }).join("") + '</div><button type="button" class="hz-btn ghost block" data-a="editplan">تعديل الخطة</button>';
+      if (p.st === "on") h += '<span class="hz-lbl">إجازة</span><div class="hz-chips" role="group">' + [3, 7, 14, 30].map(function (n) { return hzChip("pause", n, hzCnt(n, "day"), false); }).join("") + '</div><button type="button" class="hz-btn ghost block" data-a="editplan">تعديل الخطة</button><button type="button" class="hz-btn ghost block" data-a="amt">تعديل المقدار</button>';
       h += '<button type="button" class="hz-btn warn block" data-a="end">إنهاء الخطة</button></div>';
     }
     hzMount(h + "</div></div>");

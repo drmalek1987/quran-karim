@@ -554,6 +554,25 @@
     put("طال غيابك، فأوقفنا الخطة.", "You have been away a long time, so we paused the plan."); put("نكمل كما كنا", "Continue as we were"); put("نعدّل الخطة", "Adjust the plan");
     put("إنهاء الإجازة الآن", "End the break now"); put("إجازة", "Break"); put("تعديل الخطة", "Edit the plan"); put("حفظ التعديل", "Save the edit");
     put("تُطبَّق التعديلات من المجلس القادم.", "Edits apply from the next session."); put("الأيام", "Days"); put("الورد", "Portion"); put("نسبة الإتقان", "Mastery level");
+    // #32 C7: the badges, the sheikh's sentences, the completion screen, the amount, the reminder (counts, percents and dates are written in both languages in app.js)
+    put("أول ورد محفوظ", "First memorised portion"); put("اجتزت أول ورد في برنامج الحفظ", "You passed your first portion in the memorisation programme");
+    put("سبعة مجالس متتالية", "Seven sessions in a row"); put("حضرت سبعة مجالس حفظ متتالية", "You attended seven memorisation sessions in a row");
+    put("ثلاثون مجلسًا", "Thirty sessions"); put("حضرت ثلاثين مجلسًا من برنامج الحفظ", "You attended thirty sessions of the memorisation programme");
+    put("عشرة أوراد من أول محاولة", "Ten portions on the first attempt"); put("عشرة أوراد من أول محاولة بإتقان #٪ أو أكثر", "Ten portions on the first attempt at #% or more");
+    put("ختم المقدار", "Amount completed"); put("أتممت حفظ مقدار الخطة كله", "You completed the whole amount of the plan");
+    put("رجعت بعد غياب واجتزت البوابة، بارك الله فيك.", "You came back after an absence and passed the gate. May God bless you.");
+    put("أتممتَ المراجعة، وغدًا محاولة جديدة للبوابة.", "You finished the review, and tomorrow is a new try at the gate.");
+    put("لا بأس، نعيده غدًا من الاستماع.", "That is fine, we will repeat it tomorrow, starting from listening."); put("المراجعة اليوم حفظٌ للغد.", "Today's review is memorisation for tomorrow.");
+    put("وسّع المقدار", "Widen the amount"); put("خطة جديدة", "New plan"); put("تعديل المقدار", "Edit the amount"); put("حفظ المقدار", "Save the amount"); put("ضيّق المقدار", "Narrow the amount");
+    put("آخر آية في المقدار", "Last ayah of the amount");
+    put("اختر آخر آية في المقدار الجديد: بعد الحالية للتوسعة، أو قبلها للتضييق.", "Choose the last ayah of the new amount: after the current one to widen, before it to narrow.");
+    put("لا يمكن أن تسبق آخر آية أول آية في المقدار.", "The last ayah cannot come before the first ayah of the amount.");
+    put("ما حفظته خارج المقدار يبقى في سجل الحفظ والخريطة.", "What you have memorised outside the amount stays in the memorisation record and the map.");
+    put("تضييق المقدار؟ ما حفظته خارج المقدار يبقى في سجل الحفظ والخريطة.", "Narrow the amount? What you have memorised outside it stays in the memorisation record and the map.");
+    put("بدء خطة جديدة؟ يُحفظ سجل هذه الخطة في الجهاز نسخةً واحدةً فقط (آخر خطة مكتملة)، وتبدأ الخطة الجديدة بسجل فارغ. ستبقى نتائجك في خريطة الحفظ والمراجعة.",
+      "Start a new plan? The record of this plan is kept on the device as a single copy (the last completed plan only), and the new plan starts with an empty record. Your results stay in the memorisation map and reviews.");
+    put("سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", "Recite the passage from memory with the microphone. Anything not heard counts as a mistake; tap “Done” at the end.");
+    put("مجلس الحفظ", "Memorisation session"); put("حان موعد مجلس الحفظ: ورد اليوم في انتظارك.", "It is time for the memorisation session: today's portion is waiting for you.");
   })();
   for (var c in CITY) D[c] = CITY[c];
 
