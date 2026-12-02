@@ -548,6 +548,12 @@
     put("تُتخطّى هذه المحطة: المتشابهات في محفوظك أقل من ثلاثة أزواج.", "This step is skipped: you have fewer than three similar-verse pairs among what you have memorised.");
     put("تعذّر تحميل المتشابهات، تحقّق من الاتصال وحاول مرة أخرى.", "The similar verses could not be loaded. Check the connection and try again.");
     put("إنهاء المجلس", "Finish the session"); put("أتممت مجلس اليوم.", "Today's session is complete."); put("تُخطّيت", "Skipped");
+    // #32 C6: the gate, the pause, the plan edit (counts, percents and dates are written in both languages in app.js)
+    put("البوابة", "The gate"); put("ابدأ البوابة", "Start the gate"); put("تابع البوابة", "Continue the gate"); put("تُفتح بعد اجتياز البوابة", "Opens after you pass the gate");
+    put("غبتَ عن مجلس، فنبدأ بالبوابة.", "You missed a session, so we start with the gate."); put("نبدأ مجلس اليوم بالبوابة.", "We start today's session with the gate.");
+    put("طال غيابك، فأوقفنا الخطة.", "You have been away a long time, so we paused the plan."); put("نكمل كما كنا", "Continue as we were"); put("نعدّل الخطة", "Adjust the plan");
+    put("إنهاء الإجازة الآن", "End the break now"); put("إجازة", "Break"); put("تعديل الخطة", "Edit the plan"); put("حفظ التعديل", "Save the edit");
+    put("تُطبَّق التعديلات من المجلس القادم.", "Edits apply from the next session."); put("الأيام", "Days"); put("الورد", "Portion"); put("نسبة الإتقان", "Mastery level");
   })();
   for (var c in CITY) D[c] = CITY[c];
 

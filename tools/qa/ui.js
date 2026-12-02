@@ -2995,6 +2995,92 @@ async function fresh(ctx, vp) {
     const B = await hzPlan({ tq: 1, wd: WOK, s: [0, 0, 1, 0], pre: { hifzLog: { 2: { m: '2026-11-01', d: '2026-11-01', score: 90 } } }, w: 360, h: 760 }); await hzGoSt('mut'); await wait(600); out.push(['q', await sw()]);
     const q1 = await mtInfo(); await mtPick(q1.bad); out.push(['q-ans', await sw()]); await p.click('[data-a=mtnext]'); await wait(300); const q2 = await mtInfo(); await mtPick(q2.ok); await p.click('[data-a=mtnext]'); await wait(300); const q3 = await mtInfo(); await mtPick(q3.ok); await p.click('[data-a=mtend]'); await wait(500); out.push(['done', await sw()]); await B.c.close();
     return assert(out.every(o => o[1] <= 0), JSON.stringify(out)); });
+  // ================= برنامج الحفظ #32 (C6): البوابة، الغياب، الإجازة، تعديل الخطة، ورد بلا جديد =================
+  // the clock is not faked: the plan is seeded (start / att / pause dates relative to the real today, every weekday is a majlis day)
+  const dS = n => { const d = new Date(), t = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); return new Date((t - n) * 864e5).toISOString().slice(0, 10); };
+  const HIST = () => [{ d: dS(9), a: '112:1', b: '112:4', p: 100, t: 1, gate: 0 }, { d: dS(8), a: '113:1', b: '113:5', p: 100, t: 1, gate: 0 }, { d: dS(7), a: '114:1', b: '114:6', p: 95, t: 1, gate: 0 }];
+  const ABS = (att, extra = {}) => ({ start: dS(20), att: dS(att), nPass: 3, hist: HIST(), ...extra });
+  const hzTxtAll = () => ev(() => document.querySelector('.hz').innerText.replace(/\s+/g, ' '));
+  const gtRun = async mode => { await hzGoSt('gate'); const D = await hzDay(), flat = D.gp.flat();
+    for (let i = 0; i < flat.length; i++) { const [s, a, b] = flat[i];
+      if (mode === 'ok') await hzSay(await hzWords(s, a, b)); else { await p.click('#tqDone'); await wait(300); }
+      if (i < flat.length - 1) { await p.click('[data-a=nextgt]'); await wait(300); } }
+    return { flat, D }; };
+  const OVER = { s108: { r: '2020-1-1', iv: 1, lp: 0 }, s109: { r: '2020-1-1', iv: 1, lp: 0 }, s110: { r: '2020-1-1', iv: 1, lp: 0 }, s111: { r: '2020-1-1', iv: 1, lp: 0 }, ...DUE };
+  await check(GH, 'C6: غياب يوم: البوابة أول محطة والباقي مقفول، والبوابة ٣ مواضع (٣ آيات كحد أقصى) من الـhist، وسطر الشيخ', async () => {
+    const { c } = await hzPlan({ ward: 1, from: '78:1', top: ABS(2) }); const a = await hzStations(); const tx = await hzTxtAll(); const pr0 = await hzProg();
+    const noTq = await ev(() => !document.querySelector('.hz-go[data-v=tq]') && !!document.querySelector('.hz-go[data-v=gate]'));
+    const { flat, D } = await gtRun('ok'); const m = await hzTxt('#hzMsg');
+    await c.close();
+    const ranges = HIST().map(r => r.a.split(':')[0]); const ok3 = D.gp.length === 3 && D.gp.every(g => g.length >= 1 && g.reduce((n, x) => n + x[2] - x[1] + 1, 0) <= 3) && new Set(D.gp.map(g => g[0][0])).size === 3 && flat.every(x => ranges.includes(String(x[0])));
+    return assert(/^cur\|.*البوابة/.test(a[0]) && /^locked\|.*بعد اجتياز البوابة/.test(a[1]) && /^locked\|/.test(a[2]) && noTq && /غبتَ عن مجلس، فنبدأ بالبوابة\./.test(tx) && pr0.halfLeft === 0 && pr0.gateOwed === true && ok3, JSON.stringify([a, tx.slice(0, 200), D.gp, pr0.halfLeft, m])); });
+  await check(GH, 'C6: نجاح البوابة: hzRecord بـ rev:true، «اجتزت البوابة…فُتح لك ورد اليوم»، gateOwed بيتشال، وورد اليوم بيتفتح (بدون hifzLog)', async () => {
+    const { c } = await hzPlan({ ward: 1, from: '78:1', top: ABS(2) }); await gtRun('ok'); const m = await hzTxt('#hzMsg');
+    const st = await ev(() => ({ H: JSON.parse(localStorage.getItem('q.hifzAyat')), L: localStorage.getItem('q.hifzLog'), P: JSON.parse(localStorage.getItem('q.hzProg')) }));
+    await p.click('[data-a=stback]'); await wait(500); const a = await hzStations(); const tqBtn = await ev(() => !!document.querySelector('.hz-go[data-v=tq]')); await c.close();
+    const k = Object.keys(st.H);
+    return assert(/اجتزت البوابة بنسبة ١٠٠٪\. فُتح لك ورد اليوم\./.test(m) && k.length >= 3 && k.every(x => st.H[x].rv && st.H[x].ok === 1) && st.L === null && st.P.day.gate === 'pass' && st.P.gateOwed === false && st.P.w && st.P.w.a === '78:1'
+      && /^done\|.*البوابة/.test(a[0]) && /^cur\|/.test(a[1]) && tqBtn, JSON.stringify([m, k, st.P.day.gate, st.P.w, a])); });
+  await check(GH, 'C6: رسوب البوابة: مجلس مراجعة فقط، التلقين والتسميع مقفولان، مفيش بوابة تانية في اليوم، وبكرة البوابة تتكرر', async () => {
+    const { c } = await hzPlan({ ward: 1, from: '78:1', top: ABS(2) }); await gtRun('bad'); const m = await hzTxt('#hzMsg');
+    await p.click('[data-a=stback]'); await wait(500); const a = await hzStations(); const tx = await hzTxtAll(); const btn = await ev(() => [!!document.querySelector('.hz-go[data-v=gate]'), !!document.querySelector('.hz-go[data-v=tq]'), !!document.querySelector('.hz-go[data-v=rec]'), !!document.querySelector('.hz-go[data-v=rev]')]);
+    const pr = await hzProg(); const again = await ev(() => { const o = HZP.gateResult(JSON.parse(localStorage.getItem('q.hzProg')), Math.floor(Date.now() / 864e5), 100); return o.events.join(); });
+   
+    // tomorrow: the same plan, one day later
+    await ev(([d1, a1]) => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.day.d = d1; q.att = d1; localStorage.setItem('q.hzProg', JSON.stringify(q)); }, [dS(1)]);
+    await p.reload(); await wait(900); const b = await hzStations(); const pr2 = await hzProg(); await c.close();
+    return assert(/لم تبلغ ٨٥٪\. مجلس اليوم مراجعة فقط، والبوابة تتكرر غدًا\./.test(m) && /^locked closed\|.*البوابة.*لم تُجتَز/.test(a[0]) && /^locked\|.*بعد اجتياز البوابة/.test(a[1]) && /^locked\|.*بعد اجتياز البوابة/.test(a[2])
+      && /^cur\|.*المراجعة/.test(a[3]) && !btn[0] && !btn[1] && !btn[2] && btn[3] && /والبوابة تتكرر غدًا/.test(tx) && pr.day.gate === 'fail' && pr.gateOwed === true && !(pr.w && pr.w.d === pr.day.d) && again === 'gateDone'
+      && /^cur\|.*البوابة/.test(b[0]) && pr2.day.gate === 0 && pr2.gateOwed === true, JSON.stringify([m, a, btn, pr.day.gate, again, b, pr2.day])); });
+  await check(GH, 'C6: غياب يومين: ورد نصف المعتاد، halfLeft = ٢، وسطر «بقي مجلسان»', async () => {
+    const { c } = await hzPlan({ ward: 1, from: '78:1', top: ABS(3) }); const pr = await hzProg(); const tx = await hzTxtAll(); const a = await hzStations(); await c.close();
+    return assert(pr.halfLeft === 2 && /ورد اليوم نصف المعتاد بسبب الغياب \(بقي مجلسان\)\./.test(tx) && /^cur\|.*البوابة/.test(a[0]) && /غبتَ عن مجلس/.test(tx), JSON.stringify([pr.halfLeft, tx.slice(0, 300)])); });
+  await check(GH, 'C6: غياب ٧ أيام أو أكثر: إيقاف تلقائي (بدون محطات)، و«نكمل كما كنا» بيبدأ بالبوابة، و«نعدّل الخطة» بتفتح التعديل', async () => {
+    const A = await hzPlan({ top: ABS(9) }); const tx = await hzTxtAll(); const sts = await ev(() => document.querySelectorAll('.hz-sts').length); const pr0 = await hzProg();
+    await hzClick('apcont'); await wait(400); const a = await hzStations(); const pr1 = await hzProg(); await A.c.close();
+    const B = await hzPlan({ top: ABS(9) }); await hzClick('apedit'); await wait(300); const ed = await hzTxtAll(); const pr2 = await hzProg(); await B.c.close();
+    return assert(/طال غيابك، فأوقفنا الخطة\./.test(tx) && /نكمل كما كنا/.test(tx) && /نعدّل الخطة/.test(tx) && sts === 0 && pr0.st === 'pause' && pr0.pause.reason === 'auto' && pr1.st === 'on' && pr1.gateOwed === true && /^cur\|.*البوابة/.test(a[0])
+      && /تعديل الخطة/.test(ed) && /الختم المتوقع بعد التعديل/.test(ed) && pr2.st === 'on', JSON.stringify([tx.slice(0, 160), sts, pr0.st, a, ed.slice(0, 100)])); });
+  await check(GH, 'C6: ورد بلا جديد (٦ وحدات متأخرة أو أكتر): المراجعة والمتشابهات بس، من غير تلقين وتسميع، وcur ما بيتحركش بعد المجلس', async () => {
+    const A = await hzPlan({ tq: 1, s: [0, 0, 1, 0], pre: { hzSched: OVER } }); const a = await hzStations(); const tx = await hzTxtAll(); const bt = await ev(() => [!!document.querySelector('.hz-go[data-v=tq]'), !!document.querySelector('.hz-go[data-v=rec]')]);
+    await hzGoSt('mut'); await p.click('[data-a=stback]'); await wait(500); const pr = await hzProg(); const done = await hzTxtAll(); await A.c.close();
+    const B = await hzPlan({ tq: 1, pre: { hzSched: DUE } }); const b = await hzStations(); await B.c.close();
+    return assert(a.length === 2 && /المراجعة/.test(a[0]) && /المتشابهات/.test(a[1]) && !bt[0] && !bt[1] && /لا ورد جديد اليوم: في المراجعة ٧ وحدات متأخرة\. يُفتح الجديد حين تقلّ عن ستّ\./.test(tx)
+      && pr.cur === '112:1' && pr.nPass === 0 && pr.day.done === 1 && pr.hist.length === 1 && pr.hist[0].a === null && /أتممت مجلس اليوم/.test(done) && b.length === 4, JSON.stringify([a, tx.slice(0, 200), pr.cur, pr.hist, b.length])); });
+  await check(GH, 'C6: إجازة يدوية ٧ أيام: البيت «في إجازة حتى» من غير محطات، وإنهاؤها بعد أكتر من ٣ أيام بيستحق بوابة', async () => {
+    const { c } = await hzPlan({ top: ABS(1) }); await hzClick('plan'); await p.click('.hz-chip[data-a=pause][data-v="7"]'); await wait(400);
+    const tx = await hzTxtAll(); const sts = await ev(() => document.querySelectorAll('.hz-sts').length); const pr = await hzProg(); const btn = await ev(() => !!document.querySelector('[data-a=endpause]'));
+    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); const t = Math.floor(Date.now() / 864e5); q.pause.from = new Date((t - 5) * 864e5).toISOString().slice(0, 10); q.pause.to = new Date((t + 2) * 864e5).toISOString().slice(0, 10); localStorage.setItem('q.hzProg', JSON.stringify(q)); });
+    await p.reload(); await wait(900); await hzClick('endpause'); await wait(400); const a = await hzStations(); const pr2 = await hzProg(); await c.close();
+    return assert(/في إجازة حتى/.test(tx) && /إنهاء الإجازة الآن/.test(tx) && sts === 0 && pr.st === 'pause' && pr.pause.reason === 'manual' && pr.pause.len === 7 && btn && pr2.st === 'on' && pr2.gateOwed === true && /^cur\|.*البوابة/.test(a[0]), JSON.stringify([tx.slice(0, 160), pr.pause, a, pr2.gateOwed])); });
+  await check(GH, 'C6: تعديل الأيام والورد: بيتخزّن pend (من غير تغيير الخطة اليوم)، تاريخ الختم ظاهر قبل الحفظ، وبيتطبّق من المجلس اللي بعده', async () => {
+    const { c } = await hzPlan({ from: '78:1', ward: 0.25 }); await hzClick('plan'); await hzClick('editplan'); await wait(300);
+    const e0 = await hzTxt('.hz-panel'); await hzClick('day', 6); await hzClick('day', 5); await hzClick('ward', 1); const e1 = await hzTxt('.hz-panel');
+    const RE = /الختم المتوقع بعد التعديل:\s*(\S[^\n]*)/, m0 = RE.exec(e0), m1 = RE.exec(e1);
+    await hzClick('editsave'); await wait(400); const pr = await hzProg(); const tx = await hzTxtAll();
+    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); const t = Math.floor(Date.now() / 864e5), d1 = new Date((t - 1) * 864e5).toISOString().slice(0, 10); q.pend.from = d1; q.day.d = d1; q.att = d1; localStorage.setItem('q.hzProg', JSON.stringify(q)); });
+    await p.reload(); await wait(900); const pr2 = await hzProg(); await c.close();
+    return assert(m0 && m1 && m0[1] !== m1[1] && pr.pend && pr.ward === 0.25 && pr.days.length === 7 && pr.pend.c.days.length === 5 && pr.pend.c.ward === 1 && /تُطبَّق التعديلات من المجلس القادم\./.test(tx) && pr2.pend === null && pr2.ward === 1 && pr2.days.length === 5, JSON.stringify([m0 && m0[1], m1 && m1[1], pr.pend, pr2.ward, pr2.days])); });
+  await check(GH, 'C6: تعديل بمدة خارج الحدود: تحذير الشيخ، والحفظ معطّل', async () => {
+    const { c } = await hzPlan({ from: '112:1' }); await hzClick('plan'); await hzClick('editplan'); await hzClick('by', 'weeks'); await wait(200);
+    const w = await hzTxt('.hz-panel'); const dis = await ev(() => document.querySelector('[data-a=editsave]').disabled); await hzClick('by', 'ward'); const dis2 = await ev(() => document.querySelector('[data-a=editsave]').disabled);
+    const pr = await hzProg(); await c.close();
+    return assert(/أقل من ربع وجه/.test(w) && dis && !dis2 && !pr.pend, JSON.stringify([w.slice(0, 200), dis, dis2])); });
+  await check(GH, 'C6: نسبة الإتقان: الرفع فورًا، والخفض مرة كل ٧ أيام (رسالة الانتظار بعدد صحيح)', async () => {
+    const { c } = await hzPlan({}); await hzClick('plan'); const pass = () => hzProg().then(x => x.pass); const chip = v => p.click('.hz-chip[data-a=spass][data-v="' + v + '"]').then(() => wait(250));
+    await chip(95); const a = await pass(); await chip(90); const b = await pass(); const pl = (await hzProg()).passLow; await chip(85); const cc = await pass(); const tx = await hzTxt('.hz-panel'); await chip(95); const d = await pass(); await c.close();
+    return assert(a === 95 && b === 90 && !!pl && cc === 90 && /يمكن خفض النسبة مرة كل سبعة أيام\. بقي ٧ أيام\./.test(tx) && d === 95, JSON.stringify([a, b, cc, d, tx.slice(-120)])); });
+  await check(GH, 'C6: بالإنجليزي: البوابة والإجازة والإيقاف التلقائي والتعديل وورد بلا جديد من غير عربي، ومن غير تمرير أفقي عند ٣٦٠px', async () => {
+    const bad = [], sw = [], seen = async n => { const t = await ev(() => [...document.querySelectorAll('.hz *')].filter(e => !e.closest('.tq-text') && !e.closest('.ay-text') && !e.children.length).map(e => e.innerText).join(' | ')); const m = t.match(/[؀-ۿ][^\n]*/g); if (m) bad.push(n + ': ' + m.join(' | ')); sw.push([n, await ev(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)]); };
+    const A = await hzPlan({ ward: 1, from: '78:1', top: ABS(3), pre: { lang: 'en' }, w: 360, h: 760 }); await seen('gate-home'); const tx = await hzTxtAll(); await gtRun('bad'); await seen('gate-fail'); const m = await hzTxt('#hzMsg'); await p.click('[data-a=stback]'); await wait(500); await seen('fail-home'); const fh = await hzTxtAll(); await A.c.close();
+    const B = await hzPlan({ ward: 1, from: '78:1', top: ABS(2), pre: { lang: 'en' }, w: 360, h: 760 }); await gtRun('ok'); await seen('gate-pass'); const m2 = await hzTxt('#hzMsg'); await B.c.close();
+    const C = await hzPlan({ top: ABS(9), pre: { lang: 'en' }, w: 360, h: 760 }); await seen('autopause'); const ap = await hzTxtAll(); await C.c.close();
+    const D2 = await hzPlan({ top: ABS(1), pre: { lang: 'en' }, w: 360, h: 760 }); await hzClick('plan'); await p.click('.hz-chip[data-a=pause][data-v="14"]'); await wait(300); await seen('pause'); const pt = await hzTxtAll(); await D2.c.close();
+    const E = await hzPlan({ from: '112:1', pre: { lang: 'en' }, w: 360, h: 760 }); await hzClick('plan'); await p.click('.hz-chip[data-a=spass][data-v="80"]'); await wait(200); await p.click('.hz-chip[data-a=spass][data-v="80"]'); await seen('plan'); await p.click('.hz-chip[data-a=spass][data-v="85"]'); await wait(200); await p.click('.hz-chip[data-a=spass][data-v="80"]'); await wait(200); const cl = await hzTxt('.hz-panel');
+    await hzClick('editplan'); await seen('edit'); await hzClick('by', 'weeks'); await seen('edit-low'); await E.c.close();
+    const F = await hzPlan({ tq: 1, pre: { hzSched: OVER, lang: 'en' }, w: 360, h: 760 }); await seen('nonew'); const nn = await hzTxtAll(); await F.c.close();
+    return assert(!bad.length && sw.every(x => x[1] <= 0) && /You missed a session, so we start with the gate\./.test(tx) && /half the usual because of your absence \(2 sessions left\)/.test(tx) && /You did not reach 85%\. Today's session is review only, and the gate repeats tomorrow\./.test(m) && /Not passed: 0%/.test(fh)
+      && /You passed the gate with 100%\. Today's portion is open\./.test(m2) && /You have been away a long time, so we paused the plan\./.test(ap) && /On leave until /.test(pt) && /can be lowered once every seven days\. 7 days left\./.test(cl) && /No new portion today: the review has 7 units overdue\./.test(nn), JSON.stringify([bad, sw.filter(x => x[1] > 0), tx.slice(0, 160), m, m2, ap.slice(0, 100), cl.slice(-100), nn.slice(0, 160)])); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات', () => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));
