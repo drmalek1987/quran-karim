@@ -169,3 +169,26 @@ button { font: inherit; color: inherit; }
 /* sheikh-drawing vars, verbatim from web/style.css:1448-1449 (existing theme colours) */
 :root { --hz-cap: #a23a34; --hz-turban: #ffffff; --hz-turban-sh: #c9d3cf; --hz-face: #e6d6c2; }
 :root[data-theme="dark"] { --hz-cap: #c2615a; --hz-turban: #c9d2cf; --hz-turban-sh: #8e9a96; --hz-face: #8a7a68; }
+
+/* ===== P2.4 critique fixes (visual/a11y only; see critique.md) ===== */
+/* touch targets >= 44px */
+.phone .hz-btn.sm, .phone .hz-btn.sm.hz-go { min-height: 44px; }
+.phone .hz-ib { width: 44px; height: 44px; border-radius: 13px; }
+.phone .hz-ibs { gap: 2px; }
+.phone .hz-fb { min-height: 44px; padding-inline: 14px; }
+.phone .tq-x { width: 44px; height: 44px; }
+.phone .tq-lnk { display: inline-flex; align-items: center; min-height: 44px; }
+.phone .ab-btns button { min-height: 44px; }
+.phone .hl-due button { min-height: 44px; }
+.phone [data-st] .seg button, .phone .hz-seg button, .phone .hz-tabs button { min-height: 44px; }
+/* two-button rows stack on phone width so long EN labels ("May Allah bless you") stay on one line */
+@container (max-width: 420px) { .hz-row .hz-btn { flex-basis: 100%; } }
+/* locked station: dim the title/icon only, keep the "opens after..." reason readable */
+.phone .hz-st.locked { opacity: 1; }
+.phone .hz-st.locked .hz-sth { opacity: .6; }
+/* small muted text on gold-soft (note/due rows) is ~4.1:1: use the body text colour there */
+.phone .hz-note .hz-mute, .phone .hl-due small, .phone .hz-note small { color: var(--text); opacity: .8; }
+/* tablet: keep the content column readable instead of stretching to 768 */
+@container (min-width: 600px) { .vp { padding-inline: max(16px, calc((100cqw - 600px) / 2)); } }
+.phone .z-sort button { min-width: 44px; min-height: 44px; font-size: 14px; }
+.phone:not([dir="ltr"]) .tq-steps li::before { content: counter(tq, arabic-indic) " · "; }   /* RTL: "١ · اسمع" (a dot after the digit is bidi-reversed) */
