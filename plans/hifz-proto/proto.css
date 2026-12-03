@@ -165,3 +165,7 @@ button { font: inherit; color: inherit; }
 .apphead .ibtn { width: 48px; height: 48px; display: grid; place-items: center; }
 .apphead .ibtn .ic { width: 20px; height: 20px; }
 @container (max-width: 380px) { .tile { flex-direction: column; text-align: center; } .tile > span:last-child { justify-items: center; } .tiles.tools .tile { align-items: center; } }
+
+/* sheikh-drawing vars, verbatim from web/style.css:1448-1449 (existing theme colours) */
+:root { --hz-cap: #a23a34; --hz-turban: #ffffff; --hz-turban-sh: #c9d3cf; --hz-face: #e6d6c2; }
+:root[data-theme="dark"] { --hz-cap: #c2615a; --hz-turban: #c9d2cf; --hz-turban-sh: #8e9a96; --hz-face: #8a7a68; }
