@@ -1459,3 +1459,10 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - Resume: owner still to choose new-amount option (a/b/c, v2 round 8) + any comments, then OK for Phase 2 prototype. No code before OK.
 - 2026-12-03: owner chose (c) "new breathes" for the amount of new; v2 2.1 row J, 2.12 and section 4 updated. No open design question.
 - Resume: wait for owner OK to start Phase 2 prototype (P2.1, P2.2, P2.2b, P2.3, P2.4 per deliberation-3 §5). No app code before OK.
+
+## 2026-12-03 — #32 Phase 2 prototype (plans/hifz-proto/, no app code)
+- Owner OK for Phase 2. Precedent: plans/hifz-prototype.html (v1 proto: tokens from style.css + toolbar + states) and the comment script of v2 (delibC:). Not copied: v1 --warn/--cap/--face (no new colours, sheikh without features), v1 rules.
+- Layout: shared proto.css + proto.js (theme/lang/width toggles + comments), one page per step, index.html at P2.4.
+- P2.1 goal check: 5th tab + hub + one home card = discoverability -> daily sessions -> more ASR use + more complete app. One page per step beats one huge page (easier review/comments).
+- P2.1 done: proto.css, proto.js (theme/lang/width toggles, state groups, comments delibC:), shoot.js (6 shots + overflow check), p21-structure.html (home h/r with 4 hifz-card states, hub 2 states, uiFocus sheet, More without hifz group). Overflow 0. Open for owner: tab icon = eyeoff (hifz group icon), talqin tile text «اسمع وردّد بلا التزام», real tab bar has no labels (design asks 12px labels).
+- Resume: P2.2 programme screens (qk-dev, then Opus check shots, commit).
