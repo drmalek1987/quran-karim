@@ -32,8 +32,15 @@
     document.querySelectorAll(".phone").forEach(function (ph) {
       ph.setAttribute("dir", en ? "ltr" : "rtl"); ph.setAttribute("lang", en ? "en" : "ar");
       ph.querySelectorAll("[data-en]").forEach(function (el) {
-        if (el.dataset.ar === undefined) el.dataset.ar = el.textContent;
-        el.textContent = en ? el.dataset.en : el.dataset.ar;
+        // swap only the element's own text node(s): child icons (<svg>) must survive the swap
+        var tn = [].filter.call(el.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); });
+        if (!el.children.length || !tn.length) {
+          if (el.dataset.ar === undefined) el.dataset.ar = el.textContent;
+          el.textContent = en ? el.dataset.en : el.dataset.ar;
+          return;
+        }
+        if (el.dataset.ar === undefined) el.dataset.ar = tn.map(function (n) { return n.nodeValue; }).join("");
+        tn.forEach(function (n, i) { n.nodeValue = i ? "" : (en ? el.dataset.en : el.dataset.ar); });
       });
       ph.querySelectorAll("[data-en-label]").forEach(function (el) {
         if (el.dataset.arLabel === undefined) el.dataset.arLabel = el.getAttribute("aria-label") || "";
