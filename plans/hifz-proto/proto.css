@@ -190,5 +190,12 @@ button { font: inherit; color: inherit; }
 .phone .hz-note .hz-mute, .phone .hl-due small, .phone .hz-note small { color: var(--text); opacity: .8; }
 /* tablet: keep the content column readable instead of stretching to 768 */
 @container (min-width: 600px) { .vp { padding-inline: max(16px, calc((100cqw - 600px) / 2)); } }
+/* tablet: bottom bars, docks and sheets use the same centred 600px column as the content */
+@container (min-width: 600px) {
+  .phone .tabbar { inset-inline: max(0px, calc((100cqw - 600px) / 2)); }
+  .phone .hz-dock { inset-inline: max(12px, calc((100cqw - 600px) / 2 + 12px)); }
+  .phone .tq-ab { inset-inline: max(10px, calc((100cqw - 600px) / 2 + 10px)); }
+  .phone .sheet-body { width: 100%; max-width: 600px; margin-inline: auto; }
+}
 .phone .z-sort button { min-width: 44px; min-height: 44px; font-size: 14px; }
 .phone:not([dir="ltr"]) .tq-steps li::before { content: counter(tq, arabic-indic) " · "; }   /* RTL: "١ · اسمع" (a dot after the digit is bidi-reversed) */
