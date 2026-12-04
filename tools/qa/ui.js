@@ -3049,10 +3049,11 @@ async function fresh(ctx, vp) {
     const k = Object.keys(st.H);
     return assert(/اجتزت البوابة بنسبة ١٠٠٪\. فُتح لك ورد اليوم\./.test(m) && k.length >= 3 && k.every(x => st.H[x].rv && st.H[x].ok === 1) && st.L === null && st.P.day.gate === 'pass' && st.P.gateOwed === false && st.P.w && st.P.w.a === '78:1'
       && /^done\|.*البوابة/.test(a[0]) && /^cur\|/.test(a[1]) && tqBtn, JSON.stringify([m, k, st.P.day.gate, st.P.w, a])); });
+  // today = the LOCAL day as the app counts it (hzTodayN); Date.now()/864e5 is the UTC day and failed 00:00-02:00 in Egypt
   await check(GH, 'C6: رسوب البوابة: مجلس مراجعة فقط، التلقين والتسميع مقفولان، مفيش بوابة تانية في اليوم، وبكرة البوابة تتكرر', async () => {
     const { c } = await hzPlan({ ward: 1, from: '78:1', top: ABS(2) }); await gtRun('bad'); const m = await hzTxt('#hzMsg');
     await p.click('[data-a=stback]'); await wait(500); const a = await hzStations(); const tx = await hzTxtAll(); const btn = await ev(() => [!!document.querySelector('.hz-go[data-v=gate]'), !!document.querySelector('.hz-go[data-v=tq]'), !!document.querySelector('.hz-go[data-v=rec]'), !!document.querySelector('.hz-go[data-v=rev]')]);
-    const pr = await hzProg(); const again = await ev(() => { const o = HZP.gateResult(JSON.parse(localStorage.getItem('q.hzProg')), Math.floor(Date.now() / 864e5), 100); return o.events.join(); });
+    const pr = await hzProg(); const again = await ev(() => { const o = HZP.gateResult(JSON.parse(localStorage.getItem('q.hzProg')), (d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5))(new Date()), 100); return o.events.join(); });
    
     // tomorrow: the same plan, one day later
     await ev(([d1, a1]) => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.day.d = d1; q.att = d1; localStorage.setItem('q.hzProg', JSON.stringify(q)); }, [dS(1)]);
@@ -3090,7 +3091,7 @@ async function fresh(ctx, vp) {
   await check(GH, 'C6: إجازة يدوية ٧ أيام: البيت «في إجازة حتى» من غير محطات، وإنهاؤها بعد أكتر من ٣ أيام بيستحق بوابة', async () => {
     const { c } = await hzPlan({ top: ABS(1) }); await hzClick('plan'); await p.click('.hz-chip[data-a=pause][data-v="7"]'); await wait(400);
     const tx = await hzTxtAll(); const sts = await ev(() => document.querySelectorAll('.hz-sts').length); const pr = await hzProg(); const btn = await ev(() => !!document.querySelector('[data-a=endpause]'));
-    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); const t = Math.floor(Date.now() / 864e5); q.pause.from = new Date((t - 5) * 864e5).toISOString().slice(0, 10); q.pause.to = new Date((t + 2) * 864e5).toISOString().slice(0, 10); localStorage.setItem('q.hzProg', JSON.stringify(q)); });
+    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); const t = (d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5))(new Date()); q.pause.from = new Date((t - 5) * 864e5).toISOString().slice(0, 10); q.pause.to = new Date((t + 2) * 864e5).toISOString().slice(0, 10); localStorage.setItem('q.hzProg', JSON.stringify(q)); });
     await p.reload(); await wait(900); await hzClick('endpause'); await wait(400); const a = await hzStations(); const pr2 = await hzProg(); await c.close();
     return assert(/في إجازة حتى/.test(tx) && /إنهاء الإجازة الآن/.test(tx) && sts === 0 && pr.st === 'pause' && pr.pause.reason === 'manual' && pr.pause.len === 7 && btn && pr2.st === 'on' && pr2.gateOwed === true && /^cur\|.*البوابة/.test(a[0]), JSON.stringify([tx.slice(0, 160), pr.pause, a, pr2.gateOwed])); });
   await check(GH, 'C6: تعديل الأيام والورد: بيتخزّن pend (من غير تغيير الخطة اليوم)، تاريخ الختم ظاهر قبل الحفظ، وبيتطبّق من المجلس اللي بعده', async () => {
@@ -3098,7 +3099,7 @@ async function fresh(ctx, vp) {
     const e0 = await hzTxt('.hz-panel'); await hzClick('day', 6); await hzClick('day', 5); await hzClick('ward', 1); const e1 = await hzTxt('.hz-panel');
     const RE = /الختم المتوقع بعد التعديل:\s*(\S[^\n]*)/, m0 = RE.exec(e0), m1 = RE.exec(e1);
     await hzClick('editsave'); await wait(400); const pr = await hzProg(); const tx = await hzTxtAll();
-    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); const t = Math.floor(Date.now() / 864e5), d1 = new Date((t - 1) * 864e5).toISOString().slice(0, 10); q.pend.from = d1; q.day.d = d1; q.att = d1; localStorage.setItem('q.hzProg', JSON.stringify(q)); });
+    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); const t = (d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5))(new Date()), d1 = new Date((t - 1) * 864e5).toISOString().slice(0, 10); q.pend.from = d1; q.day.d = d1; q.att = d1; localStorage.setItem('q.hzProg', JSON.stringify(q)); });
     await p.reload(); await wait(900); const pr2 = await hzProg(); await c.close();
     return assert(m0 && m1 && m0[1] !== m1[1] && pr.pend && pr.ward === 0.25 && pr.days.length === 7 && pr.pend.c.days.length === 5 && pr.pend.c.ward === 1 && /تُطبَّق التعديلات من المجلس القادم\./.test(tx) && pr2.pend === null && pr2.ward === 1 && pr2.days.length === 5, JSON.stringify([m0 && m0[1], m1 && m1[1], pr.pend, pr2.ward, pr2.days])); });
   await check(GH, 'C6: تعديل بمدة خارج الحدود: تحذير الشيخ، والحفظ معطّل', async () => {
@@ -3456,7 +3457,8 @@ async function fresh(ctx, vp) {
     const P = await hzOpen('#/talqin/112', { pre: { talqin: { s: 112, a: 1, b: 1, n: 1 }, tqPass: 5, hzProg: { st: 'on', day: {} } } }); await tqPass(); const prog = await ev(() => !!document.getElementById('tqInv')), pinv = await tqLs('tqInv'); await P.c.close();
     return assert(seen.join() === 'false,false,true' && /أتريد أن يتابعك الشيخ كل يوم؟/.test(t) && /ابدأ برنامج الحفظ/.test(t) && inv === '1' && cnt === '3' && x && !again && h === '#/hifz' && !prog && pinv === null, JSON.stringify([seen, t, inv, cnt, x, again, h, prog, pinv])); });
   await check(GH, 'C12c: «لقّنّي هذه الآية» في قائمة الآية بالمصحف بتفتح #/talqin على الآية (q.talqin {s, a, b = a})', async () => {
-    const { c } = await hzOpen('#/p/582'); const r = await ev(() => { const b = document.querySelector('.page-box').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+    const { c } = await hzOpen(null); await go('#/p/' + await ev(() => QA_pageOf(78, 1)), 900);   // the page of 78:1 in this edition (582 is kfgqpc-only: harmain has other page numbers)
+    const r = await ev(() => { const b = document.querySelector('.page-box').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * 0.75]; });   // lower quarter: on shamarly the centre is the surah header of an-Naba (no ayah)
     await p.mouse.click(r[0], r[1]); await wait(400); const lbl = await hzTxt('#ayahBar [data-c=tq]'); await p.click('#ayahBar [data-c=tq]'); await wait(900);
     const a = await ev(() => ({ h: location.hash, q: JSON.parse(localStorage.getItem('q.talqin')), pos: document.getElementById('tqPos') && document.getElementById('tqPos').innerText })); await c.close();
     return assert(/لقّنّي هذه الآية/.test(lbl) && a.q && a.q.b === a.q.a && a.h === '#/talqin/' + a.q.s && /الآية/.test(a.pos || ''), JSON.stringify([lbl, a])); });
@@ -3563,7 +3565,14 @@ async function fresh(ctx, vp) {
   const G14A = 'C14a: مركز الحفظ';
   const oldDay = (() => { const d = new Date(Date.now() - 30 * 864e5); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })();
   const SCHED3 = { 0: { r: oldDay, iv: 7 }, 5: { r: oldDay, iv: 7 }, s112: { r: oldDay, iv: 7 }, s113: { r: oldDay, iv: 7 } };   // two rub' units outside 112:1..114:6, two short surahs inside
-  const PROG = o => Object.assign({ st: 'on', from: '112:1', to: '114:6', adopt: [], sum: 'ربع وجه من الملك + مراجعة ربعين', sumEn: 'A quarter-page of Al-Mulk + review of two quarters' }, o || {});
+  // A real programme from HZP.create (a hand-made stub lacked start/cur/day, so #/talqin/p and the tab-bar walk crashed the engine:
+  // the «عام» no-JS-errors check caught it only in full runs). Built once in its own context, so the hub checks still start without hzprog.js.
+  let REALP = null;
+  { const { c } = await hzOpen('#/talqin/p', {}); await p.waitForFunction(() => !!window.HZP, null, { timeout: 15000 }).catch(() => {});
+    REALP = await ev(() => { const d = new Date(), t = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+      return window.HZP ? HZP.create({ from: '112:1', to: '114:6', days: [0, 1, 2, 3, 4, 5, 6], ward: 0.25, rev: 0.25, pass: 85, known: {} }, ED_KFGQPC.p, t) : null; }); await c.close(); }
+  const PROG = o => Object.assign(JSON.parse(JSON.stringify(REALP || {})), { st: 'on', from: '112:1', to: '114:6', adopt: [],
+    sum: 'ربع وجه من الملك + مراجعة ربعين', sumEn: 'A quarter-page of Al-Mulk + review of two quarters' }, o || {});
   const hubTxt = () => ev(() => { const c = document.querySelectorAll('.hub-card'); return { title: document.getElementById('title').textContent, c0h: c[0].querySelector('h3').textContent, c0p: (c[0].querySelector('.hint') || {}).textContent || '', c0b: c[0].querySelector('.hz-btn').textContent, rev: document.querySelectorAll('.hub-card').length > 1 ? c[1].querySelector('h3').textContent : null, revBtn: document.querySelectorAll('.hub-card').length > 1 ? c[1].querySelector('.hz-btn').textContent : null, tools: document.querySelector('.more-h').textContent, tiles: [...document.querySelectorAll('.tiles.tools .tile')].map(t => [t.dataset.h, t.querySelector('small').textContent, t.className.includes('main')]), hzp: typeof window.HZP }; });
   await check(G14A, 'مركز الحفظ بلا برنامج: «ابدأ برنامج الحفظ»، سطر «مجلسك»، «ابدأ» → #/talqin/p، مراجعة اليوم بالعدد، الأدوات الخمس، و hzprog.js مش اتحمّل', async () => {
     const { c, reqs } = await hzOpen('#/hifz', { pre: { hzSched: SCHED3 } }); const t = await hubTxt(); const hz0 = reqs.some(u => /hzprog/.test(u)); const tb = await ev(() => [document.querySelectorAll('#tabbar button').length, document.querySelector('#tabbar button.on').dataset.h]);

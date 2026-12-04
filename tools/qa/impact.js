@@ -261,7 +261,8 @@ else {
 }
 if (flag('run')) {
   if (!groups.length) { console.log('\n--run: no ui.js groups mapped; nothing to run'); process.exit(0); }
-  const env = Object.assign({}, process.env, { ONLY: groups.join('|'), ED: opt('ed') || process.env.ED || 'kfgqpc' });
+  const env = Object.assign({}, process.env, { ONLY: groups.concat(groups.includes('عام') ? [] : ['عام']).join('|'),   // «عام» always: it holds the no-JS-errors check (C16: hub errors hid for a whole checkpoint)
+    ED: opt('ed') || process.env.ED || 'kfgqpc' });
   console.log('\n--run: ED=' + env.ED + ' ONLY=' + groups.length + ' group(s) ...'); const t0 = Date.now();
   const r = cp.spawnSync(process.execPath, [path.join(__dirname, 'ui.js')], { env, encoding: 'utf8', maxBuffer: 1 << 28, cwd: ROOT });
   const o = (r.stdout || '') + (r.stderr || ''), tot = (o.match(/^TOTAL.*$/m) || ['TOTAL ? (no total line; exit ' + r.status + ')'])[0];
