@@ -1236,7 +1236,20 @@
      "hifzTestDone",
      "hifzTestPages",
      "hzWardTest",
-     "hzInTest"
+     "hzInTest",
+     "hzFlush",
+     "hzScope",
+     "hzErrRun",
+     "hzSkips",
+     "hzFlipOn",
+     "hzRange",
+     "hzWrong",
+     "hzLines",
+     "hzCap",
+     "hzSplit",
+     "hzParts",
+     "hzPlace",
+     "hzPlaceBuzz"
     ],
     "keys": [
      "q.hifzScores",
@@ -1271,7 +1284,26 @@
      "hzUnitInfo",
      "hzUnits",
      "hzUnitStates",
-     "hzShowTip"
+     "hzShowTip",
+     "hzMemoList",
+     "hzPaintChecks",
+     "hzOpenUnit",
+     "hzUnitTip",
+     "hzCardLines",
+     "hzTipClose",
+     "hzUnitName",
+     "hzUnit",
+     "hzUAyat",
+     "hzUnitOf",
+     "hzURange",
+     "hzUPages",
+     "hzShortMap",
+     "hzRubPages",
+     "hzLetP",
+     "hzAvg",
+     "hzSetMemo",
+     "hzSetRev",
+     "hzNav"
     ],
     "keys": [
      "q.hzSched"
@@ -1306,7 +1338,13 @@
      "hzWardPlan",
      "hifzDue",
      "hzRecord",
-     "hifzSummary"
+     "hifzSummary",
+     "hzProgLine",
+     "hzFromState",
+     "dayNum",
+     "todayStr",
+     "hzReviewed",
+     "hzRevData"
     ],
     "keys": [
      "q.hzRev",
@@ -1368,7 +1406,9 @@
      "hzResumeSet",
      "hzResumeClear",
      "hzResumeGo",
-     "hzResumeBtn"
+     "hzResumeBtn",
+     "hzResumeLabel",
+     "hzResumeBind"
     ],
     "keys": [
      "q.hzResume"
@@ -1608,7 +1648,14 @@
      "hzPgResume",
      "hzPgTqNext",
      "hzPgMp",
-     "hzResumeM"
+     "hzResumeM",
+     "hzWeekData",
+     "hzWeekAtt",
+     "hzWeekOut",
+     "hzWeekText",
+     "hzWeekCard",
+     "hzPgRemLbl",
+     "hzPgWant"
     ],
     "keys": [
      "q.hzProg",
@@ -1675,6 +1722,36 @@
    "stable": false
   },
   {
+   "id": "hifz.hub",
+   "name_ar": "مركز الحفظ (تبويب الحفظ)",
+   "name_en": "Hifz hub (Memorise tab)",
+   "area": "hifz",
+   "routes": [
+    "#/hifz"
+   ],
+   "anchors": {
+    "js": [
+     "showHifzHub",
+     "hzKeyCmp",
+     "hzInScope",
+     "hzProgOn",
+     "hzDueSplit"
+    ],
+    "keys": [],
+    "java": [],
+    "css": [
+     ".hub-card",
+     ".hub-row"
+    ]
+   },
+   "ui_groups": [
+    "C14a: مركز الحفظ"
+   ],
+   "phone": [],
+   "risk": "med",
+   "stable": true
+  },
+  {
    "id": "hifz.students",
    "name_ar": "طلابي (المحفّظ والطالب)",
    "name_en": "Teacher / students",
@@ -1727,7 +1804,8 @@
      "rLocal",
      "ctcJudge",
      "ctcReady",
-     "quranLocate"
+     "quranLocate",
+     "onRecite"
     ],
     "keys": [
      "q.asr"
@@ -2444,7 +2522,8 @@
    "routes": [],
    "anchors": {
     "js": [
-     "asrVerCheck"
+     "asrVerCheck",
+     "upd"
     ],
     "keys": [
      "q.updLast",
@@ -2534,7 +2613,8 @@
      "navBack",
      "go",
      "routeKeepSheet",
-     "tabbar"
+     "tabbar",
+     "TABS"
     ],
     "keys": [],
     "java": [

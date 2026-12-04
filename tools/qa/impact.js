@@ -168,7 +168,7 @@ for (const [file, info] of Object.entries(changes)) {
     if (/\.(js|html)$/.test(file)) keysIn(body).forEach(k => touched.keys.add(k));
     if (/\.js$/.test(file) && file !== 'tools/qa/ui.js') {
       const names = new Set(chainAt(defs, a)); for (const d of defs) if (d.line >= a && d.line <= b) names.add(d.name);
-      if (!names.size && !/i18n\.js$/.test(file)) touched.unmapped.push(file + ':' + a + ' (top level)');
+      if (!names.size && !/i18n\.js$/.test(file) && !FEATURES.some(f => ((f.anchors || {}).files || []).includes(file))) touched.unmapped.push(file + ':' + a + ' (top level)');
       names.forEach(n => add(touched.js, n, file)); if (file.startsWith('web/')) touched.hunks.push({ file, line: a, chain: [...names] });
     } else if (/\.java$/.test(file)) {
       const cls = path.basename(file, '.java'), names = new Set(chainAt(defs, a)); for (const d of defs) if (d.line >= a && d.line <= b) names.add(d.name);
