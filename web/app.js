@@ -4798,6 +4798,11 @@
   window.addEventListener("hashchange", function () { if (hzFrom && !/^#\/(p|s|hifztest)\//.test(location.hash) && location.hash !== "#/hifzlog") hzFrom = false; });
   window.hzFromState = function () { return hzFrom; }; window.hzFromSet = function (v) { hzFrom = v; };   // QA
   var HZ_K = [["s", "سورة"], ["j", "جزء"], ["a", "آيات من سورة"], ["jq", "ربع جزء"], ["jh", "نصف جزء"], ["mq", "ربع المصحف"], ["mh", "نصف المصحف"], ["all", "القرآن كله"]];
+  // C14a: with a programme running, the due units inside its scope are reviewed in the session: one line above the list (hidden at 0)
+  function hzProgLine() {
+    var p = hzProgOn(), n = p ? hzDueSplit(p)[1] : 0;
+    return n ? '<p class="hint hz-prog" id="hzProgLine">' + (hzEn() ? n + " of today's due items are in your programme; you will review them in your session." : ar(n) + " من المستحق اليوم في برنامج الحفظ، وستراجعها في مجلسك.") + "</p>" : "";
+  }
   function showHifzLog() {
     titleEl.textContent = "المراجعة";
     btnBack.hidden = false;
@@ -4831,6 +4836,7 @@
     var W = hzWard(), due = W.list, per = W.per;
     html += '<section class="hz-due" id="hzDue"><h3 class="hz-h">' + ic("rep") + "عليك مراجعة</h3>" +
       '<div class="hz-row hz-daily"><span>ورد المراجعة اليومي</span>' + sel("hzDaily", "ورد المراجعة اليومي", [[0, "كل المستحق"], [1, "صفحة واحدة"], [2, "صفحتين"], [3, "٣ صفحات"], [5, "٥ صفحات"], [10, "١٠ صفحات"], [20, "٢٠ صفحة"]], per) + "</div>" +
+      hzProgLine() +
       (due.length ? '<p class="hint hz-wsum">ورد اليوم: ' + ar(due.length) + " ربع/سورة · " + ar(W.pages) + " صفحة" + "</p>" +
         (W.late ? '<p class="hint hz-late">متأخر: ' + ar(W.late) + " ربع/سورة (يزيد الورد من الإعدادات)</p>" : "") +
         '<div class="z-sort hz-wway">' + [["o", "بالسرد"], ["r", "اختبار عشوائي"]].map(function (x) { return '<button data-ww="' + x[0] + '"' + (load("hzWardWay", "o") === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" +
@@ -5280,7 +5286,8 @@
   // Shown once (q.tourDone); automatically only on home, after the welcome, never under automation (QA forces it with window.__tour(true)).
   var tour = (function () {
     var DEFS = [
-      ['#tabbar button[data-h="#/more"]', "من «المزيد» تصل إلى خريطة الحفظ واختبار الحفظ والختمة وسائر الأدوات."],
+      ['#tabbar button[data-h="#/hifz"]', "من تبويب الحفظ تصل إلى مجلسك وأدواتك."],
+      ['#tabbar button[data-h="#/more"]', "من «المزيد» تصل إلى الختمة وسائر الأدوات."],
       ["#btnSettings", "من الإعدادات تضبط القراءة والمظهر والصوت والتنبيهات."],
       ["#rdMic, #idxMic", "اضغط الميكروفون لتقرأ الآية بصوتك فيفتحها التطبيق ويتابع تلاوتك."],
       ['.tile[data-h="#/hifzmap"]', "خريطة الحفظ تُريك ما حفظته وما يحتاج إلى مراجعة."],
@@ -5428,21 +5435,21 @@
   })();
 
   // ---------- الشريط السفلي ----------
-  var TABS = [["#/", "book", "المصحف"], ["#/prayer", "clock", "الصلاة"], ["#/azkar", "sun", "الأذكار"], ["#/more", "grid", "المزيد"]];
+  var TABS = [["#/", "book", "المصحف", "Mushaf"], ["#/prayer", "clock", "الصلاة", "Prayer"], ["#/azkar", "sun", "الأذكار", "Adhkar"], ["#/hifz", "eyeoff", "الحفظ", "Memorise"], ["#/more", "grid", "المزيد", "More"]];   // C14a: labels under the icons, five tabs (never a sixth)
   function tabbar() {
     var bar = document.getElementById("tabbar"), h = location.hash || "#/";
     if (!bar) {
       bar = document.createElement("nav"); bar.id = "tabbar";
-      bar.innerHTML = TABS.map(function (t) { return '<button data-h="' + t[0] + '" aria-label="' + t[2] + '">' + ic(t[1]) + "</button>"; }).join("");
+      bar.innerHTML = TABS.map(function (t) { var n = window.LANG === "en" ? t[3] : t[2]; return '<button data-h="' + t[0] + '" aria-label="' + n + '">' + ic(t[1]) + "<span>" + n + "</span></button>"; }).join("");
       document.body.appendChild(bar);
       bar.querySelectorAll("button").forEach(function (b) { b.onclick = function () { location.hash = b.dataset.h; }; });
     }
     var cur = h === "#" ? "#/" : h;
-    var show = cur === "#/" || /^#\/(azkar|prayer|more|duas|tasbih|qibla|khatma|hifzlog|hifztest|hifzmap|mutash|talqin|family|topics|imsakia|prayerlog|radio|tajweed|qiraat|stats)/.test(cur);
+    var show = cur === "#/" || /^#\/(azkar|prayer|more|hifz|duas|tasbih|qibla|khatma|hifzlog|hifztest|hifzmap|mutash|talqin|family|topics|imsakia|prayerlog|radio|tajweed|qiraat|stats)/.test(cur);
     bar.hidden = !show; document.body.classList.toggle("has-tabs", show);
     bar.querySelectorAll("button").forEach(function (b) {
       var t = b.dataset.h, on = t === "#/" ? cur === "#/" : cur.indexOf(t) === 0 || (t === "#/prayer" && /^#\/(imsakia|qibla)/.test(cur)) ||
-        (t === "#/more" && /^#\/(duas|tasbih|khatma|hifz|family|topics|tajweed|qiraat|stats)/.test(cur));
+        (t === "#/hifz" && /^#\/(hifztest|hifzmap|hifzlog|mutash|talqin)/.test(cur)) || (t === "#/more" && /^#\/(duas|tasbih|khatma|family|topics|tajweed|qiraat|stats)/.test(cur));
       b.classList.toggle("on", on);
     });
   }
@@ -5889,12 +5896,45 @@
     window.radioDraw = draw;
     draw();
   }
+  // ---------- C14a: مركز الحفظ (#/hifz): the programme card, today's review outside the programme, the tools ----------
+  // Reads q.hzProg only (never loads hzprog.js: no need("hzp"), no HZP.*): the card's line is p.sum / p.sumEn, written when the plan is saved.
+  // hzInScope is the same check as HZP.inScope in web/hzprog.js, on a unit's first and last ayah (u.s0:u.a0 .. u.s1:u.a1); keys compare as surah, then ayah.
+  function hzKeyCmp(a, b) { var x = a.split(":"), y = b.split(":"); return x[0] !== y[0] ? x[0] - y[0] : x[1] - y[1]; }
+  function hzInScope(p, u) {
+    for (var i = 0; i < (p.adopt || []).length; i++) if (p.adopt[i].u === u.id) return p.adopt[i].st === "in";   // adopted: in; waiting for adoption: out
+    return hzKeyCmp(u.s0 + ":" + u.a0, p.to) <= 0 && hzKeyCmp(u.s1 + ":" + u.a1, p.from) >= 0;
+  }
+  function hzProgOn() { var p = load("hzProg", null); return p && (p.st === "on" || p.st === "pause") ? p : null; }
+  // today's due units: [all, those inside the running programme's scope]
+  function hzDueSplit(p) {
+    var due = hzDueList(0, hzSchedData()), n = 0;
+    if (p) due.forEach(function (x) { if (hzInScope(p, x.u)) n++; });
+    return [due.length, n];
+  }
+  function showHifzHub() {
+    var en = hzEn(), L = function (a, e) { return en ? e : a; }, p = hzProgOn(), sp = hzDueSplit(p), out = sp[0] - sp[1];
+    titleEl.textContent = L("الحفظ", "Memorise");
+    btnBack.hidden = true;
+    var card = p
+      ? "<h3>" + L("مجلسك اليوم", "Today's session") + "</h3>" + ((en && p.sumEn) || p.sum ? '<p class="hint">' + ((en && p.sumEn) || p.sum) + "</p>" : "") +
+        '<button type="button" class="hz-btn block" data-go="#/talqin/p">' + L("ادخل المجلس", "Enter the session") + "</button>"
+      : "<h3>" + L("ابدأ برنامج الحفظ", "Start the memorisation programme") + '</h3><p class="hint">' + L("مجلسك: خطة يومية يتابعك فيها الشيخ", "Your session: a daily plan the shaykh follows with you") +
+        '</p><button type="button" class="hz-btn block" data-go="#/talqin/p">' + L("ابدأ", "Start") + "</button>";
+    var T = [["#/talqin", "wave", "sun", "التلقين", "Talqin", "اسمع وردّد", "Listen and repeat"], ["#/hifztest", "eyeoff", "tjw", "اختبار الحفظ", "Memorisation test", "اختبر أي موضع", "Test any passage"],
+      ["#/mutash", "list", "qra", "المتشابهات", "Similar verses", "فرّق المتشابه", "Tell similar verses apart"], ["#/hifzmap", "grid", "tjw", "خريطة الحفظ", "Memorisation map", "أين وصلت", "Where you are"],
+      ["#/hifzlog", "check", "qib", "سجل المراجعة", "Review log", "كل المواعيد", "All due dates"]];
+    view.innerHTML = '<div class="hub-card">' + card + "</div>" +
+      (out > 0 ? '<div class="hub-card"><div class="hub-row"><div><h3>' + (p ? L("مراجعة اليوم (خارج البرنامج): ", "Today's review (outside the programme): ") : L("مراجعة اليوم: ", "Today's review: ")) + hzCnt(out, "quarter") +
+        '</h3></div><button type="button" class="hz-btn sm" data-go="#/hifzlog">' + L("راجع", "Review") + "</button></div></div>" : "") +
+      '<section class="more-g"><h3 class="more-h">' + L("أدوات", "Tools") + '</h3><div class="tiles more tools">' + T.map(function (t, i) {
+        return '<button class="tile' + (!i ? " main" : "") + '" data-h="' + t[0] + '"><span class="tile-ic ' + t[2] + '">' + ic(t[1]) + "</span><span>" + L(t[3], t[4]) + "<small>" + L(t[5], t[6]) + "</small></span></button>"; }).join("") + "</div></section>";
+    view.querySelectorAll("[data-go], .tile").forEach(function (b) { b.onclick = function () { location.hash = b.dataset.go || b.dataset.h; }; });
+  }
   function showMore() {
     titleEl.textContent = "المزيد";
     btnBack.hidden = true;
-    // 5.11 G4: the tools in titled groups (memorisation first: the hifz test is its main tool, G6), settings at the bottom
-    var G = [["الحفظ", [["#/hifztest", "eyeoff", "اختبار الحفظ", "tjw"], ["#/hifzmap", "grid", "خريطة الحفظ", "tjw"], ["#/hifzlog", "check", "المراجعة", "qib"], ["#/mutash", "list", "اختبار المتشابهات", "qra"], ["#/talqin", "wave", "التلقين", "sun"]]],
-      ["القراءة والختمة", [["#/khatma", "target", "الختمة والعلامات", "kh"], ["#/family", "users", "ختمة العائلة", "kh"], ["#/students", "users", "طلابي", "tjw"], ["#/topics", "list", "مواضيع القرآن", "qra"], ["#/stats", "chart", "الإحصائيات", "qib"]]],
+    // 5.11 G4: the tools in titled groups, settings at the bottom (C14a: the memorisation tools moved to the «الحفظ» tab, #/hifz)
+    var G = [["القراءة والختمة", [["#/khatma", "target", "الختمة والعلامات", "kh"], ["#/family", "users", "ختمة العائلة", "kh"], ["#/students", "users", "طلابي", "tjw"], ["#/topics", "list", "مواضيع القرآن", "qra"], ["#/stats", "chart", "الإحصائيات", "qib"]]],
       ["التجويد والقراءات", [["#/tajweed", "wave", "أحكام التجويد", "tjw"], ["#/qiraat", "book", "القراءات العشر", "qra"]]],
       ["أدعية وعبادات", [["#/duas", "hands", "أدعية مختارة", "sun"], ["#/tasbih", "beads", "السبحة", "sun"], ["#/qibla", "compass", "اتجاه القبلة", "qib"], ["#/imsakia", "calendar", "إمساكية رمضان", "kh"], ["#/prayerlog", "check", "متابعة الصلوات", "kh"], ["#/radio", "wave", "إذاعة القرآن الكريم", "tjw"]]]];
     view.innerHTML = G.map(function (g) {
@@ -6806,11 +6846,11 @@
     var en = hzEn(), tip = !load("tqTip", 0);
     if (tip) save("tqTip", 1);   // the one-time line about ✎ (set when shown)
     var pos = en ? "Surah " + hzSn(s) + " · " + (a === b ? "Ayah " + a : a + "–" + b) : "سورة " + Q.s[s - 1][0] + " · " + (a === b ? "الآية " + ar(a) : ar(a) + "–" + ar(b));
-    view.innerHTML = '<div class="ht tq">' + tqSwitch("s") + hzNav("") + '<div class="ht-top">' +
+    view.innerHTML = '<div class="ht tq">' + hzNav("") + '<div class="ht-top">' +
       (tip ? '<div class="hz-note tq-tip" id="tqTip" role="status"><span class="tq-tx">' + (en ? "The passage is now here; tap ✎ to change it" : "صار الموضع هنا، اضغط ✎ لتغييره") + '</span><button type="button" class="hz-ib tq-x" id="tqTipX" aria-label="إغلاق">' + ic("x") + "</button></div>" : "") +
       '<div class="tq-rng"><div class="tq-rl"><b id="tqPos">' + pos + '</b><button type="button" class="hz-ib tq-ed" id="tqEd" aria-label="تغيير الموضع">' + ic("edit") + '</button></div><button type="button" class="hz-btn block tq-start" id="tqStart">ابدأ</button></div>' +
       '<div class="z-sort tq-n"><span>القارئ يقرأ</span>' + [1, 3, 5, 7].map(function (x) { return '<button data-n="' + x + '"' + (x === N ? ' class="on"' : "") + ">" + ar(x) + (x === 1 ? " مرة" : " مرات") + "</button>"; }).join("") + "</div></div></div>";
-    var root = view.querySelector(".ht.tq"); tqSwitchBind(root);
+    var root = view.querySelector(".ht.tq");
     function tipOff() { var t = document.getElementById("tqTip"); if (t) t.remove(); save("tqTip", 1); }
     // the next group, the same size, in this surah (or the next surah from its first ayah)
     function nextAy() { var k = b - a, n = b < cnt ? [s, b + 1, Math.min(cnt, b + 1 + k)] : s < 114 ? [s + 1, 1, Math.min(Q.s[s][3], 1 + k)] : null; if (!n) return toast("ختمت القرآن، ما شاء الله"); save("talqin", { s: n[0], a: n[1], b: n[2], n: N, step: 1, auto: 1 }); if (n[0] !== s) history.replaceState(null, "", "#/talqin/" + n[0]); showTalqin(n[0]); window.scrollTo(0, 0); }
@@ -6823,7 +6863,7 @@
       if (n < 3 || load("tqInv", 0) || (pr && (pr.st === "on" || pr.st === "pause"))) return;
       save("tqInv", 1);
       host.insertAdjacentHTML("beforeend", '<span class="hz-note tq-inv" id="tqInv" role="status"><span class="tq-tx">أتريد أن يتابعك الشيخ كل يوم؟ <button type="button" class="tq-lnk" id="tqInvGo">ابدأ برنامج الحفظ</button></span><button type="button" class="hz-ib tq-x" id="tqInvX" aria-label="إغلاق">' + ic("x") + "</button></span>");
-      document.getElementById("tqInvGo").onclick = function () { hzGo("#/talqin/p"); };
+      document.getElementById("tqInvGo").onclick = function () { location.hash = "#/hifz"; };   // C14a: through the hub
       document.getElementById("tqInvX").onclick = function () { document.getElementById("tqInv").remove(); };
     }
     var tq = tqSteps(root, s, a, b, N, { step: st.step, started: !!st.auto, start: true, free: true, onNext: nextAy, add: addRev, onResult: invite, onPage: function () { tqPgOpen(s, a, b, N); } });
@@ -6853,8 +6893,7 @@
   }
 
   // ---------- #32 برنامج الحفظ ----------
-  // #/talqin has two sides: the simple talqin above and the programme («برنامج الحفظ», route #/talqin/p). The switch at the top of both
-  // is saved in q.tqMode ("s" default, "p"). The rules are in web/hzprog.js (pure, loaded only here: need("hzp")); this section is the
+  // #/talqin is the simple talqin tool above; the programme («برنامج الحفظ») is #/talqin/p, reached from the hub (#/hifz). The rules are in web/hzprog.js (pure, loaded only here: need("hzp")); this section is the
   // screens: the greeting, the five questions, the summary with the voice check, and the majlis home (q.hzProg). The engine's page table
   // is window.ED_KFGQPC.p (the Madinah table, which index.html loads for every edition), never Q.p. Design: plans/hifz-program-design.html.
   var HZ_ORDER = [6, 0, 1, 2, 3, 4, 5], HZ_WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
@@ -6979,25 +7018,13 @@
     dot: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="3.4"/></svg>',
     ok: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' };
 
-  // the switch at the top of #/talqin (both sides)
-  function tqSwitch(cur) {
-    return '<div class="hz-seg" role="group" aria-label="وضع التلقين">' + [["s", "التلقين البسيط"], ["p", "برنامج الحفظ"]].map(function (x) {
-      return '<button type="button" data-m="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + "</button>"; }).join("") + "</div>";
-  }
   function hzGo(h) { if (location.hash === h) route(); else location.replace(h); }   // replace: Back leaves talqin instead of bouncing between the two sides
-  function tqSwitchBind(root) {
-    root.querySelectorAll(".hz-seg button").forEach(function (b) { b.onclick = function () {
-      if (b.getAttribute("aria-pressed") === "true") return;
-      save("tqMode", b.dataset.m); hzGo(b.dataset.m === "p" ? "#/talqin/p" : "#/talqin");
-    }; });
-  }
   function hzChip(a, v, txt, on, cls) { return '<button type="button" class="hz-chip' + (cls ? " " + cls : "") + '" data-a="' + a + '" data-v="' + v + '" aria-pressed="' + (on ? "true" : "false") + '">' + txt + "</button>"; }
   function hzOpts(n0, n1, sel, f) { var o = ""; for (var i = n0; i <= n1; i++) o += '<option value="' + i + '"' + (i === sel ? " selected" : "") + ">" + f(i) + "</option>"; return o; }
   function hzMount(html) {
     hzSprite();
-    view.innerHTML = '<div class="hz">' + tqSwitch("p") + html + "</div>";
+    view.innerHTML = '<div class="hz">' + html + "</div>";
     var root = view.querySelector(".hz");
-    tqSwitchBind(root);
     root.onclick = function (e) { var b = e.target.closest("[data-a]"); if (b && !b.disabled && !b.classList.contains("ht-w")) hzAct(b.dataset.a, b.dataset.v, b); };   // .ht-w (a word of the station's text) has its own data-a
     root.onchange = function (e) { if (e.target.dataset.c) hzChg(e.target.dataset.c, +e.target.value); };
   }
@@ -7006,7 +7033,7 @@
     if (window.EdBridge && !(modelOk() && window.NvBridge && NvBridge.ready && NvBridge.ready())) return "model";
     return null;
   }
-  function hzOnHash() { var h = location.hash; return h === "#/talqin/p" || (h === "#/talqin" && load("tqMode", "s") === "p"); }
+  function hzOnHash() { return location.hash === "#/talqin/p"; }
 
   function showHzProg() {
     hzPendFlush();
@@ -7015,10 +7042,10 @@
     if (htv.on) { htv.on = false; Mic.stop(); }
     mtvOff();
     if (!window.HZP) {
-      view.innerHTML = '<div class="hz">' + tqSwitch("p") + '<p class="hint">جارٍ التحميل…</p></div>'; tqSwitchBind(view);
+      view.innerHTML = '<div class="hz"><p class="hint">جارٍ التحميل…</p></div>';
       need("hzp", "hzprog.js", function () {
         if (!hzOnHash()) return;
-        if (window.HZP) showHzProg(); else { view.innerHTML = '<div class="hz">' + tqSwitch("p") + '<p class="hint">تعذّر تحميل البرنامج، تحقّق من الاتصال وحاول مرة أخرى.</p></div>'; tqSwitchBind(view); }
+        if (window.HZP) showHzProg(); else { view.innerHTML = '<div class="hz"><p class="hint">تعذّر تحميل البرنامج، تحقّق من الاتصال وحاول مرة أخرى.</p></div>'; }
       });
       return;
     }
@@ -7270,7 +7297,7 @@
     if (a === "mtnext") return hzMutQ();
     if (a === "mtend") return hzMutEnd();
     if (a === "dlm") { var k0 = HZM ? HZM.k : "rec"; micGate(function () { hzStn(k0); }); hzWatchStn(); return; }
-    if (a === "simple") { save("tqMode", "s"); return hzGo("#/talqin"); }
+    if (a === "simple") return hzGo("#/talqin");
     if (!z) return;
     if (a === "go") { z.step = v; hzFlash = ""; hzSetup(); window.scrollTo(0, 0); var qc = view.querySelector(".hz-qcard"); if (qc) qc.focus({ preventScroll: true }); if (v === "sum") hzWatchModel(); return; }
     if (a === "mode") z.mode = v;
@@ -7298,7 +7325,7 @@
     var p = HZP.create(cfg, window.ED_KFGQPC.p, hzTodayN(), load("hzProgOld", null));   // the previous plan: an owed gate carries over when this one starts within 7 days of its end
     if (p.err) return toast(hzEn() ? "The plan cannot be built, change the answers" : "تعذّر بناء الخطة، عدّل الإجابات");
     var ids = hzAdoptIds(z); if (ids.length) p = HZP.adopt(p, ids).prog;   // the units the student chose to bring in (they wait for their test)
-    hzSumWrite(p); save("hzProg", p); save("tqMode", "p"); syncAlarms(); HZS = null; hzHome(hzOpenDay(p));   // from now #/talqin opens the majlis
+    hzSumWrite(p); save("hzProg", p); syncAlarms(); HZS = null; hzHome(hzOpenDay(p));
   }
 
   // ----- C4: the stations «الورد الجديد: تلقين» (tq) and «تسميع الورد» (rec) -----
@@ -7581,7 +7608,7 @@
   }
   function tqPgLeave(q) {   // back to the tool (with the result, or with nothing for «رجوع»)
     tqPgRet = q || {}; HZPG = null; save("tqPg", null); reciteStop(); player.stop(); hzPgBar();
-    save("tqMode", "s"); hzGo("#/talqin");
+    hzGo("#/talqin");
   }
   function tqPgCard() {   // the home card «أكمل التلقين» of a piece left on the page
     var m = load("tqPg", null), en = hzEn();
@@ -7590,7 +7617,7 @@
   }
   function tqPgResume() {
     var m = load("tqPg", null); if (!m) return;
-    save("talqin", { s: m.s, a: m.a, b: m.b, n: m.n }); save("tqMode", "s"); tqPgAuto = true; hzGo("#/talqin");
+    save("talqin", { s: m.s, a: m.a, b: m.b, n: m.n }); tqPgAuto = true; hzGo("#/talqin");
   }
   function hzPgCard() {   // the home / programme card «أكمل المقطع n من N»
     var p = load("hzProg", null), m = p && p.st === "on" && p.day && p.day.mp, en = hzEn();
@@ -8974,6 +9001,8 @@
       showTasbih();
     } else if (h === "#/more") {
       showMore();
+    } else if (h === "#/hifz") {
+      showHifzHub();
     } else if (h === "#/stats") {
       showStats();
     } else if ((m = h.match(/^#\/duas(?:\/(\w+))?/))) {
@@ -8984,7 +9013,7 @@
       showMutashTest();
     } else if (h === "#/students") {
       showStudents();
-    } else if (h === "#/talqin/p" || (h === "#/talqin" && load("tqMode", "s") === "p")) {
+    } else if (h === "#/talqin/p") {
       showHzProg();
     } else if ((m = h.match(/^#\/talqin(?:\/(\d+))?/))) {
       showTalqin(m[1] ? +m[1] : 0);

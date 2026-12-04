@@ -101,7 +101,7 @@
     "حفظت # سورة (#٪ من القرآن)": "# surahs memorised (#% of the Quran)", "# آية": "# verses", "راجعتها من # يوم": "revised # days ago", "راجع اليوم": "Revise today", "اقرأ": "Read", "راجعتها ✓": "Revised ✓", "اختبرني": "Test me",
     "اضغط على السورة عندما تحفظها. وبعد أن تراجع سورة اضغط «راجعتها» ليرشّح لك التطبيق التالية.": "Tap a surah once you know it. After revising one, tap «Revised» so the app suggests the next.",
     "أدعية مختارة": "Selected duas", "اختبار الحفظ": "Memorisation test", "إمساكية رمضان": "Ramadan timetable", "شاشة الترحيب": "Welcome screen",
-    "من «المزيد» تصل إلى خريطة الحفظ واختبار الحفظ والختمة وسائر الأدوات.": "«More» holds the memorisation map, the memorisation test, the khatma and the other tools.",
+    "من تبويب الحفظ تصل إلى مجلسك وأدواتك.": "From the Memorise tab you reach your session and your tools.", "من «المزيد» تصل إلى الختمة وسائر الأدوات.": "From «More» you reach the khatma and the other tools.",
     "من الإعدادات تضبط القراءة والمظهر والصوت والتنبيهات.": "Settings let you adjust reading, appearance, audio and reminders.",
     "اضغط الميكروفون لتقرأ الآية بصوتك فيفتحها التطبيق ويتابع تلاوتك.": "Tap the microphone and recite an ayah: the app opens it and follows your recitation.",
     "خريطة الحفظ تُريك ما حفظته وما يحتاج إلى مراجعة.": "The memorisation map shows what you have memorised and what needs revision.",
@@ -448,6 +448,11 @@
   // 5.42: lines built from parts that the phone pass found still in Arabic. Generated, so every combination matches.
   (function () {
     function put(k, v) { if (D[k] === undefined) D[k] = v; }
+    // C14a: the memorisation hub (#/hifz). The hub itself renders its English with hzEn() (its titles collide with older entries); these cover the same strings elsewhere.
+    put("مجلسك اليوم", "Today's session"); put("ادخل المجلس", "Enter the session"); put("ابدأ برنامج الحفظ", "Start the memorisation programme");
+    put("مجلسك: خطة يومية يتابعك فيها الشيخ", "Your session: a daily plan the shaykh follows with you"); put("مراجعة اليوم", "Today's review"); put("راجع", "Review");
+    put("أدوات", "Tools"); put("اسمع وردّد", "Listen and repeat"); put("اختبر أي موضع", "Test any passage"); put("فرّق المتشابه", "Tell similar verses apart");
+    put("أين وصلت", "Where you are"); put("سجل المراجعة", "Review log"); put("كل المواعيد", "All due dates");
     // Prayer names (the home tile «العشاء ٦:١٧ م», the bell / muezzin labels).
     var PR = [["الفجر", "Fajr"], ["الشروق", "Sunrise"], ["الظهر", "Dhuhr"], ["العصر", "Asr"], ["المغرب", "Maghrib"], ["العشاء", "Isha"]];
     PR.forEach(function (p) {

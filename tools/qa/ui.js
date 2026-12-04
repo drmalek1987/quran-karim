@@ -390,9 +390,9 @@ async function fresh(ctx, vp) {
     return assert(/^quran-backup-.*\.json$/.test(bk[1]) && n && n.includes('اختبار النسخة') && n2 === n, bk && bk[1] + ' ' + n + ' | ' + n2); });
 
   const G14 = 'مزايا نسخة 3.7';
-  await check(G14, 'الشريط السفلي بـ4 أزرار ويختفي وقت القراءة', async () => { await go('#/', 700); const a = await ev(() => [document.querySelectorAll('#tabbar button').length, document.getElementById('tabbar').hidden]);
-    await p.click('#tabbar button[data-h="#/more"]'); await wait(500); const m = await ev(() => location.hash === '#/more' && document.querySelectorAll('.tiles.more .tile').length === 18 /* 5.43: +«متابعة الصلوات»، #34: +«إذاعة القرآن الكريم» */); await go('#/p/5', 800); const hid = await ev(() => document.getElementById('tabbar').hidden);
-    return assert(a[0] === 4 && !a[1] && m && hid, JSON.stringify([a, m, hid])); });
+  await check(G14, 'الشريط السفلي بـ5 أزرار ويختفي وقت القراءة', async () => { await go('#/', 700); const a = await ev(() => [document.querySelectorAll('#tabbar button').length, document.getElementById('tabbar').hidden]);
+    await p.click('#tabbar button[data-h="#/more"]'); await wait(500); const m = await ev(() => location.hash === '#/more' && document.querySelectorAll('.tiles.more .tile').length === 13 /* 5.43: +«متابعة الصلوات»، #34: +«إذاعة القرآن الكريم»؛ C14a: −٥ أدوات الحفظ */); await go('#/p/5', 800); const hid = await ev(() => document.getElementById('tabbar').hidden);
+    return assert(a[0] === 5 && !a[1] && m && hid, JSON.stringify([a, m, hid])); });
   await check(G14, 'شاشة الترحيب (5.43): اختيار المصحف مايعيدش حركة دخول الكارت (النطة)، والخطوة الجديدة بس هي اللي بتدخل بحركة', async () => {
     await go('#/welcome', 800); await p.click('.wel-opts button[data-e=text]'); await wait(60);
     const a = await ev(() => getComputedStyle(document.querySelector('.wel-card')).animationName);
@@ -579,17 +579,18 @@ async function fresh(ctx, vp) {
     const seq = []; for (const gap of [1700, 1700, 200, 200]) { const r = await ev(() => qBack()); await wait(gap); seq.push([r, await ev(() => location.hash)]); }
     return assert(seq[0][1] === '#/hifzmap' && seq[1][1] === '#/' && seq[2][0] === true && seq[3][0] === 'exit', JSON.stringify(seq)); });
   // B3 (#17): the bars are icon-only: the tab names live in aria-label (no visible words), 48px tap targets, long-press shows the name
-  await g18('الشريط السفلي: المصحف، الصلاة، الأذكار، المزيد (أيقونات بلا كلمات)', async () => {
-    await go('#/', 400); const r = await ev(() => [...document.querySelectorAll('#tabbar button')].map(a => [a.getAttribute('aria-label'), a.textContent.trim()]));
-    const want = ['المصحف', 'الصلاة', 'الأذكار', 'المزيد']; return assert(want.every((w, i) => r[i] && r[i][0] === w && r[i][1] === '') && r.length === 4, JSON.stringify(r)); });
+  await g18('الشريط السفلي: المصحف، الصلاة، الأذكار، الحفظ، المزيد (أيقونة + اسم ظاهر ١٢px، كل تبويب ٧٢px على ٣٦٠)', async () => {
+    await p.setViewportSize({ width: 360, height: 740 }); await go('#/', 400); const r = await ev(() => [...document.querySelectorAll('#tabbar button')].map(a => [a.getAttribute('aria-label'), a.textContent.trim(), Math.round(a.getBoundingClientRect().width), getComputedStyle(a.querySelector('span')).fontSize, a.dataset.h]));
+    await p.setViewportSize({ width: 390, height: 844 });
+    const want = ['المصحف', 'الصلاة', 'الأذكار', 'الحفظ', 'المزيد']; return assert(want.every((w, i) => r[i] && r[i][0] === w && r[i][1] === w && r[i][2] === 72 && r[i][3] === '12px') && r.length === 5 && r[3][4] === '#/hifz', JSON.stringify(r)); });
   const BARBTN = 'header.bar button:not([hidden]), #tabbar button, .page-tools [aria-label], .page-nav button';
   const barSizes = () => ev(sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null && !b.closest('[hidden]')).map(b => { const r = b.getBoundingClientRect(); return [b.id || b.dataset.h || b.className, Math.round(r.width), Math.round(r.height), b.getAttribute('aria-label')]; }), BARBTN);
   await g18('أزرار الأشرطة: منطقة اللمس ٤٨×٤٨ على الأقل (الرئيسية، الصفحة، النص)', async () => {
     const bad = []; for (const h of ['#/', '#/p/5', '#/s/112/1']) { await go(h, 700); for (const x of await barSizes()) if (x[1] < 48 || x[2] < 48) bad.push(h + ' ' + x.join('/')); }
     return assert(!bad.length, bad.join(' | ')); });
-  await g18('أزرار الأشرطة: لكل زر اسم (aria-label) غير فارغ وبلا كلمات ظاهرة', async () => {
+  await g18('أزرار الأشرطة: لكل زر اسم (aria-label) غير فارغ وبلا كلمات ظاهرة (إلا تبويبات الشريط السفلي: اسمها ظاهر)', async () => {
     const bad = []; for (const h of ['#/', '#/p/5', '#/s/112/1']) { await go(h, 700); const r = await ev(sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null).map(b => [b.id || b.dataset.h || b.className, (b.getAttribute('aria-label') || '').trim(), b.textContent.trim()]), BARBTN);
-      for (const x of r) if (!x[1] || (x[2] && !x[0].includes('pNum'))) bad.push(h + ' ' + x.join('/')); }
+      for (const x of r) if (!x[1] || (x[2] && !x[0].includes('pNum') && !x[0].startsWith('#/'))) bad.push(h + ' ' + x.join('/')); }
     return assert(!bad.length, bad.join(' | ')); });
   await g18('ضغطة مطوّلة على زر في الشريط تظهر اسمه ولا تنفّذ الزر', async () => {
     const res = [];
@@ -756,12 +757,12 @@ async function fresh(ctx, vp) {
     await p.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/g39-mictips.png' : __dirname + '/g39-mictips.png' }); await p.click('.mt-dlg .dlg-ok'); await wait(400);
     const after = await ev(() => { const r = [window.__st, localStorage.getItem('q.micTips'), !document.querySelector('.mt-dlg'), !!document.getElementById('micTestBtn').closest('#settings, .settings, body')]; try { document.getElementById('rdMic').click(); } catch (e) {} window.ReciteBridge = window.__rb; if (!window.__rb) delete window.ReciteBridge; return r; });
     return assert(shown && /ممتاز|جيد|ضعيف/.test(res[0]) && res[1] !== undefined && res[2] && after[1] === '1' && after[2] && after[3], JSON.stringify([shown, res, after])); });
-  await check(G511, 'G4: «المزيد» في مجموعات بعناوين (الحفظ أولاً)، كل زرار بيفتح شاشته', async () => { await go('#/more', 500);
+  await check(G511, 'G4: «المزيد» في مجموعات بعناوين (بلا مجموعة الحفظ بعد C14a)، كل زرار بيفتح شاشته', async () => { await go('#/more', 500);
     const g = await ev(() => [...document.querySelectorAll('.more-g')].map(x => x.querySelector('.more-h').textContent + ':' + x.querySelectorAll('.tile').length));
     const hs = await ev(() => [...document.querySelectorAll('.more-g .tile')].map(b => b.dataset.h)); const bad = [];
     for (const h of hs) { await go('#/more', 250); await p.click('.tile[data-h="' + h + '"]'); await wait(350); if (!(await ev(() => location.hash)).startsWith(h)) bad.push(h); }
     await go('#/', 300);
-    return assert(g[0] === 'الحفظ:5' && g.length === 4 && hs.length >= 14 && hs[0] === '#/hifztest' && !bad.length, JSON.stringify([g, bad])); });
+    return assert(g[0] === 'القراءة والختمة:5' && g.length === 3 && !g.some(x => x.startsWith('الحفظ')) && hs.length >= 10 && hs[0] === '#/khatma' && !hs.some(h => /hifz|mutash|talqin/.test(h)) && !bad.length, JSON.stringify([g, bad])); });
   await check(G511, 'G5: «الإحصائيات» فيها القراءة والحفظ والتعرّف (+ تسجيلات الصوت على الموبايل) بالأرقام الصح', async () => {
     const keep = await ev(() => ['q.asrStats', 'q.hifzAyat', 'q.reciteLog', 'q.donate'].map(k => [k, localStorage.getItem(k)]));
     await ev(() => { const d = new Date(), k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
@@ -1193,8 +1194,8 @@ async function fresh(ctx, vp) {
   // ---------- 5.17 (Sprint C): S3 اختبار المتشابهات، S5 التلقين، S8 الصوت من غير إنترنت ومؤقت النوم ----------
   const G517 = 'نسخة 5.17 (Sprint C)';
   const mtKey = () => ev(() => { const d = document.getElementById('mtOpen').dataset; return d.s + ':' + d.a; });
-  await check(G517, 'S3: اختبار المتشابهات بيفتح من «المزيد» بسؤال وتكملات من 2 لـ 3', async () => {
-    await ev(() => { localStorage.removeItem('q.hifzLog'); localStorage.removeItem('q.hifzAyat'); localStorage.setItem('q.mutScope', JSON.stringify({ m: 'all' })); }); await go('#/more', 400);   // 5.43: nothing memorised = no questions in «من محفوظي», so the whole Quran is chosen
+  await check(G517, 'S3: اختبار المتشابهات بيفتح من «الحفظ» بسؤال وتكملات من 2 لـ 3', async () => {
+    await ev(() => { localStorage.removeItem('q.hifzLog'); localStorage.removeItem('q.hifzAyat'); localStorage.setItem('q.mutScope', JSON.stringify({ m: 'all' })); }); await go('#/hifz', 400);   // 5.43: nothing memorised = no questions in «من محفوظي», so the whole Quran is chosen
     await p.click('.tile[data-h="#/mutash"]'); await wait(1500);
     const r = await ev(() => [location.hash, document.querySelectorAll('.mt-ch').length, !!document.querySelector('.mt-pre'), document.getElementById('mtScore').textContent]);
     return assert(r[0] === '#/mutash' && r[1] >= 2 && r[1] <= 3 && r[2] && /٠ من ٠/.test(r[3]), JSON.stringify(r)); });
@@ -1287,7 +1288,7 @@ async function fresh(ctx, vp) {
     await ev(() => localStorage.removeItem('q.hifzLog'));
     return assert(ks.every(k => k.split(':')[0] === '2'), ks.join(' ')); });
   await check(G517, 'S5: التلقين: اسمع (الآية مستخبية) ← اقرا ← سمّع، والكلمة المنسية بتتحسب غلط', async () => {
-    await ev(() => localStorage.removeItem('q.talqin')); await go('#/more', 300); await p.click('.tile[data-h="#/talqin"]'); await wait(500);
+    await ev(() => localStorage.removeItem('q.talqin')); await go('#/hifz', 300); await p.click('.tile[data-h="#/talqin"]'); await wait(500);
     await p.click('#tqEd'); await ev(() => { const s = document.getElementById('tqS'); s.value = '112'; s.onchange(); }); await wait(500); await p.click('#tqSheetOk');
     const st = () => ev(() => [location.hash, document.querySelector('.tq-steps li.on').dataset.st, document.getElementById('tqText').className]);
     const a = await st(); await p.click('#tqStart'); await wait(300); const pl = await ev(() => !!document.getElementById('player'));
@@ -2220,13 +2221,13 @@ async function fresh(ctx, vp) {
     return { cnt: t.querySelector('.tour-cnt').textContent, txt: t.querySelector('.tour-txt').textContent, rx: r.left + r.width / 2, ry: r.top + r.height / 2, prev: !t.querySelector('.tour-prev').hidden, fin: !t.querySelector('.tour-fin').hidden, dlg: t.querySelector('.tour-box').getAttribute('role'), live: t.querySelector('.tour-txt').getAttribute('aria-live'), skip: t.querySelector('.tour-skip').textContent }; });
   const onb537 = { 'q.onboarded': 'true', 'q.tourDone': null, 'q.mode': '"pages"', 'q.openAt': null, 'q.spread': 'true' };
   await p.setViewportSize({ width: 390, height: 844 });
-  await check(G537, 'الجولة: بتظهر على #/ والخطوة الأولى على «المزيد» في الشريط السفلي، و«تخطّي» بتقفلها وتكتب q.tourDone، ومش بترجع بعد إعادة التحميل', async () => {
+  await check(G537, 'الجولة: بتظهر على #/ والخطوة الأولى على «الحفظ» في الشريط السفلي، و«تخطّي» بتقفلها وتكتب q.tourDone، ومش بترجع بعد إعادة التحميل', async () => {
     await boot534(onb537, '#/'); const auto = await ev(() => !!document.querySelector('.tour')); const started = await ev(() => window.__tour(true)); await wait(150); const s = await tourSt();
-    const more = await ev(() => { const r = document.querySelector('#tabbar button[data-h="#/more"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const more = await ev(() => { const r = document.querySelector('#tabbar button[data-h="#/hifz"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     await p.click('.tour-skip'); await wait(100);
     const after = await ev(() => [!!document.querySelector('.tour'), localStorage.getItem('q.tourDone')]);
     await p.reload(); await wait(1600); const again = await ev(() => [!!document.querySelector('.tour'), window.__tour(false)]);
-    return assert(auto === false && started === true && s && s.cnt.startsWith('١ من') && !s.prev && s.dlg === 'dialog' && s.live === 'polite' && s.skip === 'تخطّي' && Math.abs(s.rx - more[0]) < 3 && Math.abs(s.ry - more[1]) < 3 && s.txt.includes('خريطة الحفظ') && after[0] === false && after[1] === 'true' && again[0] === false && again[1] === false, JSON.stringify([auto, started, s, more, after, again])); });
+    return assert(auto === false && started === true && s && s.cnt.startsWith('١ من') && !s.prev && s.dlg === 'dialog' && s.live === 'polite' && s.skip === 'تخطّي' && Math.abs(s.rx - more[0]) < 3 && Math.abs(s.ry - more[1]) < 3 && s.txt === 'من تبويب الحفظ تصل إلى مجلسك وأدواتك.' && after[0] === false && after[1] === 'true' && again[0] === false && again[1] === false, JSON.stringify([auto, started, s, more, after, again])); });
   await check(G537, 'الجولة: التالي/السابق/إنهاء، والعدّاد، وزر الرجوع وEsc يقفلانها ويحفظان q.tourDone، والنقر على الخلفية = التالي', async () => {
     await boot534(onb537, '#/'); await ev(() => window.__tour(true)); await wait(100); const a = await tourSt();
     await p.click('.tour-next'); await wait(100); const b = await tourSt(); await p.click('.tour-prev'); await wait(100); const c = await tourSt();
@@ -2452,8 +2453,8 @@ async function fresh(ctx, vp) {
   const rb = async (ls, hash = '#/radio', bridge = true) => { await boot534(Object.assign({}, base534, { 'q.qiblaLoc': null, 'q.radioCountry': null, 'q.radioLast': null, 'q.lang': null, 'qt.rb': bridge ? '1' : null }, ls), hash); await wait(400); };
   const rd = () => ev(() => ({ sel: (document.getElementById('rdCountry') || {}).value, cards: [...document.querySelectorAll('.rd-card')].map(c => c.dataset.id), note: !!document.getElementById('rdNote'), nob: !!document.getElementById('rdNoBridge'), btn: [...document.querySelectorAll('.rd-btn')].map(x => x.getAttribute('aria-label') + '|' + x.getAttribute('aria-pressed')), msg: [...document.querySelectorAll('.rd-msg')].map(x => x.textContent), calls: (window.AppBridge || {}).calls }));
   const DOHA = '[25.29,51.53,"الدوحة"]', ISLAM = '[33.7,73.05,"x"]', CAIRO = '[30.06,31.23,"القاهرة"]';
-  await check(G34, 'بلاط «إذاعة القرآن الكريم» في المزيد (١٨ بلاطة) وبيفتح #/radio', async () => { await rb({}, '#/more'); const n = await ev(() => [document.querySelectorAll('.tiles.more .tile').length, !!document.querySelector('.tile[data-h="#/radio"]')]); await p.click('.tile[data-h="#/radio"]'); await wait(300);
-    return assert(n[0] === 18 && n[1] && (await ev(() => location.hash)) === '#/radio' && (await ev(() => document.getElementById('title').textContent)) === 'إذاعة القرآن الكريم', JSON.stringify(n)); });
+  await check(G34, 'بلاط «إذاعة القرآن الكريم» في المزيد (١٣ بلاطة) وبيفتح #/radio', async () => { await rb({}, '#/more'); const n = await ev(() => [document.querySelectorAll('.tiles.more .tile').length, !!document.querySelector('.tile[data-h="#/radio"]')]); await p.click('.tile[data-h="#/radio"]'); await wait(300);
+    return assert(n[0] === 13 && n[1] && (await ev(() => location.hash)) === '#/radio' && (await ev(() => document.getElementById('title').textContent)) === 'إذاعة القرآن الكريم', JSON.stringify(n)); });
   await check(G34, 'الموقع الدوحة: الدولة قطر وإذاعتان بس من غير ملاحظة', async () => { await rb({ 'q.qiblaLoc': DOHA }); const r = await rd(); return assert(r.sel === 'qa' && r.cards.join() === 'qa-1,qa-2' && !r.note, JSON.stringify(r)); });
   await check(G34, 'الموقع القاهرة: الدولة مصر وإذاعة واحدة (eg-quran) من غير ملاحظة، وقائمة الدول التسع (5.43)', async () => { await rb({ 'q.qiblaLoc': CAIRO }); const r = await rd(); const o = await ev(() => [...document.querySelectorAll('#rdCountry option')].map(x => x.textContent).join('|'));
     return assert(r.sel === 'eg' && r.cards.join() === 'eg-quran' && !r.note && o === 'الأردن|البحرين|الجزائر|السعودية|تونس|عُمان|قطر|مصر|دولة أخرى', JSON.stringify(r) + o); });
@@ -2705,24 +2706,23 @@ async function fresh(ctx, vp) {
   };
   const hzTxt = sel => ev(sel => (document.querySelector(sel) || {}).innerText || '', sel);
   const hzClick = async (a, v) => { await p.click('.hz [data-a="' + a + '"]' + (v !== undefined ? '[data-v="' + v + '"]' : '')); await wait(120); };
-  await check(GH, 'الافتراضي التلقين البسيط: المفتاح فوق الشاشة والشاشة كما هي، و hzprog.js ما اتطلبش', async () => {
+  await check(GH, 'C14a: #/talqin هو الأداة البسيطة دائمًا (بلا مفتاح)، و hzprog.js ما اتطلبش', async () => {
     const { c, reqs } = await hzOpen('#/talqin/112');
-    const r = await ev(() => ({ seg: [...document.querySelectorAll('.hz-seg button')].map(b => b.dataset.m + ':' + b.getAttribute('aria-pressed')), first: document.querySelector('.ht.tq').firstElementChild.className, tq: !!document.getElementById('tqEd') && !!document.querySelector('.tq-steps'), hzp: !!window.HZP, tag: !!document.querySelector('script[src*="hzprog"]'), mode: localStorage.getItem('q.tqMode') }));
-    const sw = await hzTxt('.hz-seg'); await c.close();
-    return assert(r.seg.join() === 's:true,p:false' && r.first === 'hz-seg' && r.tq && !r.hzp && !r.tag && !reqs.some(u => /hzprog/.test(u)) && r.mode === null && /التلقين البسيط/.test(sw) && /برنامج الحفظ/.test(sw), JSON.stringify([r, sw])); });
-  await check(GH, 'التبديل لبرنامج الحفظ بيتحفظ بعد إعادة التحميل، و hzprog.js بيتحمّل وقتها بس، و#/talqin بيفتح البرنامج', async () => {
-    const { c, reqs } = await hzOpen('#/talqin/112'); const n0 = reqs.filter(u => /hzprog/.test(u)).length;
-    await p.click('.hz-seg button[data-m="p"]'); await wait(900);
-    const a = await ev(() => [location.hash, localStorage.getItem('q.tqMode'), !!document.querySelector('.hz-split'), !!window.HZP]);
-    await p.reload(); await wait(900); const b2 = await ev(() => [location.hash, !!document.querySelector('.hz-split')]);
-    await go('#/talqin', 900); const d = await ev(() => [location.hash, !!document.querySelector('.hz-split'), document.querySelector('.hz-seg button[aria-pressed=true]').dataset.m]);
-    await p.click('.hz-seg button[data-m="s"]'); await wait(700); const e = await ev(() => [location.hash, localStorage.getItem('q.tqMode'), !!document.getElementById('tqEd')]);
+    const r = await ev(() => ({ seg: !!document.querySelector('.hz-seg'), first: document.querySelector('.ht.tq').firstElementChild.className, tq: !!document.getElementById('tqEd') && !!document.querySelector('.tq-steps'), hzp: !!window.HZP, tag: !!document.querySelector('script[src*="hzprog"]'), mode: localStorage.getItem('q.tqMode') }));
     await c.close();
-    return assert(n0 === 0 && a[0] === '#/talqin/p' && a[1] === '"p"' && a[2] && a[3] && b2[0] === '#/talqin/p' && b2[1] && d[0] === '#/talqin' && d[1] && d[2] === 'p' && e[0] === '#/talqin' && e[1] === '"s"' && e[2], JSON.stringify([n0, a, b2, d, e])); });
-  await check(GH, 'الرابط المباشر #/talqin/112 بيفتح البسيط حتى لو الوضع «برنامج»', async () => {
+    return assert(!r.seg && /hz-nav/.test(r.first) && r.tq && !r.hzp && !r.tag && !reqs.some(u => /hzprog/.test(u)) && r.mode === null, JSON.stringify(r)); });
+  await check(GH, 'C14a: «ابدأ» في مركز الحفظ بيفتح #/talqin/p (و hzprog.js بيتحمّل وقتها بس)، و#/talqin بيفتح الأداة حتى لو q.tqMode = "p" محفوظ', async () => {
+    const { c, reqs } = await hzOpen('#/hifz', { pre: { tqMode: 'p' } }); const n0 = reqs.filter(u => /hzprog/.test(u)).length; const w0 = await ev(() => !!window.HZP);
+    await p.click('.hub-card .hz-btn'); await wait(900);
+    const a = await ev(() => [location.hash, !!document.querySelector('.hz-split'), !!window.HZP, !!document.querySelector('.hz-seg')]);
+    await p.reload(); await wait(900); const b2 = await ev(() => [location.hash, !!document.querySelector('.hz-split')]);
+    await go('#/talqin', 900); const d = await ev(() => [location.hash, !document.querySelector('.hz-split'), !!document.getElementById('tqEd'), !document.querySelector('.hz-seg'), localStorage.getItem('q.tqMode')]);
+    await c.close();
+    return assert(n0 === 0 && !w0 && a[0] === '#/talqin/p' && a[1] && a[2] && !a[3] && b2[0] === '#/talqin/p' && b2[1] && d[0] === '#/talqin' && d[1] && d[2] && d[3], JSON.stringify([n0, w0, a, b2, d])); });
+  await check(GH, 'الرابط المباشر #/talqin/112 بيفتح البسيط حتى لو q.tqMode = "p" (مش بيتقرأ)', async () => {
     const { c } = await hzOpen('#/talqin/112', { pre: { tqMode: 'p' } });
-    await go('#/talqin/112', 700); const r = await ev(() => [!!document.getElementById('tqEd'), !document.querySelector('.hz-split'), document.querySelector('.hz-seg button[aria-pressed=true]').dataset.m, String(JSON.parse(localStorage.getItem('q.talqin')).s)]);
-    await c.close(); return assert(r[0] && r[1] && r[2] === 's' && r[3] === '112', JSON.stringify(r)); });
+    await go('#/talqin/112', 700); const r = await ev(() => [!!document.getElementById('tqEd'), !document.querySelector('.hz-split'), !document.querySelector('.hz-seg'), String(JSON.parse(localStorage.getItem('q.talqin')).s)]);
+    await c.close(); return assert(r[0] && r[1] && r[2] && r[3] === '112', JSON.stringify(r)); });
   await check(GH, 'التحية على خطوتين: السلام ← [بخير] ← الأسئلة الخمسة ← [ابدأ] ← السؤال 1', async () => {
     const { c } = await hzOpen('#/talqin/p'); const t1 = await hzTxt('.hz-qcard'); const b1 = await hzTxt('.hz-panel');
     await hzClick('go', 'hello2'); const t2 = await hzTxt('.hz-qcard'); const b2 = await hzTxt('.hz-panel');
@@ -2783,7 +2783,7 @@ async function fresh(ctx, vp) {
     const warn = await hzTxt('.hz-note.warn'); await hzClick('go', 'sum'); await hzClick('start'); await wait(400);
     const pr = await ev(() => JSON.parse(localStorage.getItem('q.hzProg'))); const home = await ev(() => [!!document.querySelector('.hz-home'), document.querySelector('.hz-t b').innerText, document.querySelectorAll('.hz-st').length, document.querySelectorAll('.hz-st.locked').length, !document.querySelector('.hz-qcard')]);
     await p.reload(); await wait(900); const again = await ev(() => [location.hash, !!document.querySelector('.hz-home'), !document.querySelector('.hz-split')]);
-    await go('#/talqin', 800); const again2 = await ev(() => !!document.querySelector('.hz-home'));
+    await go('#/talqin/p', 800); const again2 = await ev(() => !!document.querySelector('.hz-home'));   // C14a: #/talqin is the tool; the majlis is #/talqin/p
     await c.close();
     return assert(/أكثر من 90/.test(warn) === false && pr.st === 'on' && pr.from === '78:1' && pr.to === '114:6' && pr.days.join() === '0,1,2,5,6' && pr.ward === 1 && pr.rev === 0.5 && pr.pass === 90 && pr.rem === '07' && home[0] && /^[٠-٩٫]+ من [٠-٩٫]+ وجه/.test(home[1]) && home[2] === 4 && home[3] === 3 && home[4] && again[1] && again[2] && again2, JSON.stringify([warn, pr, home, again, again2])); });
   await check(GH, 'س٥: نسبة الإتقان فوق ٩٠ بيظهر تحذير الشيخ، و«لن تنتقل…» بالنسبة المختارة', async () => {
@@ -2798,9 +2798,9 @@ async function fresh(ctx, vp) {
     await hzClick('mode', 'range'); await seen('range'); await hzClick('mode', 'surah'); await seen('surah'); await hzClick('mode', 'juz');
     await hzClick('go', 'q2'); await seen('q2'); await hzClick('day', 3); await hzClick('go', 'q3'); await seen('q3a'); await hzClick('by', 'weeks'); await seen('q3b'); await hzClick('go', 'q4'); await seen('q4'); await hzClick('go', 'q5'); await hzClick('pass', 95); await seen('q5'); await hzClick('go', 'sum'); await seen('sum');
     await hzClick('start'); await wait(300); await seen('home'); await hzClick('plan'); await seen('plan'); await hzClick('tipst'); await seen('tips');
-    const dir = await ev(() => [document.documentElement.dir, document.querySelector('.hz-seg').innerText.replace(/\s+/g, ' ')]);
+    const dir = await ev(() => [document.documentElement.dir, document.querySelector('.hz-seg') ? 'seg' : '']);
     await c.close();
-    return assert(!bad.length && dir[0] === 'ltr' && g1[0] <= 20 && g1[1] > 60 && /Simple talqin/.test(dir[1]) && /Memorisation programme/.test(dir[1]), JSON.stringify([bad, dir, g1])); });
+    return assert(!bad.length && dir[0] === 'ltr' && g1[0] <= 20 && g1[1] > 60 && dir[1] === '', JSON.stringify([bad, dir, g1])); });
   await check(GH, 'بالعربي البطاقة بتبدأ من اليمين (RTL)، ومفيش تمرير أفقي في الجوال والتابلت', async () => {
     const out = [];
     for (const [w, h] of [[360, 760], [800, 1280]]) {
@@ -3399,7 +3399,7 @@ async function fresh(ctx, vp) {
     await p.click('#tqStart'); await wait(300); const st = await ev(() => ({ hid: document.getElementById('tqStart').hidden, pl: !!document.getElementById('player'), playBtn: !!document.getElementById('tqPlay') }));
     const hz0 = reqs.some(u => /hzprog/.test(u));
     await p.reload(); await wait(800); const tip2 = await ev(() => !!document.getElementById('tqTip'));
-    await p.click('.hz-seg button[data-m="p"]'); await wait(800); const sw = await ev(() => location.hash);
+    await go('#/hifz', 500); await p.click('.hub-card .hz-btn'); await wait(800); const sw = await ev(() => location.hash);
     await c.close();
     return assert(a.pos === 'سورة الإخلاص · ١–٣' && a.sel === 0 && a.start && /صار الموضع هنا، اضغط ✎ لتغييره/.test(a.tip) && a.ord && a.tqTip === '1' && !a.play && sh.n === 3 && sh.ok === 'تمّ' && sh.t === 'اختر الموضع' && sh2.open && sh2.pos === 'سورة الإخلاص · ١–٢' && sh2.b === 2 && closed
       && st.hid && st.playBtn && !tip2 && sw === '#/talqin/p' && !hz0, JSON.stringify([a, sh, sh2, closed, st, tip2, sw, hz0])); });
@@ -3444,16 +3444,16 @@ async function fresh(ctx, vp) {
     await c.close();
     return assert(ok.add && /أضِفه إلى مراجعتي/.test(ok.t) && /١٠٠٪/.test(ok.res) && pre.every(emp) && rv0 === 0 && rv1 === 4 && post[0] && post[1] && /112/.test(post[1]) && !msg.btn && /أُضيفت هذه الآيات إلى مراجعتك، وستأتيك في موعدها\./.test(msg.t) && !low.add && /٧٣٪/.test(low.res) && low.next,
       JSON.stringify([ok, pre, rv0, post, rv1, msg, low])); });
-  await check(GH, 'C12c: الدعوة «أتريد أن يتابعك الشيخ كل يوم؟» بعد النتيجة الناجحة الثالثة مرة واحدة في العمر (q.tqInv)، وبرابط «ابدأ برنامج الحفظ» ثم #/talqin/p، وما بتظهرش لمن عنده برنامج شغّال', async () => {
+  await check(GH, 'C12c: الدعوة «أتريد أن يتابعك الشيخ كل يوم؟» بعد النتيجة الناجحة الثالثة مرة واحدة في العمر (q.tqInv)، وبرابط «ابدأ برنامج الحفظ» ثم #/hifz، وما بتظهرش لمن عنده برنامج شغّال', async () => {
     const { c } = await hzOpen('#/talqin/112', { pre: { talqin: { s: 112, a: 1, b: 1, n: 1 } } }); const seen = [];
     for (let i = 0; i < 3; i++) { await tqPass(); seen.push(await ev(() => !!document.getElementById('tqInv'))); if (i < 2) { await p.click('#tqRep'); await wait(250); } }
     const t = await hzTxt('#tqInv'), inv = await tqLs('tqInv'), cnt = await tqLs('tqPass');
     await p.click('#tqInvX'); await wait(100); const x = await ev(() => !document.getElementById('tqInv'));
     await p.click('#tqRep'); await wait(250); await tqPass(); const again = await ev(() => !!document.getElementById('tqInv'));
-        await ev(() => localStorage.setItem('q.tqInv', '1')); await ev(() => localStorage.setItem('q.tqPass', '2')); await p.reload(); await wait(800); await ev(() => localStorage.removeItem('q.tqInv')); await p.reload(); await wait(800); await tqPass(); await p.click('#tqInvGo'); await wait(900); const h = await ev(() => location.hash);
+        await ev(() => localStorage.setItem('q.tqInv', '1')); await ev(() => localStorage.setItem('q.tqPass', '2')); await p.reload(); await wait(800); await ev(() => localStorage.removeItem('q.tqInv')); await p.reload(); await wait(800); await tqPass(); await p.click('#tqInvGo'); await wait(900); const h = await ev(() => location.hash);   // C14a: the invitation goes through the hub
     await c.close();
     const P = await hzOpen('#/talqin/112', { pre: { talqin: { s: 112, a: 1, b: 1, n: 1 }, tqPass: 5, hzProg: { st: 'on', day: {} } } }); await tqPass(); const prog = await ev(() => !!document.getElementById('tqInv')), pinv = await tqLs('tqInv'); await P.c.close();
-    return assert(seen.join() === 'false,false,true' && /أتريد أن يتابعك الشيخ كل يوم؟/.test(t) && /ابدأ برنامج الحفظ/.test(t) && inv === '1' && cnt === '3' && x && !again && h === '#/talqin/p' && !prog && pinv === null, JSON.stringify([seen, t, inv, cnt, x, again, h, prog, pinv])); });
+    return assert(seen.join() === 'false,false,true' && /أتريد أن يتابعك الشيخ كل يوم؟/.test(t) && /ابدأ برنامج الحفظ/.test(t) && inv === '1' && cnt === '3' && x && !again && h === '#/hifz' && !prog && pinv === null, JSON.stringify([seen, t, inv, cnt, x, again, h, prog, pinv])); });
   await check(GH, 'C12c: «لقّنّي هذه الآية» في قائمة الآية بالمصحف بتفتح #/talqin على الآية (q.talqin {s, a, b = a})', async () => {
     const { c } = await hzOpen('#/p/582'); const r = await ev(() => { const b = document.querySelector('.page-box').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
     await p.mouse.click(r[0], r[1]); await wait(400); const lbl = await hzTxt('#ayahBar [data-c=tq]'); await p.click('#ayahBar [data-c=tq]'); await wait(900);
@@ -3558,6 +3558,72 @@ async function fresh(ctx, vp) {
     await hzClick('amt'); await wait(200); await p.selectOption('.hz select[data-c=t0]', '113'); await wait(300); await seen('widen'); const t4 = await hzTxtAll(); await C.c.close();
     return assert(!bad.length && sw.every(x => x[1] <= 0) && /First memorised portion/.test(pop) && /On the first attempt, at 100%\. Mashallah\./.test(t1) && /\d+(\.\d)? of \d+(\.\d)? pages?/.test(t1) && /That is fine, we will repeat it tomorrow, starting from listening\./.test(t2)
       && /You have completed the whole amount\. May God bless it for you\./.test(t3) && /Widen the amount/.test(t3) && /New plan/.test(t3) && /Expected completion after the change: /.test(t4), JSON.stringify([bad, sw.filter(x => x[1] > 0), pop, t1.slice(0, 160), t4.slice(0, 160)])); });
+  // ================= C14a (#32): مركز الحفظ #/hifz، خمس تبويبات بأسماء، والتلقين البسيط دائمًا =================
+  const G14A = 'C14a: مركز الحفظ';
+  const oldDay = (() => { const d = new Date(Date.now() - 30 * 864e5); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })();
+  const SCHED3 = { 0: { r: oldDay, iv: 7 }, 5: { r: oldDay, iv: 7 }, s112: { r: oldDay, iv: 7 }, s113: { r: oldDay, iv: 7 } };   // two rub' units outside 112:1..114:6, two short surahs inside
+  const PROG = o => Object.assign({ st: 'on', from: '112:1', to: '114:6', adopt: [], sum: 'ربع وجه من الملك + مراجعة ربعين', sumEn: 'A quarter-page of Al-Mulk + review of two quarters' }, o || {});
+  const hubTxt = () => ev(() => { const c = document.querySelectorAll('.hub-card'); return { title: document.getElementById('title').textContent, c0h: c[0].querySelector('h3').textContent, c0p: (c[0].querySelector('.hint') || {}).textContent || '', c0b: c[0].querySelector('.hz-btn').textContent, rev: document.querySelectorAll('.hub-card').length > 1 ? c[1].querySelector('h3').textContent : null, revBtn: document.querySelectorAll('.hub-card').length > 1 ? c[1].querySelector('.hz-btn').textContent : null, tools: document.querySelector('.more-h').textContent, tiles: [...document.querySelectorAll('.tiles.tools .tile')].map(t => [t.dataset.h, t.querySelector('small').textContent, t.className.includes('main')]), hzp: typeof window.HZP }; });
+  await check(G14A, 'مركز الحفظ بلا برنامج: «ابدأ برنامج الحفظ»، سطر «مجلسك»، «ابدأ» → #/talqin/p، مراجعة اليوم بالعدد، الأدوات الخمس، و hzprog.js مش اتحمّل', async () => {
+    const { c, reqs } = await hzOpen('#/hifz', { pre: { hzSched: SCHED3 } }); const t = await hubTxt(); const hz0 = reqs.some(u => /hzprog/.test(u)); const tb = await ev(() => [document.querySelectorAll('#tabbar button').length, document.querySelector('#tabbar button.on').dataset.h]);
+    const nav = []; for (const [h] of t.tiles) { await go('#/hifz', 250); await p.click('.tile[data-h="' + h + '"]'); await wait(350); nav.push(await ev(() => location.hash)); }
+    await go('#/hifz', 300); await p.click('.hub-card .hz-btn'); await wait(900); const a = await ev(() => location.hash);
+    await go('#/hifz', 300); await p.click('.hub-card:nth-of-type(2) .hz-btn'); await wait(500); const r = await ev(() => location.hash); await c.close();
+    return assert(t.title === 'الحفظ' && t.c0h === 'ابدأ برنامج الحفظ' && t.c0p === 'مجلسك: خطة يومية يتابعك فيها الشيخ' && t.c0b === 'ابدأ' && t.rev === 'مراجعة اليوم: ٤ أرباع' && t.revBtn === 'راجع' && t.tools === 'أدوات' && t.hzp === 'undefined'
+      && t.tiles.map(x => x[0]).join() === '#/talqin,#/hifztest,#/mutash,#/hifzmap,#/hifzlog' && t.tiles[0][2] && t.tiles.map(x => x[1]).join('|') === 'اسمع وردّد|اختبر أي موضع|فرّق المتشابه|أين وصلت|كل المواعيد' && !hz0 && tb[0] === 5 && tb[1] === '#/hifz'
+      && nav.join() === '#/talqin,#/hifztest,#/mutash,#/hifzmap,#/hifzlog' && a === '#/talqin/p' && r === '#/hifzlog', JSON.stringify([t, tb, nav, a, r])); });
+  await check(G14A, 'مركز الحفظ ببرنامج شغّال: «مجلسك اليوم» + p.sum + «ادخل المجلس»، المراجعة خارج البرنامج (ربعان)، التبنّي يخفّضها، وصفر = مخفي', async () => {
+    const { c } = await hzOpen('#/hifz', { pre: { hzSched: SCHED3, hzProg: PROG() } }); const t = await hubTxt(); const e0 = await ev(() => !!window.HZP);
+    await p.click('.hub-card .hz-btn'); await wait(900); const a = await ev(() => location.hash);
+    await ev(([pr]) => localStorage.setItem('q.hzProg', JSON.stringify(Object.assign(pr, { st: 'pause', adopt: [{ u: '0', st: 'in' }, { u: '5', st: 'in' }, { u: 's112', st: 'wait' }] }))), [PROG()]); await p.reload(); await wait(700); await go('#/hifz', 400); const t2 = await hubTxt();
+    await ev(() => { localStorage.removeItem('q.hzSched'); }); await p.reload(); await wait(700); await go('#/hifz', 400); const t3 = await hubTxt();
+    await ev(([pr]) => localStorage.setItem('q.hzProg', JSON.stringify(Object.assign(pr, { st: 'end' }))), [PROG()]); await p.reload(); await wait(700); await go('#/hifz', 400); const t4 = await hubTxt(); await c.close();
+    return assert(t.c0h === 'مجلسك اليوم' && t.c0p === 'ربع وجه من الملك + مراجعة ربعين' && t.c0b === 'ادخل المجلس' && t.rev === 'مراجعة اليوم (خارج البرنامج): ربعان' && !e0 && a === '#/talqin/p'
+      && t2.rev === 'مراجعة اليوم (خارج البرنامج): ربع واحد' && t3.rev === null && t4.c0h === 'ابدأ برنامج الحفظ', JSON.stringify([t, a, t2, t3, t4])); });
+  await check(G14A, 'مركز الحفظ بالإنجليزي: العناوين، p.sumEn، والرجوع لـ p.sum لو sumEn ناقصة أو فاضية، وبلا برنامج', async () => {
+    const A = await hzOpen('#/hifz', { pre: { lang: 'en', hzSched: SCHED3, hzProg: PROG() } }); const t = await hubTxt(); await A.c.close();
+    const B = await hzOpen('#/hifz', { pre: { lang: 'en', hzProg: PROG({ sumEn: undefined }) } }); const t2 = await hubTxt(); await B.c.close();
+    const C = await hzOpen('#/hifz', { pre: { lang: 'en', hzProg: PROG({ sumEn: '' }) } }); const t3 = await hubTxt(); await C.c.close();
+    const D = await hzOpen('#/hifz', { pre: { lang: 'en', hzSched: { 0: SCHED3[0] } } }); const t4 = await hubTxt(); const lb = await ev(() => [...document.querySelectorAll('#tabbar button')].map(b => b.textContent.trim() + '/' + b.getAttribute('aria-label')).join()); await D.c.close();
+    return assert(t.title === 'Memorise' && t.c0h === "Today's session" && t.c0p === 'A quarter-page of Al-Mulk + review of two quarters' && t.c0b === 'Enter the session' && t.rev === "Today's review (outside the programme): 2 quarters" && t.revBtn === 'Review' && t.tools === 'Tools'
+      && t.tiles.map(x => x[1]).join('|') === 'Listen and repeat|Test any passage|Tell similar verses apart|Where you are|All due dates' && t2.c0p === 'ربع وجه من الملك + مراجعة ربعين' && t3.c0p === 'ربع وجه من الملك + مراجعة ربعين'
+      && t4.c0h === 'Start the memorisation programme' && t4.c0p === 'Your session: a daily plan the shaykh follows with you' && t4.c0b === 'Start' && t4.rev === "Today's review: 1 quarter"
+      && lb === 'Mushaf/Mushaf,Prayer/Prayer,Adhkar/Adhkar,Memorise/Memorise,More/More', JSON.stringify([t, t2.c0p, t3.c0p, t4, lb])); });
+  await check(G14A, 'مركز الحفظ: زمن الرسم أقل من ٥٠ms', async () => {
+    const { c } = await hzOpen('#/more', { pre: { hzSched: SCHED3, hzProg: PROG() } });
+    const ms = []; for (let i = 0; i < 7; i++) { ms.push(await ev(() => new Promise(r => { const t0 = performance.now(); window.addEventListener('hashchange', function f() { window.removeEventListener('hashchange', f); r(performance.now() - t0); }); location.hash = location.hash === '#/hifz' ? '#/more' : '#/hifz'; }))); await wait(150); }
+    await c.close(); ms.sort((x, y) => x - y); console.log('HUB-RENDER-MS', ms.map(x => x.toFixed(1)).join(' '));
+    return assert(ms[3] < 50 && ms[ms.length - 1] < 50, ms.join(' ')); });
+  await check(G14A, 'الشريط: تبويب «الحفظ» بيشتعل على كل مسارات الحفظ القديمة والشريط ظاهر، و«المزيد» لباقي الأدوات', async () => {
+    const { c } = await hzOpen('#/', { pre: { hzProg: PROG() } }); const bad = [];
+    for (const h of ['#/hifz', '#/hifztest', '#/hifzmap', '#/hifzlog', '#/mutash', '#/talqin', '#/talqin/112', '#/talqin/p']) { await go(h, 800); const r = await ev(() => [document.getElementById('tabbar').hidden, [...document.querySelectorAll('#tabbar button.on')].map(b => b.dataset.h).join()]); if (r[0] || r[1] !== '#/hifz') bad.push(h + ' ' + r); }
+    for (const h of ['#/khatma', '#/family', '#/more', '#/stats', '#/tajweed']) { await go(h, 500); const r = await ev(() => [document.getElementById('tabbar').hidden, [...document.querySelectorAll('#tabbar button.on')].map(b => b.dataset.h).join()]); if (r[0] || r[1] !== '#/more') bad.push(h + ' ' + r); }
+    await c.close(); return assert(!bad.length, bad.join(' | ')); });
+  await check(G14A, 'الشريط الأعلى (٥ تبويبات بأسماء): آخر محتوى مش مستخبي تحت الشريط على ٣٦٠ والمطوي والتابلت', async () => {
+    const bad = [];
+    for (const [w, h] of [[360, 740], [673, 841], [800, 1280]]) {
+      const { c } = await hzOpen('#/hifz', { w, h, pre: { hzSched: SCHED3, hzProg: PROG() } });
+      for (const hh of ['#/hifz', '#/more']) { await go(hh, 400); const r = await ev(() => { window.scrollTo(0, 1e6); const t = document.getElementById('tabbar').getBoundingClientRect(), tl = [...document.querySelectorAll('#view .tile, #view .more-row button')].pop().getBoundingClientRect(); return [Math.round(tl.bottom), Math.round(t.top), Math.round(t.height), document.documentElement.scrollWidth - document.documentElement.clientWidth]; }); await wait(100); if (r[0] > r[1] || r[3] > 0) bad.push(w + ' ' + hh + ' ' + r); }
+      await c.close(); }
+    return assert(!bad.length, bad.join(' | ')); });
+  await check(G14A, '«المزيد» بلا مجموعة «الحفظ» (٣ مجموعات، بلا روابط الحفظ)، والمسارات القديمة لسه شغّالة', async () => {
+    const { c } = await hzOpen('#/more', {}); const r = await ev(() => [[...document.querySelectorAll('.more-g .more-h')].map(h => h.textContent).join('|'), document.querySelectorAll('.more-g .tile[data-h*=hifz], .more-g .tile[data-h*=mutash], .more-g .tile[data-h*=talqin]').length]);
+    const ok = []; for (const h of ['#/hifztest', '#/hifzmap', '#/hifzlog', '#/mutash', '#/talqin']) { await go(h, 600); ok.push(await ev(() => location.hash + ':' + (document.getElementById('view').innerText.length > 20))); } await c.close();
+    return assert(r[0] === 'القراءة والختمة|التجويد والقراءات|أدعية وعبادات' && r[1] === 0 && ok.every(x => /true$/.test(x)), JSON.stringify([r, ok])); });
+  await check(G14A, '#/talqin أداة بسيطة حتى مع q.tqMode "p" المحفوظ، و#/talqin/p هو البرنامج', async () => {
+    const { c } = await hzOpen('#/talqin', { pre: { tqMode: 'p', hzProg: PROG() } }); const a = await ev(() => [!!document.getElementById('tqEd'), !document.querySelector('.hz-split, .hz-home, .hz-qcard'), !document.querySelector('.hz-seg')]);
+    await go('#/talqin/p', 900); const b2 = await ev(() => [!document.getElementById('tqEd'), !!document.querySelector('.hz'), !document.querySelector('.hz-seg'), location.hash]); await c.close();
+    return assert(a.every(Boolean) && b2[0] && b2[1] && b2[2] && b2[3] === '#/talqin/p', JSON.stringify([a, b2])); });
+  await check(G14A, 'الجولة: الخطوة الأولى على تبويب «الحفظ» ونصها الجديد، والثانية «المزيد» بنصها الجديد', async () => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } }); await fresh(c); await p.goto(W); await boot534(onb537, '#/'); await ev(() => window.__tour(true)); await wait(150); const a = await tourSt(); await p.click('.tour-next'); await wait(150); const b2 = await tourSt(); await c.close();
+    return assert(a && b2 && a.txt === 'من تبويب الحفظ تصل إلى مجلسك وأدواتك.' && b2.txt === 'من «المزيد» تصل إلى الختمة وسائر الأدوات.', JSON.stringify([a && a.txt, b2 && b2.txt])); });
+  await check(G14A, 'المراجعة: سطر «من المستحق اليوم في برنامج الحفظ» ببرنامج شغّال فقط (٢ هنا)، ومخفي لو صفر أو بلا برنامج، وبالإنجليزي', async () => {
+    const line = () => ev(() => (document.getElementById('hzProgLine') || {}).textContent || null);
+    const A = await hzOpen('#/hifzlog', { pre: { hzSched: SCHED3, hzProg: PROG() } }); const a = await line(); const pos = await ev(() => { const l = document.getElementById('hzProgLine'), d = document.querySelector('.hz-wsum'); return !!l && !!d && !!(l.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING); });
+    await ev(() => localStorage.removeItem('q.hzProg')); await p.reload(); await wait(700); await go('#/hifzlog', 400); const b2 = await line();
+    await ev(([pr]) => { localStorage.setItem('q.hzProg', JSON.stringify(pr)); localStorage.removeItem('q.hzSched'); }, [PROG()]); await p.reload(); await wait(700); await go('#/hifzlog', 400); const c0 = await line(); await A.c.close();
+    const B = await hzOpen('#/hifzlog', { pre: { lang: 'en', hzSched: SCHED3, hzProg: PROG() } }); const e = await line(); await B.c.close();
+    return assert(a === '٢ من المستحق اليوم في برنامج الحفظ، وستراجعها في مجلسك.' && pos && b2 === null && c0 === null && e === "2 of today's due items are in your programme; you will review them in your session.", JSON.stringify([a, pos, b2, c0, e])); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات', () => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));

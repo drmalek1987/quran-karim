@@ -1396,8 +1396,6 @@
     "js": [
      "showTalqin",
      "tqSteps",
-     "tqSwitch",
-     "tqSwitchBind",
      "tqPgOpen",
      "tqPgFinish",
      "tqPgLeave",
@@ -1406,7 +1404,6 @@
     ],
     "keys": [
      "q.talqin",
-     "q.tqMode",
      "q.tqPg",
      "q.tqTip",
      "q.tqPass",
@@ -1446,7 +1443,6 @@
      "hzVoice",
      "hzSprite",
      "hzTips",
-     "tqSwitch",
      "hzOpenDay",
      "hzStn",
      "hzPiece",
@@ -1472,7 +1468,6 @@
      "hzAmount",
      "hzLabel",
      "hzGo",
-     "tqSwitchBind",
      "hzChip",
      "hzOpts",
      "hzOnHash",
@@ -1583,7 +1578,6 @@
      "hzResumeM"
     ],
     "keys": [
-     "q.tqMode",
      "q.hzProg",
      "q.hzTips",
      "q.hzProgOld",
