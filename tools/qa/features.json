@@ -1554,7 +1554,24 @@
      "hzMetric",
      "hzMissedDay",
      "hzStepCard",
-     "hzFastRow"
+     "hzFastRow",
+     "hzPgOn",
+     "hzPgToggle",
+     "hzPgSwitch",
+     "hzPgOpen",
+     "hzPgBar",
+     "hzPgRemind",
+     "hzPgCalc",
+     "hzPgDone",
+     "hzPgFinish",
+     "hzPgLeave",
+     "hzPgAbandon",
+     "hzPgBack",
+     "hzPgCard",
+     "hzPgResume",
+     "hzPgTqNext",
+     "hzPgMp",
+     "hzResumeM"
     ],
     "keys": [
      "q.tqMode",
@@ -1591,7 +1608,9 @@
      ".hz-mb",
      ".hz-debt",
      ".hz-rnote",
-     ".hz-fast"
+     ".hz-fast",
+     ".hz-pgbar",
+     ".hz-pgt"
     ],
     "files": [
      "web/hzprog.js"

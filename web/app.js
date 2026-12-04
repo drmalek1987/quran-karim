@@ -947,6 +947,7 @@
   });
   function navBack(hw) {
     var home = !location.hash || location.hash === "#/" || location.hash === "#", now = Date.now();
+    if (HZPG && /^#\/(p|s)\//.test(location.hash)) { qBackN = 0; hzPgAbandon(); return true; }   // C12b: a programme piece on the page: back = «رجوع», to the station
     if (hzFrom && /^#\/(p|s|hifztest)\//.test(location.hash)) {
       hzFrom = false; qBackN = 0; location.hash = "#/hifzlog"; setTimeout(function () { window.scrollTo(0, 0); }, 0); return true;
     }
@@ -988,7 +989,7 @@
     // 5.16 U5: with a memorised surah, «هدف اليوم» lives inside the «النهارده» card (one card, no repeat)
     var td = todayCard();
     html += '<div class="home-row' + (td ? " one" : "") + '"><button class="mini" id="tPrayer">' + ic("clock") + "<span>" + prayerTileText() + "</span></button>" + (td ? "" : goalCard()) + "</div>";
-    html += khatmaCard() + td;   // 5.26 #1: the resume button now lives only in «المراجعة»
+    html += khatmaCard() + td + hzPgCard();   // 5.26 #1: the resume button now lives only in «المراجعة»; C12b: «أكمل المقطع» of a programme piece left on the page
     // 5.13 P2.2: the mic is always on the home screen: it finds the ayah being recited anywhere in the Quran, opens its
     // page and follows the reading there (the same rdToggle / rdHear as the mic on the mushaf)
     rdPage = null;
@@ -996,6 +997,7 @@
     document.getElementById("kCard").onclick = function () { location.hash = "#/khatma"; };
     var tdG = document.getElementById("tdGo"); if (tdG) tdG.onclick = function (ev) { ev.stopPropagation(); hzWardTest(); };
     var tdC = document.getElementById("tdCard"); if (tdC) tdC.onclick = function () { location.hash = "#/hifzlog"; };
+    var hpR = document.getElementById("hzPgRes"); if (hpR) hpR.onclick = hzPgResume;
     document.getElementById("tPrayer").onclick = function () { location.hash = "#/prayer"; };
     document.getElementById("tGoal").onclick = function (ev) { ev.stopPropagation(); goalDialog(); };
     if (mode === "pages" && lastPage) document.getElementById("cont").onclick = function () { openPage(lastPage); };
@@ -2530,6 +2532,7 @@
   // Memorisation mode in the page and text views: every ayah is hidden; tapping one shows or hides it again,
   // and the bar shows the next one in order, shows all, or hides all. What is shown resets when the page changes.
   var hifz = { on: false, shown: {}, wsh: {}, items: [], paint: null, next: null };   // Sprint 2 #11/#42: wsh = words revealed by a tap / «فكّرني» ("s:a:w" -> 1)
+  var HZPG = null, hzPgRet = null, hzPgAuto = false;   // C12b: HZPG = the programme piece open on the mushaf page; hzPgRet = what the station restores when the page hands back; hzPgAuto = reopen it by itself (the home card)
   window.hifzToggle = function () { hifzToggle(); };
   function hifzToggle() { hifz.on = !hifz.on; hzFsPend = hifz.on; if (!hifz.on) hzFs = false; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; recite.V = {}; recite.disp = null; recite.ptr = null; recite.ok = recite.words = 0; recite.wrong = []; if (!hifz.on) { hifz.test = null; reciteStop(); } var y = window.scrollY; route(); hifzBar(); window.scrollTo(0, y); }
   function hifzMount(items, paint) { hifz.items = items; hifz.shown = {}; hifz.fk = null;
@@ -2543,6 +2546,7 @@
     if (recite.on) { items.forEach(function (k) { if ((k + ":" + (rWords(k).length - 1)) in (recite.V || {})) hifz.shown[k] = true; }); if (!recite.cmt) recite.skip = recite.heard || 0; recite.cmt = false; recite.base = null; } hifz.paint = paint; hifz.next = null; hifz.ending = null; paint(); hifzBar();
     if (hzAutoMic) { hzAutoMic = false; setTimeout(function () { if (hifz.on && hifz.test && !recite.on) reciteToggle(); }, 0); } }
   function hifzFlip(k) {
+    if (hifz.test && hifz.test.hz) return;   // C12b: a programme piece on the page opens a word only through «ذكِّرني»
     hifz.shown[k] = !hifz.shown[k];
     if (hifz.test) rWords(k).forEach(function (w, i) { if (hifz.shown[k]) hifz.wsh[k + ":" + i] = 1; else delete hifz.wsh[k + ":" + i]; });   // Sprint 2 #29: not "skipped"
     // In a test on the mushaf, an ayah tapped open counts as forgotten (as «فكّرني», Sprint 2 #42).
@@ -2550,12 +2554,12 @@
     hifz.paint(); hifzBar(); hifzRevealed(k);
   }
   // The hifz test on the pages of the chosen edition: whole ayat are hidden, and the score is the share remembered.
-  function hifzTestPages(s, a) {
+  function hifzTestPages(s, a, rep) {
     hzResumeClear(); hzFsPend = true;   // Sprint 2 #1/#35 a new test replaces the old resume; #26 fullscreen
     hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: s, a: a, seen: {}, miss: {} };
     recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.disp = null; recite.ptr = null;
     var h = mode === "pages" ? "#/p/" + pageOf(s, a) : "#/s/" + s + "/" + a;
-    if (location.hash === h) setTimeout(route, 0); else location.hash = h;   // 5.26: the vertical reader already rewrote ?r= away: the same hash must still re-render, after the caller set hifz.test.end (async like a hashchange)
+    if (location.hash === h) setTimeout(route, 0); else if (rep) location.replace(h); else location.hash = h;   // 5.26: the vertical reader already rewrote ?r= away: the same hash must still re-render, after the caller set hifz.test.end (async like a hashchange)
   }
   window.hifzTestPages = hifzTestPages;   // QA: a whole-page test without an end (no UI path any more)
   function reciteHistory() {
@@ -2645,6 +2649,7 @@
   // hides again; outside a test (plain memorisation mode) the ayah flips as before
   function hzTap(n, x, y, hit) {
     var T = hifz.test;
+    if (T && T.hz) return;   // C12b: no tap opens a word of a programme piece
     if (!T || !hifz.box) { if (hit) hifzFlip(hit[0] + ":" + hit[1]); return; }
     var rows = wbRows(n), V = hzV(), best = null, bd = 25;
     if (rows) rows.forEach(function (r) {
@@ -2657,7 +2662,8 @@
     if (hit && hifz.shown[hit[0] + ":" + hit[1]]) hifzFlip(hit[0] + ":" + hit[1]);
   }
   function hifzTestDone() {
-    var t = hifz.test; hzFlush(t);
+    var t = hifz.test; if (t && t.hz) return hzPgDone();   // C12b: the programme's piece ends in its station (no hzRecord / lastTest / hifzScores / summary here)
+    hzFlush(t);
     var seen = Object.keys(t.seen).length, miss = Object.keys(t.miss).length;
     if (!seen) return toast("اكشف آية واحدة على الأقل أولًا");
     hzResumeClear();   // Sprint 2 #1/#35: the session is over, nothing to resume
@@ -2776,7 +2782,7 @@
   function hzResumeBind() { var b = document.getElementById("hzResume"); if (b) b.onclick = hzResumeGo; }
   // the mushaf test: the first ayah not yet revealed, the range's end / places, and the seen / missed ayat so far (for the score)
   function hzResumeM() {
-    var T = hifz.test; if (!hifz.on || !T || T.fin || !Object.keys(T.seen).length) return;
+    var T = hifz.test; if (!hifz.on || !T || T.hz || T.fin || !Object.keys(T.seen).length) return;
     var i = gIdx(T.s, T.a), lim = T.end ? gIdx.apply(null, T.end.split(":").map(Number)) : 6235;
     while (i <= lim && T.seen[gAy(i).join(":")]) i++;
     if (i > lim) return;
@@ -2811,6 +2817,7 @@
         var b = e.target.closest("button"), c = b && b.dataset.c; if (!c) return;
         var k;
         if (c === "mic") return reciteToggle();
+        if (c === "nx" && hifz.test && hifz.test.hz) return hzPgRemind();   // C12b: «ذكِّرني» of a programme piece also counts through its station
         if (c === "nx" && hifz.test && hifz.box) {
           // Sprint 2 #42: «فكّرني» reveals ONE word (the next hidden one) and counts its ayah as forgotten
           var nw = hzNextWord(); if (nw) return hzForget(nw[0], nw[1]);
@@ -2831,8 +2838,8 @@
     var T = hifz.test, tm = T ? Object.keys(T.miss).filter(function (x) { return T.seen[x]; }).length : 0, ts = T ? Object.keys(T.seen).length : 0;   // Sprint 2 #42: an ayah with a word revealed counts as forgotten once it is all shown
     bar.innerHTML = (T ? '<div class="hz-info"><b>' + (recite.on ? "جارٍ الاستماع…" : "اختبار الحفظ") + "</b><span>" + (recite.words ? "كلمات صح " + ar(recite.words - recite.wrong.length) + " · خطأ " + ar(recite.wrong.length) : "تذكّرت " + ar(ts - tm) + " · نسيت " + ar(tm)) + "</span></div>" :
       '<div class="hz-info"><b>وضع الحفظ</b><span>' + ar(n) + " من " + ar(hifz.items.length) + " آية ظاهرة</span></div>") +
-      '<div class="hz-btns"><button data-c="nx" class="hz-main">' + ic("eye") + (T ? "ذكِّرني" : "اكشف التالية") + "</button>" + (T ? '<button data-c="mic"' + (recite.on ? ' class="rec"' : "") + ' aria-label="سمّع بصوتك">' + ic("mic") + "</button>" : "") + (T ? "" : '<button data-c="pv" aria-label="أخفِ آخر آية">' + ic("eyeoff") + "</button>") +
-      (T ? "" : '<button data-c="all">الكل</button><button data-c="none">إخفاء</button>') + (hifz.pages ? '<button data-c="flip" class="hz-flip' + (fl || (T && T.rv) ? " on" : "") + '" aria-pressed="' + !!(fl || (T && T.rv)) + '"' + (T && T.rv ? " disabled" : "") + ' aria-label="قلب الصفحة تلقائي">' + ic("book") + "<small>قلب تلقائي</small></button>" : "") + '<button data-c="x" aria-label="إنهاء وضع الحفظ">' + ic("x") + "</button></div>";
+      '<div class="hz-btns"><button data-c="nx" class="hz-main">' + ic("eye") + (T ? (T.hz ? hzPgRemLbl() : "ذكِّرني") : "اكشف التالية") + "</button>" + (T ? '<button data-c="mic"' + (recite.on ? ' class="rec"' : "") + ' aria-label="سمّع بصوتك">' + ic("mic") + "</button>" : "") + (T ? "" : '<button data-c="pv" aria-label="أخفِ آخر آية">' + ic("eyeoff") + "</button>") +
+      (T ? "" : '<button data-c="all">الكل</button><button data-c="none">إخفاء</button>') + (hifz.pages ? '<button data-c="flip" class="hz-flip' + (fl || (T && T.rv) ? " on" : "") + '" aria-pressed="' + !!(fl || (T && T.rv)) + '"' + (T && T.rv ? " disabled" : "") + ' aria-label="قلب الصفحة تلقائي">' + ic("book") + "<small>قلب تلقائي</small></button>" : "") + (T && T.hz ? "" : '<button data-c="x" aria-label="إنهاء وضع الحفظ">' + ic("x") + "</button>") + "</div>";   // C12b: no ✕ in a programme piece (the top bar has «رجوع» and «انتهيت»)
     document.body.style.setProperty("--hzbar", bar.offsetHeight + "px");   // 5.27 #2: the page keeps this much room under it
   }
 
@@ -3109,7 +3116,7 @@
         if (hifz.test) { hifz.test.seen[k] = 1; if (bad.length || fg) hifz.test.miss[k] = 1; else delete hifz.test.miss[k]; }
         marks[k] = !bad.length && !fg;
       });
-      hifzMarks(marks);
+      if (!(hifz.test && hifz.test.hz)) hifzMarks(marks);   // C12b: a programme piece on the page writes only through its station
     }
     // the end of the page heard while the piece is still going on: what was heard so far counts as final (the rest of
     // the piece is for the next page) and the page turns now, not after the piece ends + 700 ms (5.11 G7)
@@ -6730,7 +6737,20 @@
         } };
       htv.fix.hidden = true;
     }
-    return { go: go, listen: listen, setN: function (n) { N = n; if (step === 1) go(1); }, step: function () { return step; } };
+    // C12b (strict): the piece was recited on the mushaf page; r is its result (the shape result() gives), st the words (1 right, 0 mistake, "c" opening) and
+    // fix = {r, st} what «قرأت بشكل صحيح» changes (null: no objection). It goes the same way as the voice's verdict: opt.onFinish(r, fx), then opt.onObject(fix.r).
+    function ext(r, fix, st) {
+      if (done) return; done = true; htvOff();
+      var fx = document.getElementById("htFix");
+      function paint(s2) { if (s2 && s2.length === ws.length) ws.forEach(function (e, i) { if (s2[i] === "c") return; e.classList.remove("ok", "miss", "uns"); e.classList.add("shown", s2[i] ? "ok" : "miss"); }); }
+      paint(st);
+      if (fx) {
+        fx.hidden = !(fix && opt.objLeft && opt.objLeft() >= 1);
+        fx.onclick = function () { fx.hidden = true; if (fix) { paint(fix.st); if (opt.onObject) opt.onObject(fix.r); } };
+      }
+      if (opt.onFinish) opt.onFinish(r, fx);
+    }
+    return { go: go, listen: listen, ext: ext, isDone: function () { return done; }, setN: function (n) { N = n; if (step === 1) go(1); }, step: function () { return step; } };
   }
 
   // One ayah at a time: (1) the reciter reads it N times, the text hidden; (2) the text shows and the reader reads it;
@@ -6931,8 +6951,13 @@
       return;
     }
     var p = load("hzProg", null);
-    HZM = null; hzCool = 0;
-    if (p && (p.st === "on" || p.st === "pause")) { HZS = null; hzHome(hzOpenDay(p)); return; }
+    if (hzPgRet && p && (p.st === "on" || p.st === "pause")) { var pq = hzPgRet; hzPgRet = null; HZS = null; return hzPgBack(pq); }   // C12b: a piece done on the page: its station opens again with the result
+    hzPgRet = null; HZM = null; hzCool = 0;
+    if (p && (p.st === "on" || p.st === "pause")) {
+      HZS = null; hzHome(hzOpenDay(p));
+      if (hzPgAuto) { var fk = (p.day && p.day.mp && p.day.mp.k) || ""; if (fk && p.st === "on") hzStn(fk); hzPgAuto = false; }   // the home card «أكمل المقطع»: the station reopens its piece on the page
+      return;
+    }
     if (p && p.st === "end" && p.endReason === "complete" && !HZS) return hzDoneScreen(p);   // C7: a finished plan shows its completion screen, not the setup
     if (!HZS) HZS = hzDef();
     hzSetup();
@@ -7142,6 +7167,8 @@
     if (a === "mic") return micTest(document.getElementById("hzMicOut"), el);
     if (a === "tipsok") { save("hzTips", 1); hzTipsOpen = false; if (HZM) { document.getElementById("hzTipsBox").innerHTML = ""; return; } return z ? hzSetup() : hzHome(load("hzProg", null)); }
     if (a === "stn") return hzStn(v);
+    if (a === "pgt") return hzPgSwitch(v);
+    if (a === "pgres") return hzPgResume();
     if (a === "stback") { hzPendFlush(); return showHzProg(); }
     if (a === "stips") { var bx = document.getElementById("hzTipsBox"); bx.innerHTML = bx.innerHTML ? "" : hzTips(); return; }
     if (a === "readdone") { hzPendFlush(); save("hzProg", HZP.readDone(load("hzProg", null))); return hzStn("rec"); }
@@ -7271,8 +7298,9 @@
     return r;
   }
   function hzFrame(title, tips) {
+    HZPG = null; hzPgMp(null);   // C12b: a station that opens is not on the page (nothing to resume)
     hzMount('<div class="hz-stn"><div class="hz-row"><button type="button" class="hz-btn ghost sm" data-a="stback">العودة إلى المجلس</button>' + (tips ? '<button type="button" class="hz-btn ghost sm" data-a="stips">نصائح الميكروفون</button>' : "") + "</div>" +
-      '<h2 class="hz-big">' + title + '</h2><div class="hz-req" id="hzReq" hidden></div><p class="hz-mute" id="hzLbl"></p><div id="hzTipsBox"></div><div id="hzWork"></div><div id="hzMsg" role="status" aria-live="polite"></div></div>');
+      '<h2 class="hz-big">' + title + '</h2><div class="hz-req" id="hzReq" hidden></div><div id="hzPgt"></div><p class="hz-mute" id="hzLbl"></p><div id="hzTipsBox"></div><div id="hzWork"></div><div id="hzMsg" role="status" aria-live="polite"></div></div>');
     window.scrollTo(0, 0);
   }
   function hzGate(v) {   // the recitation stations need the voice: the message when it is not ready (true = stop here)
@@ -7308,6 +7336,7 @@
     l.push(hzPortionRange({ a: c[0] + ":" + c[1], b: c[0] + ":" + c[2] }));
     document.getElementById("hzLbl").textContent = l.join(hzEn() ? ", " : "، ");
     hzReqCard(z, c);
+    document.getElementById("hzPgt").innerHTML = hzPgToggle();
   }
   // C12: the request card (design 2.11): what is asked now, in a 2px frame in the accent colour, the surah name 1.25x, and the line
   // «سورة · من آية إلى آية · المقطع n من N · صفحة p» (the passage part only when there are several)
@@ -7338,6 +7367,128 @@
       }
     };
   }
+  // ----- C12b: the programme's pieces on the mushaf page (design 2.11) -----
+  // The toggle «في المجلس | على صفحة المصحف» sits at the top of every recitation station and of the talqin (q.hzProg.on = "m" | "p", saved, never asked again).
+  // In page mode the piece opens in the reader's edition in the memorisation mode (hifz.test.hz marks it: no hzRecord / hifzMark / lastTest / summary there), only
+  // its own ayat masked. Three guards: a fixed bar «مجلس الحفظ · المقطع n من N» with «رجوع» (1), the device back returns to the station (2), q.hzProg.day.mp
+  // brings the piece back from the home card (3). The piece ends by giving the station's callbacks (hzOnPiece / hzRevOnPiece / hzGtOnPiece, hzOn*Object)
+  // the SAME result tqSteps strict gives, so the ledger is written only there. «رجوع» drops the unfinished piece: nothing is recorded.
+  function hzPgOn() { var p = load("hzProg", null); return p && p.on === "p" ? "p" : "m"; }
+  function hzPgToggle() {
+    var on = hzPgOn() === "p";
+    return '<div class="hz-opt hz-pgt" role="group" aria-label="' + (hzEn() ? "Where this station is done" : "مكان إجراء المحطة") + '"><button type="button" data-a="pgt" data-v="m" aria-pressed="' + !on +
+      '">في المجلس</button><button type="button" data-a="pgt" data-v="p" aria-pressed="' + on + '">على صفحة المصحف</button></div>';
+  }
+  function hzPgWant(z) { var f = hzPgAuto; hzPgAuto = false; return f || (hzPgOn() === "p" && !z.noAuto); }   // the piece opens on the page by itself: the saved choice, or the home card
+  function hzPgSwitch(v) {
+    var z = HZM, p = load("hzProg", null);
+    if (!z || !p || (v !== "m" && v !== "p")) return;
+    p.on = v; save("hzProg", p);
+    document.getElementById("hzPgt").innerHTML = hzPgToggle();
+    if (v === "p" && !(z.tq && z.tq.isDone && z.tq.isDone())) { z.noAuto = 0; hzPgOpen(); }   // a piece already finished here only changes the choice for the next one
+  }
+  function hzPgMp(m) {   // day.mp = the piece left on the page {k, pi, n, N, d}: the home card reopens it; cleared when it ends or «رجوع»
+    var p = load("hzProg", null); if (!p || !p.day || (!m && !p.day.mp)) return;
+    if (m) p.day.mp = m; else delete p.day.mp;
+    save("hzProg", p);
+  }
+  function hzPgOpen() {
+    var z = HZM, c = z && z.pc[z.pi], k = z && z.k, ks = [], y, H, T, i;
+    if (!c) return;
+    if (k !== "tq" && hzGate(hzVoice())) return;   // the mic / model gate is the majlis's
+    player.stop(); testMicOff();
+    for (y = c[1]; y <= c[2]; y++) rWords(c[0] + ":" + y).forEach(function (w, j) { ks.push(c[0] + ":" + y + ":" + j); });
+    H = HZPG = { k: k, z: z, c: c, ks: ks, cue: (k === "rev" || k === "gate") && ks.length >= 8 ? 4 : 0, n: k === "gate" ? z.pn[z.pi] + 1 : z.pi + 1, N: k === "gate" ? z.np : z.pc.length, rm: 0 };
+    hzPgMp({ k: k, pi: z.pi, n: k === "rec" ? 1 : H.n, N: H.N, d: todayStr() });   // the portion's recitation restarts from its first piece when it comes back
+    if (k === "tq") return hzGo(mode === "pages" ? "#/p/" + pageOf(c[0], c[1]) + "?a=" + c[0] + ":" + c[1] : "#/s/" + c[0] + "/" + c[1]);   // plain reading: no mask, no hifz mode
+    H.rm = hzRemind(k).used();
+    var keep = load("hzResume", null);   // hifzTestPages clears the resume of the reader's own test: a programme piece must not drop it
+    hifzTestPages(c[0], c[1], true);
+    if (keep) save("hzResume", keep);
+    T = hifz.test; T.rv = 1; T.end = c[0] + ":" + c[2]; T.pc = []; T.pn = 1; T.pt = 1; T.hz = H;   // rv: the page turns by itself at the last ayah of a piece that crosses two pages
+    for (i = 0; i < H.cue; i++) hifz.wsh[ks[i]] = 1;   // the opening words stay shown and are never scored
+  }
+  function hzPgBar() {   // the fixed bar: only while a piece is on the mushaf; it has no ✕
+    var bar = document.getElementById("hzPgBar"), H = HZPG, en = hzEn(), h, nt = "";
+    if (H && !/^#\/(p|s)\//.test(location.hash)) H = HZPG = null;   // the reader left for another tab: the piece waits in day.mp (the home card)
+    document.body.classList.toggle("has-hzpg", !!H);
+    if (!H) { if (bar) bar.remove(); document.body.style.removeProperty("--hzpgh"); return; }
+    h = "<b>" + (H.N > 1 ? (en ? "Memorisation session · Passage " + H.n + " of " + H.N : "مجلس الحفظ · المقطع " + ar(H.n) + " من " + ar(H.N)) : en ? "Memorisation session" : "مجلس الحفظ") + '</b><span class="hz-pgb"><button type="button" data-c="back">رجوع</button>' +
+      (H.k === "tq" ? '<button type="button" class="pri" data-c="next">' + (H.z.pi >= H.z.pc.length - 1 ? "أتممت التلقين" : "الجزء التالي") + "</button>" : '<button type="button" class="pri" data-c="done">انتهيت</button>') + "</span>";
+    if (H.cue) nt += "<span>المطلع لا يدخل في النتيجة</span>";
+    if (H.rm) nt += "<span>الكلمة المكشوفة محسوبة خطأً ولا رجوع فيها.</span>";
+    if (nt) h += "<small>" + nt + "</small>";
+    if (!bar) {
+      bar = document.createElement("div"); bar.id = "hzPgBar"; bar.className = "hz-pgbar"; bar.setAttribute("role", "region"); document.body.appendChild(bar);
+      bar.onclick = function (e) { var b = e.target.closest("button"), c = b && b.dataset.c; if (c === "back") hzPgAbandon(); else if (c === "done") hzPgDone(); else if (c === "next") hzPgTqNext(); };
+    }
+    bar.setAttribute("aria-label", en ? "Memorisation session" : "مجلس الحفظ");
+    bar.innerHTML = h;
+    document.body.style.setProperty("--hzpgh", bar.offsetHeight + "px");
+  }
+  function hzPgRemLbl() { var n = HZPG ? HZPG.rm : 0; return n ? (hzEn() ? "Remind me " + n + " of 3" : "ذكِّرني " + ar(n) + " من " + ar(3)) : "ذكِّرني"; }
+  function hzPgRemind() {   // «ذكِّرني» in the bar: the next word shows (as tqSteps) and the station counts it; the 3rd one ends the piece
+    var H = HZPG, nw = H && !H.fin && hzNextWord(), r;
+    if (!nw) return;
+    hzForget(nw[0], nw[1]);
+    r = hzRemind(H.k).press(); H.rm = r.n; hzPgBar(); hifzBar();
+    if (r.end) hzPgDone();
+  }
+  // the words of the piece: right = judged right and not revealed; the rest are mistakes (wrong, skipped, revealed, never heard). elig = judged wrong by the voice
+  // (what «قرأت بشكل صحيح» may correct: not the revealed ones). forgive = the result with those corrected. The opening words (cue) are left out of n.
+  function hzPgCalc(H, forgive) {
+    var V = recite.disp || recite.V || {}, c = H.c, st = [], bad = {}, right = 0, elig = 0, marks = {}, y, n;
+    H.ks.forEach(function (x, i) {
+      var ok, ay;
+      if (i < H.cue) { st.push("c"); return; }
+      ok = V[x] === 1 && !hifz.wsh[x];
+      if (!ok && (V[x] === 0 || V[x] === 2) && !hifz.wsh[x]) { elig++; if (forgive) ok = true; }
+      if (ok) right++; else { ay = x.split(":").slice(0, 2).join(":"); bad[ay] = 1; }
+      st.push(ok ? 1 : 0);
+    });
+    n = H.ks.length - H.cue;
+    for (y = c[1]; y <= c[2]; y++) marks[c[0] + ":" + y] = !bad[c[0] + ":" + y];
+    return { r: { score: n ? Math.round(right / n * 100) : 100, missed: n - right, n: n, right: right, s: c[0], a: c[1], b: c[2], marks: marks }, st: st, elig: elig };
+  }
+  function hzPgDone() {   // «انتهيت», the last ayah recited, or the 3rd «ذكِّرني»
+    var H = HZPG, was = recite.on, t0 = Date.now();
+    if (!H || H.fin || H.k === "tq") return; H.fin = 1;
+    if (was) reciteStop();
+    (function w() { if (was && recite.stopAt && Date.now() - t0 < 1200) return setTimeout(w, 100); hzPgFinish(H); })();   // the last words of the mic are judged first
+  }
+  function hzPgFinish(H) {
+    if (HZPG !== H) return;
+    var A = hzPgCalc(H, false), B = A.elig ? hzPgCalc(H, true) : null;
+    asrStat("ok", A.r.right); asrStat("bad", A.r.missed);
+    hzPgLeave({ z: H.z, r: A.r, st: A.st, fix: B ? { r: B.r, st: B.st } : null });
+  }
+  function hzPgLeave(q) {   // back to the station (the majlis screen); showHzProg gives it q
+    hzPgRet = q; HZPG = null; hzPgMp(null); reciteStop(); player.stop(); hzPgBar();
+    hzGo("#/talqin/p");
+  }
+  function hzPgAbandon() { var H = HZPG; if (!H) return; H.fin = 1; hzPgLeave({ z: H.z }); }   // «رجوع» / the device back: nothing is recorded
+  function hzPgTqNext() { var H = HZPG; if (!H || H.k !== "tq") return; hzPgLeave({ z: H.z, next: 1 }); }
+  function hzPgBack(q) {   // the station again, the way the majlis shows it, with the page's result when there is one
+    var z = HZM = q.z, k = z.k, rk = z.rkEnd, ev = z.rkEv;
+    hzFrame(k === "tq" ? "الورد الجديد: تلقين" : k === "rev" ? "المراجعة" : k === "gate" ? "البوابة" : "تسميع الورد", k !== "tq");
+    if (q.next) return hzNextPiece();
+    if (q.r && k !== "gate") hzLap(k === "rev" ? "rv" : "nw");   // the minutes on the page count
+    z.noAuto = 1;   // back or done: the station stays here (the toggle can be switched); the next piece opens on the page again
+    if (k === "rev") hzRevPiece(); else if (k === "gate") hzGtPiece(); else hzPiece();
+    z.rkEnd = rk; z.rkEv = ev;   // the piece builders reset them
+    if (q.r && z.tq && z.tq.ext) z.tq.ext(q.r, z.rkEnd ? null : q.fix, q.st);
+  }
+  function hzPgCard() {   // the home / programme card «أكمل المقطع n من N»
+    var p = load("hzProg", null), m = p && p.st === "on" && p.day && p.day.mp, en = hzEn();
+    if (!m || m.d !== todayStr()) return "";
+    return '<button type="button" class="continue hz-resume" id="hzPgRes" data-a="pgres">' + ic("book") + '<span class="hzr-t"><span>' + (en ? "Memorisation session" : "مجلس الحفظ") + "</span><b>" +
+      (m.N > 1 ? (en ? "Continue passage " + m.n + " of " + m.N : "أكمل المقطع " + ar(m.n) + " من " + ar(m.N)) : en ? "Continue the passage" : "أكمل المقطع") + "</b></span></button>";
+  }
+  function hzPgResume() {
+    var p = load("hzProg", null);
+    if (!(p && p.day && p.day.mp)) return;
+    hzPgAuto = true; hzGo("#/talqin/p");
+  }
   function hzPieceName(c) {   // «الربع ١٢» (a quarter's number in the mushaf) or «سورة النبأ»
     var u = hzUnitOf(c[0], c[1]), en = hzEn();
     return /^\d+$/.test(u) ? (en ? "quarter " + (+u + 1) : "الربع " + ar(+u + 1)) : (en ? "Surah " : "سورة ") + hzSn(c[0]);
@@ -7366,9 +7517,10 @@
       z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, remind: hzRemind("rec"), onFinish: hzOnPiece, onObject: hzOnObject, objLeft: function () { var q = load("hzProg", null); return q.w.ok ? 0 : 2 - (q.fix || 0); } });
       z.tq.go(3);
     }
+    if (hzPgWant(z)) hzPgOpen();   // C12b: the choice «على صفحة المصحف» opens the piece on the page
   }
   function hzNextPiece() {
-    var z = HZM, p; player.stop(); z.pi++;
+    var z = HZM, p; player.stop(); z.pi++; z.noAuto = 0;
     if (z.k === "tq") { hzLap("nw"); p = load("hzProg", null); p.day.tp = z.pi >= z.pc.length ? 0 : z.pi; if (z.pi >= z.pc.length) p.day.tq = 1; save("hzProg", p); }
     if (z.pi >= z.pc.length) return showHzProg();
     hzPiece(); window.scrollTo(0, 0);
@@ -7512,8 +7664,9 @@
     z.rkEnd = 0;
     z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, cue: true, remind: hzRemind("rev"), hint: "سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", onFinish: hzRevOnPiece, onObject: hzRevOnObject, objLeft: function () { return 2 - ((load("hzProg", null).day || {}).rfix || 0); } });
     z.tq.go(3);
+    if (hzPgWant(z)) hzPgOpen();
   }
-  function hzRevNext() { var z = HZM; player.stop(); if (z.pi >= z.pc.length - 1) return; z.pi++; hzRevPiece(); window.scrollTo(0, 0); }
+  function hzRevNext() { var z = HZM; player.stop(); if (z.pi >= z.pc.length - 1) return; z.pi++; z.noAuto = 0; hzRevPiece(); window.scrollTo(0, 0); }
   function hzRevOnPiece(r, fx) {
     hzLap("rv");
     var z = HZM, p = load("hzProg", null), D = p.day, bt = document.getElementById("tqBtns");
@@ -7595,8 +7748,9 @@
     z.rkEnd = 0;
     z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, cue: true, remind: hzRemind("gate"), hint: "سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", onFinish: hzGtOnPiece, onObject: hzGtOnObject, objLeft: function () { return 2 - ((load("hzProg", null).day || {}).gfix || 0); } });
     z.tq.go(3);
+    if (hzPgWant(z)) hzPgOpen();
   }
-  function hzGtNext() { var z = HZM; player.stop(); if (!z || z.k !== "gate" || z.pi >= z.pc.length - 1) return; z.pi++; hzGtPiece(); window.scrollTo(0, 0); }
+  function hzGtNext() { var z = HZM; player.stop(); if (!z || z.k !== "gate" || z.pi >= z.pc.length - 1) return; z.pi++; z.noAuto = 0; hzGtPiece(); window.scrollTo(0, 0); }
   function hzGtOnPiece(r, fx) {
     var z = HZM, p = load("hzProg", null), D = p.day, bt = document.getElementById("tqBtns");
     z.res.push(r); D.gr = z.res.slice(); D.gi = z.pi + 1; save("hzProg", p);
@@ -7878,7 +8032,7 @@
       (D.debt >= 6 && p.st === "on" ? '<span class="hz-debt">' + (hzEn() ? "Review backlog " + D.debt : "دَين المراجعة " + ar(D.debt)) + "</span>" : "") + "</div>" +
       (p.st === "on" || p.st === "pause" ? '<button type="button" class="hz-btn ghost sm hz-mb" data-a="menu" aria-haspopup="menu" aria-expanded="' + hzMenuOpen + '" aria-label="المزيد">⋯</button>' : "") + "</div>" +
       (hzMenuOpen && p.st === "on" ? '<div class="hz-mnu" role="menu"><button type="button" role="menuitem" class="hz-btn ghost sm" data-a="mpause">إيقاف البرنامج مؤقتًا</button><button type="button" role="menuitem" class="hz-btn ghost sm" data-a="editplan">تعديل الخطة</button></div>' : "") +
-      '</div><div class="hz-main">';
+      '</div><div class="hz-main">' + hzPgCard();   // C12b: «أكمل المقطع» when a piece was left on the page
     if (hzNote === "excuse") { h += '<div class="hz-note ok hz-sheikh" role="status">قُبل عذرك: لا بوابة اليوم، وسلسلتك مجمّدة ولم تنقطع.</div>'; hzNote = ""; }
     if (p.sn && p.st === "on") h += hzStepCard(p, end);
     if (p.st === "pause" && p.pause) {   // C6: no stations while paused
@@ -8615,6 +8769,7 @@
     document.body.classList.toggle("pgview", /^#\/p\//.test(location.hash));
     brightSync(false);
     tabbar();
+    hzPgBar();   // C12b: the fixed bar of a programme piece (only on the mushaf)
     view.classList.remove("v-in"); if (!pageToPage) { void view.offsetWidth; view.classList.add("v-in"); }
     if (!/^#\/(p|s)\//.test(location.hash) && hifz.on) { hifz.on = false; hifz.test = null; reciteStop(); hifzBar(); }
     if (stopQibla) stopQibla();

@@ -615,6 +615,18 @@ body.has-player .hifz-bar { bottom: calc(max(10px, env(safe-area-inset-bottom)) 
 /* 5.27 #2: room under the page for the whole memorisation bar (its measured height + its offset incl. the safe area), so the nav row (moon) sits above it */
 body.has-hifz main, body.fs.pgview.has-hifz main#view { padding-bottom: calc(var(--hzbar, 66px) + max(10px, env(safe-area-inset-bottom)) + 24px); }
 body.has-hifz.has-player main, body.fs.pgview.has-hifz.has-player main#view { padding-bottom: calc(var(--hzbar, 66px) + max(10px, env(safe-area-inset-bottom)) + 98px); }
+/* C12b: a programme piece on the mushaf page: the bar at the top has no close button (only «رجوع» and «انتهيت»); the page and the app bar sit under it */
+.hz-pgbar { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: max(6px, env(safe-area-inset-top, 0px)) 10px 6px;
+  background: var(--card); border-bottom: 2px solid var(--accent); box-shadow: var(--shadow-lg); }
+.hz-pgbar b { flex: 1 1 150px; min-width: 0; font-size: 14px; line-height: 1.5; color: var(--accent); }
+.hz-pgbar .hz-pgb { display: flex; gap: 6px; }
+.hz-pgbar button { min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--text); font: 700 14px/1.3 inherit; cursor: pointer; }
+.hz-pgbar button.pri { background: var(--grad); color: var(--accent-ink); border-color: transparent; }
+.hz-pgbar small { flex: 1 0 100%; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.hz-pgbar small span { display: block; }
+body.has-hzpg:not(.fs) { padding-top: var(--hzpgh, 0px); }
+body.has-hzpg .bar, body.vread.has-hzpg .bar { top: var(--hzpgh, 0px); }
+.hz-pgt { margin: 8px 0 0; }
 .hz-info { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-inline-start: 6px; }
 .hz-info b { font-size: 13.5px; color: var(--accent); white-space: nowrap; }
 .hz-info span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }

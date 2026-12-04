@@ -591,6 +591,8 @@
     put("كان عندي عذر", "I had an excuse"); put("قُبل عذرك: لا بوابة اليوم، وسلسلتك مجمّدة ولم تنقطع.", "Your excuse is accepted: no gate today, and your streak is frozen, not broken.");
     put("إيقاف البرنامج مؤقتًا", "Pause the programme"); put("أسرع: ضاعِف المراجعة حتى يُسدَّد", "Faster: double the review until it is cleared");
     put("تتوقف المضاعفة تلقائيًا عندما يصير الدين أقل من ٦.", "Doubling stops by itself once the backlog drops below six.");
+    // #32 C12c: the station on the mushaf page (the toggle, the fixed bar, the talqin buttons); «Passage n of N» and «Continue passage n of N» are written in both languages in app.js (hzEn)
+    put("في المجلس", "In the session"); put("على صفحة المصحف", "On the mushaf page"); put("رجوع", "Back"); put("انتهيت", "Done");
     put("مجلس الحفظ", "Memorisation session"); put("حان موعد مجلس الحفظ: ورد اليوم في انتظارك.", "It is time for the memorisation session: today's portion is waiting for you.");
   })();
   for (var c in CITY) D[c] = CITY[c];
