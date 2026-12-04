@@ -1516,3 +1516,4 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - Registry gap (non-blocking): impact lists onRecite, hzPgRemLbl, key q. as unmapped -> add anchors in C15.
 - Phone check later: ✎ sheet + top bar on small screens, «لقّنّي هذه الآية» fits the ayah bar.
 - Resume: new session -> Phase 3 session 4: C13 (weekly report + share + out-of-scope due line) + C14 (hub #/hifz, 5th tab, «المزيد» cleanup, home card, the one question q.uiFocus, tour text, remove tqSwitch). Still open from C12: adoption from edit screen, calibration «suggest smaller» card, setup debt card, «اقرأ الربع n» read-only view. Push/APK asset/AAB still need owner OK.
+- Next-session prompt: plans/hifz-resume-phase3-s4.md (C13 + C14).
