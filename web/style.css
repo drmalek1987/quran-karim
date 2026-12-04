@@ -1493,6 +1493,7 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-debt { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; background: var(--hz-warn-soft); color: var(--hz-warn); font-size: 13px; font-weight: 700; }
 .hz-mins { display: block; }
 .hz-step .hz-btn { margin-top: 8px; }
+.hz-week ul { margin: 6px 0 0; padding-inline-start: 20px; }
 .hz-fast { margin: 10px 0; }
 .hz-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 8px 18px; border: 1px solid transparent; border-radius: 14px; background: var(--grad); color: var(--accent-ink); font: 700 16px/1.4 inherit; cursor: pointer; text-align: center; }
 .hz-btn.ghost { background: transparent; color: var(--accent); border-color: var(--accent); }

@@ -6864,7 +6864,8 @@
     week: ["أسبوع واحد", "أسبوعان", "أسبوعين", "أسابيع", "أسبوعًا", "week"], page: ["وجه واحد", "وجهان", "وجهين", "أوجه", "وجهًا", "page"],
     attempt: ["محاولة واحدة", "محاولتان", "محاولتين", "محاولات", "محاولة", "attempt"], passage: ["موضع واحد", "موضعان", "موضعين", "مواضع", "موضعًا", "passage"],
     unit: ["وحدة واحدة", "وحدتان", "وحدتين", "وحدات", "وحدة", "unit"], month: ["شهر واحد", "شهران", "شهرين", "أشهر", "شهرًا", "month"],
-    min: ["دقيقة واحدة", "دقيقتان", "دقيقتين", "دقائق", "دقيقة", "minute"], juz: ["جزء واحد", "جزءان", "جزءين", "أجزاء", "جزءًا", "juz'", "ajza'"] };
+    min: ["دقيقة واحدة", "دقيقتان", "دقيقتين", "دقائق", "دقيقة", "minute"], juz: ["جزء واحد", "جزءان", "جزءين", "أجزاء", "جزءًا", "juz'", "ajza'"],
+    quarter: ["ربع واحد", "ربعان", "ربعين", "أرباع", "ربعًا", "quarter"] };
   var HZS = null, hzTipsOpen = false, hzPlanOpen = false, hzFlash = "", hzWatch = 0, HZM = null, HZK = "", hzCool = 0, hzMenuOpen = false, hzNote = "";   // hzCool: days left before the mastery level may be lowered again (C6)   // HZM: the open station (C4), HZK: the kind of today (HZP.dayPlan)
   function hzEn() { return window.LANG === "en"; }
   function hzCnt(n, u, obl) {
@@ -6873,14 +6874,14 @@
     return n === 1 ? f[0] : n === 2 ? f[obl ? 2 : 1] : n <= 10 ? ar(n) + " " + f[3] : ar(n) + " " + f[4];
   }
   // a number of pages (in quarters) written in words
-  function hzPortion(x) {
+  function hzPortion(x, acc) {   // acc: the object form («اجتزت وجهًا ونصف وجه»)
     var q = Math.round(x * 4), i = Math.floor(q / 4), f = q % 4;
     if (q <= 0) return hzEn() ? "nothing" : "لا شيء";
     if (!hzEn()) {
       var fa = ["", "ربع", "نصف", "ثلاثة أرباع"][f];
       if (!i) return fa + " وجه";
-      var it = i === 1 ? "وجه" : i === 2 ? "وجهان" : hzCnt(i, "page");
-      return fa ? it + " و" + fa : it;
+      var it = i === 1 ? (acc ? "وجهًا" : "وجه") : i === 2 ? (acc ? "وجهين" : "وجهان") : hzCnt(i, "page");
+      return fa ? it + " و" + fa + (acc ? " وجه" : "") : it;   // acc: «وجهًا ونصف وجه» (owner's wording)
     }
     var fe = ["", "a quarter", "a half", "three quarters"][f];
     if (!i) return f === 3 ? "three quarters of a page" : f === 2 ? "half a page" : "a quarter page";
@@ -7221,6 +7222,8 @@
       save("hzProg", xo.prog); hzNote = "excuse"; return hzHome(hzOpenDay(xo.prog));
     }
     if (a === "sndone") { var sp = load("hzProg", null); delete sp.sn; save("hzProg", sp); return hzHome(sp); }
+    if (a === "wkshare") { var wp = load("hzProg", null); return shareText(hzWeekText(hzWeekData(wp, hzTodayN()))); }   // C13: sharing never dismisses the card
+    if (a === "wkdone") { var wd = load("hzProg", null); save("hzProg", HZP.weekDone(wd, HZP.fromDay(hzTodayN())).prog); return hzHome(load("hzProg", null)); }   // C13: only p.week moves
     if (a === "fast") {   // C12: double the review while the backlog is 6 or more (edit screen)
       var fp = load("hzProg", null), fo = HZP.setFast(fp, +v === 1, (fp.day || {}).debt || 0);
       if (!fo.err) save("hzProg", fo.prog);
@@ -8108,6 +8111,40 @@
     else h = en ? "Your review has been steady for 5 sessions in a row, so I have raised your portion by a quarter page. Your portion is now " + hzPortion(HZP.effWard(p)) + "." : "ثبتت مراجعتك ٥ مجالس متتالية، فزدتُ وردك ربع وجه. وردك الآن " + hzPortion(HZP.effWard(p)) + ".";
     return '<div class="hz-note hz-sheikh hz-step" role="status">' + h + "<br>" + (en ? "New completion date: " : "تاريخ الختم الجديد: ") + hzFmt(end) + '<button type="button" class="hz-btn sm block" data-a="sndone">أكمل</button></div>';
   }
+  function hzWeekData(p, t0) {   // C13: the 7 days ending today, read from the hist rows (endMajlis writes one only on a scheduled day)
+    var from = t0 - 6, rows = (p.hist || []).filter(function (r) { var d = HZP.toDay(r.d); return d >= from && d <= t0; }), seen = {}, sched = 0, att = 0, miss = [], d, dn = {}, pages = 0, ps = [], dts = [], pg = window.ED_KFGQPC.p;
+    rows.forEach(function (r) { dn[HZP.toDay(r.d)] = 1; });
+    for (d = from; d <= t0; d++) if (d >= HZP.toDay(p.start) && p.days.indexOf(HZP.dow(d)) >= 0) { sched++; if (dn[d]) att++; else miss.push(d); }
+    rows.forEach(function (r) {
+      if (r.dt != null) dts.push(r.dt);
+      if (r.a && r.b && r.p != null && r.p >= p.pass) { ps.push(r.p); if (!seen[r.a]) { seen[r.a] = 1; pages += HZP.calc({ from: r.a, to: r.b }, pg, "ward", 1, [0]).pages; } }
+    });
+    var avg = ps.length ? Math.round(ps.reduce(function (a, b) { return a + b; }, 0) / ps.length) : 0, d0 = dts.length ? dts[0] : 0, d1 = dts.length ? dts[dts.length - 1] : 0;
+    return { sched: sched, att: att, miss: miss, pages: pages, avg: avg, passed: ps.length > 0, back: dts.length && (d0 !== d1 || d0 > 0) ? [d0, d1] : null };
+  }
+  function hzWeekAtt(w, who) {   // «حضرت ٤ مجالس من ٥» / "You attended 4 of 5 sessions"
+    return hzEn() ? (who ? "You" : "I") + " attended " + w.att + " of " + w.sched + " sessions" : "حضرت " + (w.att === 1 ? "مجلسًا واحدًا" : hzCnt(w.att, "majlis", true)) + " من " + ar(w.sched);
+  }
+  function hzWeekOut(p) {   // due units outside the programme: a reminder only, nothing is counted against the student
+    return hzDueScope().filter(function (x) { return !HZP.inScope(p, x); }).length;
+  }
+  function hzWeekText(w) {   // the shared text: no name, no id, no out-of-scope line
+    var en = hzEn(), c = [hzWeekAtt(w, 0)];
+    if (w.passed) c.push(en ? "passed " + hzPortion(w.pages) + " with an average mastery of " + hzPct(w.avg) : "واجتزت " + hzPortion(w.pages, 1) + " بمتوسط إتقان " + hzPct(w.avg));
+    if (w.back) c.push(en ? "my review backlog went from " + w.back[0] + " to " + w.back[1] : (w.back[1] < w.back[0] ? "وانخفض" : "وصار") + " دَين المراجعة من " + ar(w.back[0]) + " إلى " + ar(w.back[1]));
+    if (en) return "Weekly report in Lawh: " + (c.length > 1 ? c.slice(0, -1).join(", ") + ", and " + c[c.length - 1] : c[0]) + ".";
+    return "التقرير الأسبوعي في لوْح: " + c.join("، ") + ".";
+  }
+  function hzWeekCard(p, t0) {   // C13: «تقرير الأسبوع», shown once weekDue and the majlis is done; «بارك الله فيك» alone moves p.week on
+    var w = hzWeekData(p, t0), en = hzEn(), l = [], m = w.miss.length, n = hzWeekOut(p), a = hzWeekAtt(w, 1);
+    if (m) a += en ? (m === 1 ? ", and missed " + hzWd(w.miss[0]) + "'s session" : ", and missed " + hzCnt(m, "majlis")) : (m === 1 ? "، وغبت عن مجلس " + hzWd(w.miss[0]) : "، وغبت عن " + hzCnt(m, "majlis", true));
+    l.push(a);
+    if (w.passed) l.push(en ? "You passed " + hzPortion(w.pages) + ", with an average mastery of " + hzPct(w.avg) : "اجتزت " + hzPortion(w.pages, 1) + "، بمتوسط إتقان " + hzPct(w.avg));
+    if (w.back) l.push(en ? "Review backlog: from " + w.back[0] + " to " + w.back[1] : "دَين المراجعة: من " + ar(w.back[0]) + " إلى " + ar(w.back[1]));
+    if (n) l.push(en ? n + " more " + (n === 1 ? "quarter is" : "quarters are") + " due in the Review tab, if you wish." : "وعندك " + hzCnt(n, "quarter") + (n === 1 ? " مستحق" : n === 2 ? " مستحقان" : n <= 10 ? " مستحقة" : " مستحقًا") + " خارج برنامجك في تبويب المراجعة، إن شئت.");
+    return '<div class="hz-note hz-sheikh hz-week" role="status"><b>' + (en ? "Here is a summary of your week, my child:" : "هذا ملخّص أسبوعك يا بُنيّ:") + "</b><ul>" + l.map(function (x) { return "<li>" + x + "</li>"; }).join("") +
+      '</ul><div class="hz-row"><button type="button" class="hz-btn ghost sm" data-a="wkshare">شارك</button><button type="button" class="hz-btn sm" data-a="wkdone">بارك الله فيك</button></div></div>';
+  }
   function hzHome(p) {
     var pg = window.ED_KFGQPC.p, known = hzKnown(), t0 = hzTodayN(), end = p.cur ? HZP.endDate(p, t0, pg, known) : null, W = p.w && p.w.d === HZP.fromDay(t0) ? p.w : null, w = W || (p.cur ? HZP.nextWard(p, pg, known) : null),
       nx = Math.max(t0, HZP.toDay(p.start)), D = p.day || {}, h;
@@ -8153,7 +8190,7 @@
     else if (!today && p.cur) h += '<div class="hz-info">' + hzNextLine(nx) + "</div>";
     else if (today && D.done) {   // the majlis is over: the sheikh's sentence of the day and the next scheduled day
       var nd = t0 + 1, pz = hzPraise(p); while (p.days.indexOf(HZP.dow(nd)) < 0) nd++;
-      h += '<div class="hz-note ok">أتممت مجلس اليوم.</div>' + (pz ? '<div class="hz-note hz-sheikh hz-praise" role="status">' + pz + "</div>" : "") + (p.cur ? '<div class="hz-info">' + hzNextLine(nd) + "</div>" : "");
+      h += '<div class="hz-note ok">أتممت مجلس اليوم.</div>' + (pz ? '<div class="hz-note hz-sheikh hz-praise" role="status">' + pz + "</div>" : "") + (p.st === "on" && HZP.weekDue(p, HZP.fromDay(t0)) ? hzWeekCard(p, t0) : "") + (p.cur ? '<div class="hz-info">' + hzNextLine(nd) + "</div>" : "");
     }
     if (p.st === "on" && today && !D.done) {   // the sheikh's lines of C6
       var sy = "", ev = D.ev || [];

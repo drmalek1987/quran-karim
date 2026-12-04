@@ -588,7 +588,7 @@
     put("أكمل", "Continue"); put("ذكِّرني", "Remind me"); put("المطلع لا يدخل في النتيجة", "The opening words are not scored");
     put("الكلمة المكشوفة محسوبة خطأً ولا رجوع فيها.", "The revealed word counts as a mistake and cannot be undone.");
     put("أعد قراءة الورد.", "Read the portion again."); put("اقرأ الورد", "Read the portion"); put("إلى المتشابهات", "To similar verses");
-    put("كان عندي عذر", "I had an excuse"); put("قُبل عذرك: لا بوابة اليوم، وسلسلتك مجمّدة ولم تنقطع.", "Your excuse is accepted: no gate today, and your streak is frozen, not broken.");
+    put("شارك", "Share"); put("بارك الله فيك", "May Allah bless you"); put("كان عندي عذر", "I had an excuse"); put("قُبل عذرك: لا بوابة اليوم، وسلسلتك مجمّدة ولم تنقطع.", "Your excuse is accepted: no gate today, and your streak is frozen, not broken.");
     put("إيقاف البرنامج مؤقتًا", "Pause the programme"); put("أسرع: ضاعِف المراجعة حتى يُسدَّد", "Faster: double the review until it is cleared");
     put("تتوقف المضاعفة تلقائيًا عندما يصير الدين أقل من ٦.", "Doubling stops by itself once the backlog drops below six.");
     // #32 C12c: the station on the mushaf page (the toggle, the fixed bar, the talqin buttons); «Passage n of N» and «Continue passage n of N» are written in both languages in app.js (hzEn)
