@@ -1530,7 +1530,31 @@
      "rewardCheck",
      "BADGES",
      "hzWard",
-     "hzRecord"
+     "hzRecord",
+     "hzLen",
+     "hzLenStep",
+     "hzMins",
+     "hzPagesAbout",
+     "hzDueScope",
+     "hzInstWard",
+     "hzLap",
+     "hzTs",
+     "hzSumWrite",
+     "hzRecord0",
+     "hzOutUnits",
+     "hzAdoptIds",
+     "hzAdoptCard",
+     "hzReqCard",
+     "hzRemind",
+     "hzPieceName",
+     "hzReadPiece",
+     "hzRecRemindEnd",
+     "hzWhy",
+     "hzPg",
+     "hzMetric",
+     "hzMissedDay",
+     "hzStepCard",
+     "hzFastRow"
     ],
     "keys": [
      "q.tqMode",
@@ -1543,6 +1567,7 @@
     "java": [],
     "css": [
      ".hz-seg",
+     ".hz-opt",
      ".hz-qcard",
      ".hz-scene",
      ".hz-stn",
@@ -1558,7 +1583,15 @@
      ".hz-dot",
      ".hz-resume",
      ".hz-pair",
-     ".hz-note"
+     ".hz-note",
+     ".hz-adopt",
+     ".hz-why",
+     ".hz-req",
+     ".hz-mnu",
+     ".hz-mb",
+     ".hz-debt",
+     ".hz-rnote",
+     ".hz-fast"
     ],
     "files": [
      "web/hzprog.js"

@@ -572,6 +572,25 @@
     put("بدء خطة جديدة؟ يُحفظ سجل هذه الخطة في الجهاز نسخةً واحدةً فقط (آخر خطة مكتملة)، وتبدأ الخطة الجديدة بسجل فارغ. ستبقى نتائجك في خريطة الحفظ والمراجعة.",
       "Start a new plan? The record of this plan is kept on the device as a single copy (the last completed plan only), and the new plan starts with an empty record. Your results stay in the memorisation map and reviews.");
     put("سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", "Recite the passage from memory with the microphone. Anything not heard counts as a mistake; tap “Done” at the end.");
+    // #32 C12 (part A): the daily-time option of question 3, the instalment day (the review first, the quarter page after it); counts and sentences with numbers are written in both languages in app.js
+    put("أو حدّد المدة أو الوقت المخصّص وسأحسب لك الورد.", "Or set the plan length or your daily time and I will work out the portion.");
+    put("الورد اليومي", "Daily portion"); put("مدة الخطة", "Plan length"); put("الوقت المخصّص", "Daily time"); put("أيام", "Days"); put("أسابيع", "Weeks"); put("أشهر", "Months");
+    put("الدقائق في اليوم", "Minutes a day"); put("مقترح", "Suggested"); put("مخصّص", "Custom");
+    put("بهذا الخيار يُتخطّى السؤال ٤ (مقدار المراجعة)، فوقتك هو الذي يحدّده.", "With this option question 4 (review amount) is skipped; your time sets it.");
+    put("أقل من ٢٠ دقيقة: تتبدّل الأيام، يوم جديد (ربع وجه) ثم يوم مراجعة بالوقت كله.", "Under 20 minutes: the days alternate, a new day (a quarter page) then a review day using all your time.");
+    put("تُفتح بعد اجتياز المراجعة", "Opens after the review is passed");
+    // #32 C12 (part B): the adoption card, the why lines, the request card, the opening cue, "Remind me", the gate's excuse, the menu, the fast switch; sentences with numbers are in app.js (hzEn)
+    put("لا الآن، أبدأ بداية جديدة", "Not now, start fresh"); put("اختر أجزاء", "Choose ajza'"); put("نعم، كله", "Yes, all of it");
+    put("اختر ما تريد مراجعته من أجزائك المحفوظة.", "Choose what to review from the ajza' you have memorised.");
+    put("قيد التثبيت", "Being consolidated"); put("(قيد التثبيت)", "(being consolidated)"); put("وحدات التثبيت تُختبر اليوم ولا تُحسب دَينًا عليك.", "Units being consolidated are tested today and never count as backlog.");
+    put("لماذا؟", "Why?"); put("أتقن مراجعة اليوم فيُفتح لك ربع وجه جديد.", "Master today's review to unlock a new quarter page.");
+    put("إن لم تجتز: مجلس اليوم سيكون مراجعة فقط، وغدًا ستكون محاولة جديدة.", "If you do not pass: today's session will be review only, and tomorrow there will be a new attempt.");
+    put("أكمل", "Continue"); put("ذكِّرني", "Remind me"); put("المطلع لا يدخل في النتيجة", "The opening words are not scored");
+    put("الكلمة المكشوفة محسوبة خطأً ولا رجوع فيها.", "The revealed word counts as a mistake and cannot be undone.");
+    put("أعد قراءة الورد.", "Read the portion again."); put("اقرأ الورد", "Read the portion"); put("إلى المتشابهات", "To similar verses");
+    put("كان عندي عذر", "I had an excuse"); put("قُبل عذرك: لا بوابة اليوم، وسلسلتك مجمّدة ولم تنقطع.", "Your excuse is accepted: no gate today, and your streak is frozen, not broken.");
+    put("إيقاف البرنامج مؤقتًا", "Pause the programme"); put("أسرع: ضاعِف المراجعة حتى يُسدَّد", "Faster: double the review until it is cleared");
+    put("تتوقف المضاعفة تلقائيًا عندما يصير الدين أقل من ٦.", "Doubling stops by itself once the backlog drops below six.");
     put("مجلس الحفظ", "Memorisation session"); put("حان موعد مجلس الحفظ: ورد اليوم في انتظارك.", "It is time for the memorisation session: today's portion is waiting for you.");
   })();
   for (var c in CITY) D[c] = CITY[c];
