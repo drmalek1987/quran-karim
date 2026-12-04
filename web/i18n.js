@@ -449,6 +449,9 @@
   (function () {
     function put(k, v) { if (D[k] === undefined) D[k] = v; }
     // C14a: the memorisation hub (#/hifz). The hub itself renders its English with hzEn() (its titles collide with older entries); these cover the same strings elsewhere.
+    // C14b: the home question and its setting (the p21 prototype's approved English)
+    put("كيف تريد أن يساعدك التطبيق؟", "How would you like the app to help you?"); put("سنرتّب لك الشاشة الرئيسية على ذلك، ويمكنك تغييره من الإعدادات.", "We will arrange your home screen around it; you can change it in Settings.");
+    put("القراءة والأذكار", "Reading and adhkar"); put("الحفظ والمراجعة", "Memorisation and review"); put("ترتيب الشاشة الرئيسية", "Home screen order");
     put("مجلسك اليوم", "Today's session"); put("ادخل المجلس", "Enter the session"); put("ابدأ برنامج الحفظ", "Start the memorisation programme");
     put("مجلسك: خطة يومية يتابعك فيها الشيخ", "Your session: a daily plan the shaykh follows with you"); put("مراجعة اليوم", "Today's review"); put("راجع", "Review");
     put("أدوات", "Tools"); put("اسمع وردّد", "Listen and repeat"); put("اختبر أي موضع", "Test any passage"); put("فرّق المتشابه", "Tell similar verses apart");

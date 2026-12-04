@@ -114,6 +114,39 @@
    "stable": true
   },
   {
+   "id": "home.hifzcard",
+   "name_ar": "الشاشة الرئيسية: بطاقة الحفظ والسؤال الواحد",
+   "name_en": "Home: the hifz card and the one question",
+   "area": "home",
+   "routes": [],
+   "anchors": {
+    "js": [
+     "homeHifzCard",
+     "focusQ",
+     "syncFocusSel",
+     "hzSumWrite",
+     "qBack"
+    ],
+    "keys": [
+     "q.uiFocus",
+     "q.uiAsk",
+     "q.hzHomeX"
+    ],
+    "java": [],
+    "css": [
+     ".hz-hc",
+     ".hero-s",
+     ".fq-dlg"
+    ]
+   },
+   "ui_groups": [
+    "C14b: الشاشة الرئيسية"
+   ],
+   "phone": [],
+   "risk": "med",
+   "stable": true
+  },
+  {
    "id": "home.hijri",
    "name_ar": "التاريخ الهجري",
    "name_en": "Hijri date",

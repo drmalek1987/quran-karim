@@ -2697,6 +2697,7 @@ async function fresh(ctx, vp) {
   const hzOpen = async (hash, o = {}) => {
     const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 } });
     if (o.mic !== false) await c.addInitScript(() => { window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; });
+    if (o.nowd) await c.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); });   // C14b: the automatic start of the home question is skipped under automation
     if (o.bridge) await c.addInitScript(() => { window.AppBridge = { alarms: null, setAlarms(j) { this.alarms = JSON.parse(j); }, buzz() {}, buzzPattern() {}, tick() {} }; });   // C7: captures the reminders
     await fresh(c, { width: o.w || 390, height: o.h || 844 });
     const reqs = []; p.on('request', r => reqs.push(r.url()));
@@ -3624,6 +3625,82 @@ async function fresh(ctx, vp) {
     await ev(([pr]) => { localStorage.setItem('q.hzProg', JSON.stringify(pr)); localStorage.removeItem('q.hzSched'); }, [PROG()]); await p.reload(); await wait(700); await go('#/hifzlog', 400); const c0 = await line(); await A.c.close();
     const B = await hzOpen('#/hifzlog', { pre: { lang: 'en', hzSched: SCHED3, hzProg: PROG() } }); const e = await line(); await B.c.close();
     return assert(a === '٢ من المستحق اليوم في برنامج الحفظ، وستراجعها في مجلسك.' && pos && b2 === null && c0 === null && e === "2 of today's due items are in your programme; you will review them in your session.", JSON.stringify([a, pos, b2, c0, e])); });
+  // ================= C14b (#32): الشاشة الرئيسية: بطاقة الحفظ الواحدة، ترتيب التركيز، والسؤال الواحد =================
+  const G14B = 'C14b: الشاشة الرئيسية';
+  const ORD = ['cont', 'hj-bar', 'home-row', 'kCard', 'hzHC', 'tdCard', 'hzPgRes', 'tqPgRes'];
+  const homeOrder = () => ev(ORD => [...document.getElementById('view').children].map(e => e.id && ORD.includes(e.id) ? e.id : ORD.find(k => e.classList.contains(k)) || '').filter(Boolean).join(), ORD);
+  const hcTxt = () => ev(() => { const c = document.getElementById('hzHC'); return c ? { t: [...c.querySelectorAll('.kc-txt > *')].map(x => x.textContent), btn: (document.getElementById('hzHCGo') || {}).textContent, x: (document.getElementById('hzHCx') || {}).getAttribute ? document.getElementById('hzHCx').getAttribute('aria-label') : null } : null; });
+  const todayD = () => ev(() => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); });
+  const OK = { onboarded: true, tourDone: true };
+  await check(G14B, 'ترتيب «القراءة والأذكار» (الافتراضي) والحفظ: القارئ زي ما كان، والحفظ بطاقته أولًا و«متابعة القراءة» سطر مضغوط بنفس #cont', async () => {
+    const A = await hzOpen('#/', { pre: OK }); const o0 = await homeOrder(); const h0 = await ev(() => document.getElementById('cont').getBoundingClientRect().height); await A.c.close();
+    const B = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'r', hzProg: PROG() }, OK) }); const o1 = await homeOrder(); await B.c.close();
+    const C = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'h' }, OK) }); const o2 = await homeOrder(); const h2 = await ev(() => document.getElementById('cont').getBoundingClientRect().height); const cls = await ev(() => document.getElementById('cont').className);
+    await p.click('#cont'); await wait(500); const nav = await ev(() => location.hash); await C.c.close();
+    const D = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'h', hzProg: PROG() }, OK) }); const o3 = await homeOrder(); await D.c.close();
+    return assert(o0 === 'cont,hj-bar,home-row,kCard,hzHC' && o1 === 'cont,hj-bar,home-row,kCard,hzHC' && o2 === 'hzHC,cont,hj-bar,home-row,kCard' && o3 === 'hzHC,cont,hj-bar,home-row,kCard' && h2 < h0 - 25 && h2 < 80 && /hero-s/.test(cls) && /^#\/(s|p)\//.test(nav), JSON.stringify([o0, o1, o2, o3, h0, h2, cls, nav])); });
+  await check(G14B, 'بطاقة الحفظ (أ): «مجلسك اليوم» + p.sum + «المجلس نحو ١٥ دقيقة» (من p.sumM) + «ادخل المجلس» → #/talqin/p، وبلا sumM بلا سطر الدقائق، و hzprog.js مش اتحمّل', async () => {
+    const { c, reqs } = await hzOpen('#/', { pre: { hzProg: PROG({ sumM: 15 }) } }); const t = await hcTxt(); const e0 = await ev(() => typeof window.HZP); const hz0 = reqs.some(u => /hzprog/.test(u));
+    await p.click('#hzHCGo'); await wait(800); const a = await ev(() => location.hash); await go('#/', 500); await p.click('#hzHC .kc-txt'); await wait(800); const a2 = await ev(() => location.hash);
+    await ev(([pr]) => localStorage.setItem('q.hzProg', JSON.stringify(Object.assign(pr, { st: 'pause', sumM: 0 }))), [PROG()]); await p.reload(); await wait(700); await go('#/', 400); const t2 = await hcTxt(); const o2 = await homeOrder();
+    await c.close();
+    return assert(t.t.join('|') === 'مجلسك اليوم|ربع وجه من الملك + مراجعة ربعين|المجلس نحو ١٥ دقيقة' && t.btn === 'ادخل المجلس' && e0 === 'undefined' && !hz0 && a === '#/talqin/p' && a2 === '#/talqin/p'
+      && t2.t.join('|') === 'مجلسك اليوم|ربع وجه من الملك + مراجعة ربعين' && o2 === 'cont,hj-bar,home-row,kCard,hzHC', JSON.stringify([t, e0, hz0, a, a2, t2, o2])); });
+  await check(G14B, 'بطاقة الحفظ (أ) بالإنجليزي: p.sumEn وسطر الدقائق، والرجوع لـ p.sum لو sumEn ناقصة', async () => {
+    const A = await hzOpen('#/', { pre: { lang: 'en', hzProg: PROG({ sumM: 15 }) } }); const t = await hcTxt(); await A.c.close();
+    const B = await hzOpen('#/', { pre: { lang: 'en', hzProg: PROG({ sumEn: undefined, sumM: 1 }) } }); const t2 = await hcTxt(); await B.c.close();
+    return assert(t.t.join('|') === "Today's session|A quarter-page of Al-Mulk + review of two quarters|The session takes about 15 minutes" && t.btn === 'Enter the session' && t2.t[1] === 'ربع وجه من الملك + مراجعة ربعين' && t2.t[2] === 'The session takes about 1 minute', JSON.stringify([t, t2])); });
+  await check(G14B, 'بطاقة الحفظ: «أكمل المقطع ٢ من ٣» بتحل محل بطاقة المجلس (برنامج شغّال)، و«أكمل التلقين» بطاقة منفصلة', async () => {
+    const d = await (async () => { const n = new Date(); return n.getFullYear() + '-' + (n.getMonth() + 1) + '-' + n.getDate(); })();
+    const { c } = await hzOpen('#/', { pre: { hzProg: PROG({ sumM: 15, day: { mp: { d, n: 2, N: 3 } } }), tqPg: { d, s: 1, a: 1, b: 3, n: 3 } } }); const o = await homeOrder(); const t = await ev(() => [(document.getElementById('hzPgRes') || {}).innerText, !!document.getElementById('hzHC')]);
+    await c.close();
+    return assert(o === 'cont,hj-bar,home-row,kCard,hzPgRes,tqPgRes' && /أكمل المقطع ٢ من ٣/.test(t[0]) && !t[1], JSON.stringify([o, t])); });
+  await check(G14B, 'بطاقة الحفظ (ب): «اليوم» (الحفظ المسجّل بلا برنامج) بمكانها، والهدف جواها (home-row one)', async () => {
+    const { c } = await hzOpen('#/', { pre: { hzSched: SCHED3 } }); const o = await homeOrder(); const r = await ev(() => [document.querySelector('.home-row').classList.contains('one'), !document.getElementById('hzHC'), !!document.getElementById('tGoal')]);
+    await p.click('#tdCard .kc-txt b'); await wait(500); const h = await ev(() => location.hash); await c.close();
+    return assert(o === 'cont,hj-bar,home-row,kCard,tdCard' && r.every(Boolean) && h === '#/hifzlog', JSON.stringify([o, r, h])); });
+  await check(G14B, 'بطاقة الحفظ (ج): «ابدأ برنامج الحفظ» + «ابدأ» → #/talqin/p، و✕ بيخفيها (q.hzHomeX) وتفضل مخفية بعد إعادة التحميل، وبالإنجليزي', async () => {
+    const A = await hzOpen('#/', {}); const t = await hcTxt(); const o = await homeOrder(); await p.click('#hzHCGo'); await wait(700); const a = await ev(() => location.hash); await go('#/', 500);
+    await p.click('#hzHCx'); await wait(300); const o1 = await homeOrder(); const x = await ev(() => localStorage.getItem('q.hzHomeX')); await p.reload(); await wait(800); const o2 = await homeOrder(); await A.c.close();
+    const B = await hzOpen('#/', { pre: { lang: 'en' } }); const e = await hcTxt(); await B.c.close();
+    return assert(t.t.join('|') === 'برنامج الحفظ|ابدأ برنامج الحفظ|مجلسك: خطة يومية يتابعك فيها الشيخ' && t.btn === 'ابدأ' && t.x === 'إخفاء' && o === 'cont,hj-bar,home-row,kCard,hzHC' && a === '#/talqin/p' && o1 === 'cont,hj-bar,home-row,kCard' && x === '1' && o2 === o1
+      && e.t.join('|') === 'Memorisation|Start the memorisation programme|Your session: a daily plan the shaykh follows with you' && e.btn === 'Start' && e.x === 'Hide', JSON.stringify([t, o, a, o1, x, o2, e])); });
+  await check(G14B, 'السؤال (بالإجبار): الأسئلة والإجابتين، «الحفظ والمراجعة» بيحفظ q.uiFocus h وبيغيّر الترتيب، و«القراءة والأذكار» r', async () => {
+    const A = await hzOpen('#/', { pre: OK }); const was = await ev(() => !document.querySelector('.fq-back')); await ev(() => window.__focusQ(true)); await wait(200);
+    const q = await ev(() => { const d = document.querySelector('.fq-back'); return d ? { t: d.querySelector('b').textContent, h: d.querySelector('.hint').textContent, o: [...d.querySelectorAll('.fq-opt')].map(x => x.textContent + ':' + x.dataset.v + ':' + !!x.querySelector('svg')), x: d.querySelector('.fq-x').getAttribute('aria-label') } : null; });
+    await p.click('.fq-opt[data-v=h]'); await wait(300); const o = await homeOrder(); const s = await ev(() => [localStorage.getItem('q.uiFocus'), localStorage.getItem('q.uiAsk'), !!document.querySelector('.fq-back'), document.getElementById('uiFocusSel').value]); await A.c.close();
+    const B = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'h' }, OK) }); await ev(() => window.__focusQ(true)); await wait(200); await p.click('.fq-opt[data-v=r]'); await wait(300); const o2 = await homeOrder(); const s2 = await ev(() => localStorage.getItem('q.uiFocus')); await B.c.close();
+    const E = await hzOpen('#/', { pre: Object.assign({ lang: 'en' }, OK) }); await ev(() => window.__focusQ(true)); await wait(250);
+    const qe = await ev(() => { const d = document.querySelector('.fq-back'); return [d.querySelector('b').textContent, d.querySelector('.hint').textContent, [...d.querySelectorAll('.fq-opt')].map(x => x.textContent).join('|'), d.querySelector('.fq-x').getAttribute('aria-label')].join('//'); }); await E.c.close();
+    return assert(was && q && q.t === 'كيف تريد أن يساعدك التطبيق؟' && q.h === 'سنرتّب لك الشاشة الرئيسية على ذلك، ويمكنك تغييره من الإعدادات.' && q.o.join() === 'القراءة والأذكار:r:true,الحفظ والمراجعة:h:true' && q.x === 'إغلاق'
+      && o === 'hzHC,cont,hj-bar,home-row,kCard' && s[0] === '"h"' && s[1] === '1' && !s[2] && s[3] === 'h' && o2 === 'cont,hj-bar,home-row,kCard,hzHC' && s2 === '"r"'
+      && qe === 'How would you like the app to help you?//We will arrange your home screen around it; you can change it in Settings.//Reading and adhkar|Memorisation and review//Close', JSON.stringify([was, q, o, s, o2, s2, qe])); });
+  await check(G14B, 'السؤال: الإغلاق بأي طريقة (✕، الخلفية، رجوع، Esc) بيحفظ q.uiAsk ويسيب q.uiFocus فاضي (القارئ)', async () => {
+    const bad = [];
+    for (const how of ['x', 'back', 'bg', 'esc']) {
+      const { c } = await hzOpen('#/', { pre: OK }); await ev(() => window.__focusQ(true)); await wait(150);
+      if (how === 'x') await p.click('.fq-x'); else if (how === 'back') await ev(() => window.qBack()); else if (how === 'bg') await p.mouse.click(5, 5); else await p.keyboard.press('Escape');
+      await wait(250); const r = await ev(() => [localStorage.getItem('q.uiAsk'), localStorage.getItem('q.uiFocus'), !!document.querySelector('.fq-back')]); const o = await homeOrder();
+      if (r[0] !== '1' || r[1] !== null || r[2] || o !== 'cont,hj-bar,home-row,kCard,hzHC') bad.push(how + ' ' + JSON.stringify([r, o])); await c.close(); }
+    return assert(!bad.length, bad.join(' | ')); });
+  await check(G14B, 'السؤال تلقائيًا: مرة واحدة بعد الجولة (onboarded + tourDone) فقط، مش مع الجولة، ولا بعد q.uiAsk أو q.uiFocus، ولا تحت الأتمتة', async () => {
+    const A = await hzOpen(null, { nowd: true, pre: OK }); await wait(1500); const a = await ev(() => !!document.querySelector('.fq-back')); await ev(() => window.qBack()); await wait(200); await p.reload(); await wait(2000); const a2 = await ev(() => !!document.querySelector('.fq-back')); await A.c.close();
+    const B = await hzOpen(null, { nowd: true, pre: { onboarded: true } }); await wait(2600); const b2 = await ev(() => [!!document.querySelector('.fq-back'), !!document.querySelector('.tour')]); await B.c.close();
+    const C = await hzOpen(null, { nowd: true, pre: Object.assign({ uiFocus: 'h' }, OK) }); await wait(1600); const c2 = await ev(() => !!document.querySelector('.fq-back')); await C.c.close();
+    const D = await hzOpen(null, { pre: OK }); await wait(1600); const d2 = await ev(() => !!document.querySelector('.fq-back')); await D.c.close();
+    const E = await hzOpen(null, { nowd: true, pre: Object.assign({ uiAsk: 0 }, OK) }); await ev(() => localStorage.removeItem('q.uiAsk')); await p.goto('about:blank'); await p.goto(W + '#/more'); await wait(1800); const e2 = await ev(() => !!document.querySelector('.fq-back')); await E.c.close();
+    return assert(a && !a2 && !b2[0] && b2[1] && !c2 && !d2 && !e2, JSON.stringify([a, a2, b2, c2, d2, e2])); });
+  await check(G14B, 'الإعدادات: «ترتيب الشاشة الرئيسية» اختيار بإجابتين بيغيّر الترتيب فورًا ويحفظ q.uiFocus، وبالإنجليزي', async () => {
+    const A = await hzOpen('#/', { pre: OK }); await p.click('#btnSettings'); await wait(300);
+    const l = await ev(() => { const s = document.getElementById('uiFocusSel'); return [s.closest('.row').textContent.trim().split('\n')[0].slice(0, 30), [...s.options].map(o => o.textContent + ':' + o.value).join(), s.value]; });
+    await p.selectOption('#uiFocusSel', 'h'); await wait(300); const o = await homeOrder(); const s = await ev(() => localStorage.getItem('q.uiFocus')); await p.reload(); await wait(700); await p.click('#btnSettings'); await wait(200); const v = await ev(() => document.getElementById('uiFocusSel').value);
+    await p.selectOption('#uiFocusSel', 'r'); await wait(300); const o2 = await homeOrder(); await A.c.close();
+    const B = await hzOpen('#/', { pre: { lang: 'en' } }); await p.click('#btnSettings'); await wait(300); const le = await ev(() => { const s = document.getElementById('uiFocusSel'); return [s.closest('.row').firstChild.textContent.trim(), [...s.options].map(o => o.textContent).join('|')]; }); await B.c.close();
+    return assert(/ترتيب الشاشة الرئيسية/.test(l[0]) && l[1] === 'القراءة والأذكار:r,الحفظ والمراجعة:h' && l[2] === 'r' && o === 'hzHC,cont,hj-bar,home-row,kCard' && s === '"h"' && v === 'h' && o2 === 'cont,hj-bar,home-row,kCard,hzHC' && le[0] === 'Home screen order' && le[1] === 'Reading and adhkar|Memorisation and review', JSON.stringify([l, o, s, v, o2, le])); });
+  await check(G14B, 'hzSumWrite بيكتب p.sumM (دقائق المجلس) لبرنامج شغّال، وصفر لو موقوف، والبطاقة بتقرأه', async () => {
+    const { c } = await hzPlan({}); const r = await ev(() => { const pr = JSON.parse(localStorage.getItem('q.hzProg')); hzSumWrite(pr); const on = pr.sumM, est = HZP.estMinutes(pr); pr.st = 'pause'; hzSumWrite(pr); const ps = pr.sumM; pr.st = 'on'; hzSumWrite(pr); localStorage.setItem('q.hzProg', JSON.stringify(pr)); return [on, Math.round(est), ps, pr.sumM, typeof pr.sum]; });
+    await go('#/', 600); await p.reload(); await wait(800); const t = await hcTxt(); await c.close();
+    return assert(r[0] > 0 && r[0] === r[1] && r[2] === 0 && r[3] === r[0] && r[4] === 'string' && t && t.t.length === 3 && /^المجلس نحو /.test(t.t[2]), JSON.stringify([r, t])); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات', () => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));

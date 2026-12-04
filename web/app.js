@@ -925,7 +925,7 @@
   window.qBack = function () {
     if (tour.active()) { tour.close(); return true; }   // C5: Back closes the tour (marks it done)
     var ds = document.querySelectorAll(".dlg-back"), d = ds[ds.length - 1];   // the topmost one (a confirm can sit over the note dialog)
-    if (d) { d.remove(); return true; }
+    if (d) { if (d._dismiss) d._dismiss(); else d.remove(); return true; }   // C14b: the home question saves q.uiAsk on any dismissal
     if (!sheet.hidden) { sheet.hidden = true; return true; }
     if (!indexSheet.hidden) { indexSheet.hidden = true; blurIn(indexSheet); return true; }
     var x = document.querySelector('#ayahBar button[data-c="x"]');
@@ -978,18 +978,19 @@
     titleEl.textContent = "لوْح";
     btnBack.hidden = true;
     var last = load("last", null), lastPage = load(edKey("lastPage"), null);
-    var html = "";
+    var html = "", hf = load("uiFocus", "r") === "h";   // C14b: «الحفظ والمراجعة» = the hifz card first and «متابعة القراءة» as one compact line; unset / «القراءة والأذكار» = the order as it was
     if (mode === "pages" && lastPage) {
-      html += hero("سورة " + Q.s[surahOfPage(lastPage) - 1][0], "صفحة " + ar(lastPage) + " · الجزء " + JUZ_NAMES[juzOfPage(lastPage) - 1]);
+      html += hero("سورة " + Q.s[surahOfPage(lastPage) - 1][0], "صفحة " + ar(lastPage) + " · الجزء " + JUZ_NAMES[juzOfPage(lastPage) - 1], hf);
     } else if (last) {
-      html += hero("سورة " + Q.s[last[0] - 1][0], "الآية " + ar(last[1]));
-    } else html += hero("سورة الفاتحة", "ابدأ القراءة من أول المصحف");
+      html += hero("سورة " + Q.s[last[0] - 1][0], "الآية " + ar(last[1]), hf);
+    } else html += hero("سورة الفاتحة", "ابدأ القراءة من أول المصحف", hf);
     var hj = hijri(new Date()), fs = fastOf(new Date());
     if (hj) html += '<div class="hj-bar">' + ic("moon") + "<span>" + new Date().toLocaleDateString(window.LANG === "en" ? "en-GB" : "ar-EG", { weekday: "long" }) + " " + hj.text + "</span>" + (fs ? "<small>يُستحب صيامه: " + fs + "</small>" : "") + "</div>";
     // 5.16 U5: with a memorised surah, «هدف اليوم» lives inside the «النهارده» card (one card, no repeat)
-    var td = todayCard();
-    html += '<div class="home-row' + (td ? " one" : "") + '"><button class="mini" id="tPrayer">' + ic("clock") + "<span>" + prayerTileText() + "</span></button>" + (td ? "" : goalCard()) + "</div>";
-    html += khatmaCard() + td + hzPgCard() + tqPgCard();   // 5.26 #1: the resume button now lives only in «المراجعة»; C12b: «أكمل المقطع» of a programme piece left on the page
+    // 5.26 #1: the resume button now lives only in «المراجعة»; C12b: «أكمل المقطع» of a programme piece left on the page; C14b: ONE hifz card (homeHifzCard), after the khatma card, or first with the hifz focus
+    var td = todayCard(), hc = homeHifzCard(td), tdIn = !!td && hc === td, hz = hc + tqPgCard();   // the goal ring lives in «اليوم» only when that card is the one shown
+    html += '<div class="home-row' + (tdIn ? " one" : "") + '"><button class="mini" id="tPrayer">' + ic("clock") + "<span>" + prayerTileText() + "</span></button>" + (tdIn ? "" : goalCard()) + "</div>";
+    html = hf ? hz + html + khatmaCard() : html + khatmaCard() + hz;
     // 5.13 P2.2: the mic is always on the home screen: it finds the ayah being recited anywhere in the Quran, opens its
     // page and follows the reading there (the same rdToggle / rdHear as the mic on the mushaf)
     rdPage = null;
@@ -1004,11 +1005,34 @@
     if (mode === "pages" && lastPage) document.getElementById("cont").onclick = function () { openPage(lastPage); };
     else if (last) document.getElementById("cont").onclick = function () { go(last[0], last[1]); };
     else document.getElementById("cont").onclick = function () { mode === "pages" ? openPage(pageOf(1, 1)) : go(1, 1); };
+    var hzC = document.getElementById("hzHC"); if (hzC) {
+      hzC.onclick = function () { location.hash = "#/talqin/p"; };
+      var hzG = document.getElementById("hzHCGo"); if (hzG) hzG.onclick = function (ev) { ev.stopPropagation(); location.hash = "#/talqin/p"; };
+      var hzX = document.getElementById("hzHCx"); if (hzX) hzX.onclick = function (ev) { ev.stopPropagation(); save("hzHomeX", 1); showHome(); };
+    }
     mountIndex(document.getElementById("idx"), 0);
+    focusQ.soon();
   }
 
-  function hero(title, sub) {
-    return '<button class="hero" id="cont"><div class="hero-txt"><small>متابعة القراءة</small><b>' + title + "</b><span>" + sub +
+  // C14b: the home's ONE hifz card, read from the stored fields only (no hzprog.js, no HZP.*):
+  // a programme (st on/pause) -> «أكمل المقطع» if a piece was left on the page, else «مجلسك اليوم» + p.sum + the minutes; else «النهارده» (td) when something is memorised; else the invitation (hidden by its ✕ = q.hzHomeX)
+  function homeHifzCard(td) {
+    var p = load("hzProg", null), en = hzEn();
+    if (p && (p.st === "on" || p.st === "pause")) {
+      var pc = hzPgCard(); if (pc) return pc;
+      var sm = (en && p.sumEn) || p.sum, mn = p.sumM > 0 ? p.sumM : 0;
+      return '<div class="kcard hz-hc" id="hzHC" role="button" tabindex="0"><span class="kc-txt"><small>' + (en ? "Today's session" : "مجلسك اليوم") + "</small>" + (sm ? "<b>" + esc(sm) + "</b>" : "") +
+        (mn ? "<small>" + (en ? "The session takes about " + hzCnt(mn, "min") : "المجلس نحو " + hzCnt(mn, "min")) + "</small>" : "") + '</span><button type="button" class="td-go" id="hzHCGo">' + (en ? "Enter the session" : "ادخل المجلس") + "</button></div>";
+    }
+    if (td) return td;
+    if (load("hzHomeX", 0)) return "";
+    return '<div class="kcard hz-hc" id="hzHC" role="button" tabindex="0"><span class="kc-txt"><small>' + (en ? "Memorisation" : "برنامج الحفظ") + "</small><b>" + (en ? "Start the memorisation programme" : "ابدأ برنامج الحفظ") + "</b><small>" +
+      (en ? "Your session: a daily plan the shaykh follows with you" : "مجلسك: خطة يومية يتابعك فيها الشيخ") + '</small></span><button type="button" class="td-go" id="hzHCGo">' + (en ? "Start" : "ابدأ") +
+      '</button><button type="button" class="hz-hcx" id="hzHCx" aria-label="' + (en ? "Hide" : "إخفاء") + '">' + ic("x") + "</button></div>";
+  }
+
+  function hero(title, sub, compact) {
+    return '<button class="hero' + (compact ? " hero-s" : "") + '" id="cont"><div class="hero-txt"><small>متابعة القراءة</small><b>' + title + "</b><span>" + sub +
       '</span></div><span class="hero-go">' + ic("play") + "</span></button>";
   }
 
@@ -5281,6 +5305,46 @@
     return { show: show, hide: hide };
   })();
 
+  // ---------- C14b: the one question «كيف تريد أن يساعدك التطبيق؟» (q.uiFocus "r" | "h"; closing it = q.uiAsk 1, i.e. reader) ----------
+  // Once, on home only, after the welcome and the tour (q.tourDone), never under automation; QA forces it with window.__focusQ(true).
+  var focusQ = (function () {
+    var open = null, tm = 0;
+    function can() {
+      var h = location.hash;
+      return (!h || h === "#" || h === "#/") && load("onboarded", false) && load("tourDone", false) && !load("uiFocus", null) && !load("uiAsk", 0) && !navigator.webdriver && !tour.active() &&
+        !document.querySelector(".wel, .dlg-back, .sheet:not([hidden])") && indexSheet.hidden;
+    }
+    function show(force) {
+      if (open) return false;
+      if (!force && !can()) return false;
+      var d = el('<div class="dlg-back fq-back"><div class="dlg fq-dlg" role="dialog" aria-modal="true" aria-labelledby="fqT"><button type="button" class="fq-x" aria-label="إغلاق">' + ic("x") + '</button><b id="fqT">كيف تريد أن يساعدك التطبيق؟</b>' +
+        '<p class="hint">سنرتّب لك الشاشة الرئيسية على ذلك، ويمكنك تغييره من الإعدادات.</p>' +
+        '<button type="button" class="fq-opt" data-v="r">' + ic("book") + "<span>القراءة والأذكار</span></button>" +
+        '<button type="button" class="fq-opt" data-v="h">' + ic("eyeoff") + "<span>الحفظ والمراجعة</span></button></div></div>").firstChild;
+      document.body.appendChild(d); open = d;
+      function end() { open = null; document.removeEventListener("keydown", key, true); d.remove(); }
+      function key(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); d._dismiss(); } }
+      d._dismiss = function () { end(); if (!load("uiFocus", null)) save("uiAsk", 1); };
+      d.onclick = function (e) { if (e.target === d) d._dismiss(); };
+      d.querySelector(".fq-x").onclick = d._dismiss;
+      d.querySelectorAll(".fq-opt").forEach(function (b) { b.onclick = function () { end(); save("uiFocus", b.dataset.v); save("uiAsk", 1); if (homeShown) showHome(); syncFocusSel(); }; });
+      document.addEventListener("keydown", key, true);
+      d.querySelector('.fq-opt[data-v="r"]').focus({ preventScroll: true });
+      return true;
+    }
+    function soon() { clearTimeout(tm); if (can()) tm = setTimeout(function () { show(false); }, 600); }   // re-checked when it fires (the tour or a dialog may have come up meanwhile)
+    window.__focusQ = function (force) { return show(force === true); };   // QA hook
+    return { soon: soon, show: show };
+  })();
+  function syncFocusSel() { var s = document.getElementById("uiFocusSel"); if (s) s.value = load("uiFocus", "r") === "h" ? "h" : "r"; }
+  (function () {   // C14b: the same choice in Settings, under «مظهر التطبيق»
+    var row = document.createElement("label"); row.className = "row";
+    row.innerHTML = 'ترتيب الشاشة الرئيسية<select id="uiFocusSel" class="sel-field"><option value="r">القراءة والأذكار</option><option value="h">الحفظ والمراجعة</option></select>';
+    document.getElementById("theme").closest(".row").after(row);
+    var s = row.querySelector("select"); syncFocusSel();
+    s.onchange = function () { save("uiFocus", s.value); save("uiAsk", 1); if (homeShown) showHome(); };
+  })();
+
   // ---------- C5 #33b: first-run tour (coach marks) ----------
   // Same bubble placement as barTip (clamped to the viewport). A step whose target is missing or 0-size (or off screen) is skipped.
   // Shown once (q.tourDone); automatically only on home, after the welcome, never under automation (QA forces it with window.__tour(true)).
@@ -7390,6 +7454,7 @@
       });
     } finally { window.LANG = en0; }
     p.sum = r[0]; if (r[1] || typeof T === "function") p.sumEn = r[1];
+    p.sumM = 0; try { if (p.st === "on" && p.cur) p.sumM = Math.max(0, Math.round(HZP.estMinutes(p)) || 0); } catch (e) {}   // C14b: the minutes line of the home card (read without HZP)
   }
   function hzAttempt(n) { return hzEn() ? "Attempt " + n + " of 3" : "محاولة " + ar(n) + " من " + ar(3); }
   function hzPct(p) { return hzEn() ? p + "%" : ar(p) + "٪"; }
