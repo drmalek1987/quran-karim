@@ -1500,3 +1500,4 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - C12 skipped (later): adoption from edit screen («ضمّ لاحق»), calibration «suggest smaller» card, setup debt card; «اقرأ الربع n» opens read-only view.
 - Usage after C12: 5-hour 77% (C12 A+B ~350k subagent tokens each) -> C12b would cross 90% mid-run; stopped at a clean checkpoint.
 - Resume: Phase 3 session 2 continues with C12b only (recite/talqin on the mushaf page from the majlis: toggle «في المجلس | على صفحة المصحف» in q.hzProg.on, mask only the piece's ayat, 3 anti-lost guards, result via pend/verdict path; precedents hifzToggle, mask, mushaf test, hifzFollow — grep). Checks: qk-impact mushaf+hifz groups, pixel diff of the mushaf outside the programme. Then C12c+C13+C14. Push/APK asset/AAB still need owner OK.
+- Next-session prompt: plans/hifz-resume-phase3-s3.md (C12b + C12c).
