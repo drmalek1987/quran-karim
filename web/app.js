@@ -4639,7 +4639,23 @@
     });
     return H;
   }
-  window.hzSetMemo = hzSetMemo; window.hzSetRev = hzSetRev; window.hzRecord = hzRecord;   // QA
+  // C11: one hzRecord per attempt. The programme keeps the attempt's result as p.day.pend (in q.hzProg, so it survives closing the app)
+  // while an objection («قرأت بشكل صحيح») can still replace it; hzPendFlush writes it once, when the result is settled. (prog.pend is the engine's.)
+  function hzPendSet(k, A, ms) {
+    var p = load("hzProg", null); if (!p || !p.day) return;
+    p.day.pend = { k: k, d: todayStr(), marks: A.marks, p: A.p, sp: A.sp, rev: k === "rev", ms: ms || [] }; save("hzProg", p);
+  }
+  function hzPendFlush() {
+    try {
+      var s = localStorage.getItem("q.hzProg"); if (!s || s.indexOf('"pend":{') < 0) return;   // cheap check: parse only when something is pending
+      var p = JSON.parse(s), e = p && p.day && p.day.pend; if (!e) return;
+      hzRecord(e.marks, e.p, { rev: !!e.rev, sp: e.sp, memo: function (x) { return (e.ms || []).indexOf(+x) >= 0; } });
+      p = load("hzProg", null); if (p && p.day) { delete p.day.pend; save("hzProg", p); }
+    } catch (e) {}
+  }
+  window.hzSetMemo = hzSetMemo; window.hzSetRev = hzSetRev; window.hzRecord = hzRecord; window.hzPendSet = hzPendSet; window.hzPendFlush = hzPendFlush;   // QA
+  // No flush on visibilitychange / pagehide: going to the background (a call) must not settle an attempt the user may still object to.
+  // day.pend is already in localStorage, and route() flushes it at the next app start.
   // test ranges: ayat by their place in the whole Quran (0..6235); quarters and halves from the 240 rub' al-hizb (QURAN.h)
   var AY0 = null;
   function ayStart() { if (!AY0) { AY0 = [0]; for (var i = 0; i < 114; i++) AY0.push(AY0[i] + Q.s[i][3]); } return AY0; }
@@ -6840,6 +6856,7 @@
   function hzOnHash() { var h = location.hash; return h === "#/talqin/p" || (h === "#/talqin" && load("tqMode", "s") === "p"); }
 
   function showHzProg() {
+    hzPendFlush();
     titleEl.textContent = "المجلس";
     btnBack.hidden = false;
     if (htv.on) { htv.on = false; Mic.stop(); }
@@ -7002,9 +7019,9 @@
     if (a === "mic") return micTest(document.getElementById("hzMicOut"), el);
     if (a === "tipsok") { save("hzTips", 1); hzTipsOpen = false; if (HZM) { document.getElementById("hzTipsBox").innerHTML = ""; return; } return z ? hzSetup() : hzHome(load("hzProg", null)); }
     if (a === "stn") return hzStn(v);
-    if (a === "stback") return showHzProg();
+    if (a === "stback") { hzPendFlush(); return showHzProg(); }
     if (a === "stips") { var bx = document.getElementById("hzTipsBox"); bx.innerHTML = bx.innerHTML ? "" : hzTips(); return; }
-    if (a === "readdone") { save("hzProg", HZP.readDone(load("hzProg", null))); return hzStn("rec"); }
+    if (a === "readdone") { hzPendFlush(); save("hzProg", HZP.readDone(load("hzProg", null))); return hzStn("rec"); }
     if (a === "nextpc") return hzNextPiece();
     if (a === "nextrv") return hzRevNext();
     if (a === "nextgt") return hzGtNext();
@@ -7059,6 +7076,8 @@
   // and day.tq (talqin done) / day.tp (the piece the talqin is on). The recitation is tqSteps in strict mode; its score goes through hzRecord
   // (like htFinish) and then HZP.reciteResult. q.hzSched is never written here: hzRecord alone schedules.
   function hzOpenDay(p) {
+    hzPendFlush();
+    p = load("hzProg", p) || p;   // the flush rewrote q.hzProg (day.pend removed)
     var t0 = hzTodayN(), ds = HZP.fromDay(t0), od = 0, o, q;
     if (p.day && p.day.d === ds && p.day.nn) od = 99;   // C6: a no-new day stays one although the review lowers the count
     else { try { od = hzDueList(0, hzSchedData()).filter(function (x) { return x.over >= 3; }).length; } catch (e) {} }
@@ -7144,8 +7163,9 @@
       return hzMidMsg(r, "nextpc");
     }
     var A = hzAcc(z.res), o;
-    hzRec(A);
+    hzPendSet("rec", A, hzRecMs());
     o = HZP.reciteResult(load("hzProg", null), hzTodayN(), A.p); save("hzProg", o.prog);
+    if (o.prog.w.ok || (o.prog.fix || 0) >= 2) hzPendFlush();   // final: a pass allows no objection, and 2 are used up
     hzVerdict(o.events, o.prog, A.p);
   }
   function hzAcc(res) {   // all the pieces of the attempt: the marks per ayah, the words right / all, each surah's score, the portion's score
@@ -7153,9 +7173,8 @@
     res.forEach(function (r) { Object.keys(r.marks).forEach(function (k) { m[k] = r.marks[k]; }); right += r.right; n += r.n; sp[r.s] = r.n ? Math.round(r.right * 100 / r.n) : 100; });
     return { marks: m, right: right, n: n, sp: sp, p: n ? Math.round(right * 100 / n) : 100 };
   }
-  function hzRec(A) {   // exactly like htFinish: hzRecord decides the map / hzSched, the programme only its own state
-    var pc = HZM.pc;
-    hzRecord(A.marks, A.p, { rev: false, memo: function (x) { return pc.some(function (c) { return c[0] === +x && c[1] === 1 && c[2] === Q.s[c[0] - 1][3]; }); }, sp: A.sp });
+  function hzRecMs() {   // like htFinish's memo: the surahs this ward covers whole (a list, so it can be stored in day.pend)
+    return HZM.pc.filter(function (c) { return c[1] === 1 && c[2] === Q.s[c[0] - 1][3]; }).map(function (c) { return c[0]; });
   }
   function hzOnObject(r) {   // «قرأت بشكل صحيح»: the last piece's result is replaced, the engine counts the objection (max 2 an attempt)
     var z = HZM, o;
@@ -7168,7 +7187,9 @@
     z.res[z.res.length - 1] = r;
     var A = hzAcc(z.res); o = HZP.objection(load("hzProg", null), hzTodayN(), A.p);
     if (o.events.indexOf("objection") < 0) return;
-    save("hzProg", o.prog); hzRec(A); hzVerdict(o.events, o.prog, A.p);
+    save("hzProg", o.prog); hzPendSet("rec", A, hzRecMs());   // replaces the attempt's pending result
+    if (o.prog.w.ok || (o.prog.fix || 0) >= 2) hzPendFlush();
+    hzVerdict(o.events, o.prog, A.p);
   }
   function hzVerdict(ev, prog, p) {
     var w = prog.w, en = hzEn(), left = Math.max(0, 3 - w.tries), pc = hzPct(p), h, fx = document.getElementById("htFix"), t0 = hzTodayN();
@@ -7266,8 +7287,8 @@
   }
   function hzRevDone() {   // the last piece: one score for the review, exactly like the mushaf ward test
     var z = HZM, p = load("hzProg", null), A = hzAcc(z.res);
-    hzRecord(A.marks, A.p, { rev: true, sp: A.sp });
     p.day.s[2] = 1; p.day.ri = z.pc.length; p.day.rr = z.res.slice(); save("hzProg", p);
+    hzPendSet("rev", A, []); if ((p.day.rfix || 0) >= 2) hzPendFlush();   // an objection replaces this pend; written once when settled
     document.getElementById("hzMsg").innerHTML = '<div class="hz-note ok">' + hzPct(A.p) + (hzEn() ? ": today's review is complete." : ": اكتملت مراجعة اليوم.") + "</div>" + hzBackBtn();
   }
   // ----- C6: the gate («البوابة») -----
@@ -7334,6 +7355,7 @@
   function hzGtDone() {   // the last piece: one score for the gate (recorded like the review), then the engine's verdict
     var z = HZM, p = load("hzProg", null), A = hzAcc(z.res), o, en = hzEn(), pc = hzPct(A.p), h, ok;
     if (p.day.gate) return showHzProg();
+    hzPendFlush(); p = load("hzProg", null);   // C11: an older pending attempt is never lost (p reloaded: the flush removed day.pend)
     hzRecord(A.marks, A.p, { rev: true, sp: A.sp });
     o = HZP.gateResult(p, hzTodayN(), A.p); ok = o.events.indexOf("gatePass") >= 0;
     o.prog.day.gs = A.p; o.prog.day.gi = z.pc.length; o.prog.day.gr = z.res.slice(); save("hzProg", o.prog);
@@ -8272,6 +8294,7 @@
     if (htRecNow) { try { htRecNow.stop(); } catch (e) {} }
   }
   function route() {
+    hzPendFlush();   // C11: leaving the programme (a route change) settles a pending attempt; also runs at app start
     window.qkTurn = null;   // set again only by the mushaf page view (the strip turns pages there, not in vertical reading)
     var wasHome = homeShown; homeShown = false;   // only the home branch below restores it, so entering home from another screen resets the scroll
     testMicOff();

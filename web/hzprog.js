@@ -17,7 +17,9 @@
 //
 // Return convention of the state-changing functions: { prog: <new prog>, events: [strings], ...extras }.
 // Events: pass fail closed halved needRead blocked objection objectionMax gatePass gateFail gateDone pauseEnd autopause
-// complete badge:p1|p7|p30|pq|pend.
+// complete badge:p1|p7|p30|pq|pend; v3: fastOff fastOn revOk revFail remind remindEnd excuse stepDown stepUp calib suggestSmaller adopted.
+// Data version v3 (migrate): scope/adoption, daily-time plan, review debt rules, "remind me", excuse day, calibration, weekly report.
+// v3 day rules apply only when dayPlan gets info.debt (the scope debt); with info.overdue alone the old v2 behaviour is unchanged.
 (function () {
   "use strict";
   var EPS = 1e-9;
@@ -39,6 +41,14 @@
     for (var d = start, c = 0; d < start + 4000; d++) if (has(days, dow(d)) && ++c === n) return d;
     return start;
   }
+
+  // scheduled weekdays among the `len` days starting at day number `start`
+  function countSched(days, start, len) {
+    var n = 0;
+    for (var d = start; d < start + len; d++) if (has(days, dow(d))) n++;
+    return n;
+  }
+  function cmpKey(a, b) { var x = parseKey(a), y = parseKey(b); return x[0] !== y[0] ? x[0] - y[0] : x[1] - y[1]; }
 
   // ---- ayahs and pages ---------------------------------------------------------------------------------------
   function parseKey(k) { var p = k.split(":"); return [+p[0], +p[1]]; }
@@ -87,7 +97,7 @@
   function sumPages(list) { var s = 0; for (var i = 0; i < list.length; i++) s += list[i].w; return s; }
 
   // ---- calc: the 5-question set-up numbers -----------------------------------------------------------------
-  // range {from:"78:1", to:"114:6"}; mode "ward" (val = 0.25..2 pages/majlis) | "weeks" (val = weeks); days = weekdays array;
+  // range {from:"78:1", to:"114:6"}; mode "ward" (val = 0.25..2 pages/majlis) | "weeks" (val = weeks) | "days" (val = days); days = weekdays array;
   // opts {known, start (a date: adds `end`)}. memorised ayahs are skipped (reported in memoPages).
   function calc(range, pg, mode, val, days, opts) {
     opts = opts || {};
@@ -97,7 +107,9 @@
     if (!d) return { out: "days", pages: P };
     if (mode === "ward") { ward = val; if (ward < 0.25 || ward > 2) out = ward < 0.25 ? "low" : "high"; }   // never above 2 pages
     else {
-      r.rawWard = P / (val * d);
+      // "days": the plan length is in calendar days, so count the real scheduled days (or the average share when no start)
+      var maj = mode === "days" ? (opts.start != null ? countSched(days, toDay(opts.start), val) : Math.round(val * d / 7)) : val * d;
+      r.rawWard = P / Math.max(1, maj);
       ward = q4(r.rawWard);
       if (ward < 0.25) out = "low"; else if (ward > 2) out = "high";   // plan can't be built; the sheikh warns, user edits
     }
@@ -109,24 +121,114 @@
     return r;
   }
 
-  // a fresh prog from the answers: cfg {from,to,days,ward|weeks,rev,pass,rem,known}
-  function create(cfg, pg, today) {
-    var t = toDay(today), days = cfg.days.slice().sort(function (a, b) { return a - b; });
-    var c = calc({ from: cfg.from, to: cfg.to }, pg, cfg.weeks ? "weeks" : "ward", cfg.weeks || cfg.ward || 0.5, days, { known: cfg.known });
+  // ---- v3 data ----------------------------------------------------------------------------------------------
+  // v1/v2/v3 in, v3 out; idempotent; only adds what is missing ("nMaj" is the sessions-held counter, there is no field n)
+  function migrate(prog) {
+    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "" };
+    for (var k in def) if (p[k] === undefined) p[k] = def[k];
+    if (p.adopt === undefined) p.adopt = [];
+    if (p.len === undefined) p.len = p.weeks ? p.weeks * 7 : null;
+    if (p.week === undefined && p.start) p.week = fromDay(toDay(p.start) + 7);
+    p.v = 3;
+    return p;
+  }
+  // the daily-time choices: 10 15 20 30 45 60, or a custom 15..180 in steps of 15
+  function minOk(m) { return typeof m === "number" && (has([10, 15, 20, 30, 45, 60], m) || (m >= 15 && m <= 180 && m % 15 === 0)); }
+  // what `min` minutes a day buy: ~40% for new (nw secs per 1/4 page), the rest for review (rv secs per page).
+  // alt: under 1/4 page of new fits -> new and review alternate (revDay on odd majalis). cal = measured {nw, rv} or null.
+  function timePlan(min, cal) {
+    var secs = min * 60, nw = (cal && cal.nw) || 480, rv = (cal && cal.rv) || 300;
+    var quarters = Math.floor(0.4 * secs / nw + EPS), alt = quarters < 1;
+    var ward = Math.min(2, Math.max(0.25, quarters * 0.25));
+    var rev = Math.max(0.25, q4((alt ? secs : secs - ward * 4 * nw) / rv));
+    return { ward: ward, rev: rev, alt: alt, mins: min };
+  }
+
+  // a fresh prog from the answers: cfg {from,to,days,ward|weeks|len,min,rev,pass,rem,known,prior}
+  // old = the previous (ended) prog: an owed gate carries over when the new plan starts within 7 days of its end.
+  function create(cfg, pg, today, old) {
+    var t = toDay(today), days = cfg.days.slice().sort(function (a, b) { return a - b; }), tp = null;
+    if (cfg.min != null) { if (!minOk(cfg.min)) return { err: "min" }; tp = timePlan(cfg.min, null); }
+    var start = schedDay(days, t, 1), mode = "ward", val = tp ? tp.ward : (cfg.ward || 0.5);
+    if (cfg.len) { mode = "days"; val = cfg.len; } else if (cfg.weeks) { mode = "weeks"; val = cfg.weeks; }
+    else if (!tp) val = cfg.ward || 0.5;
+    var c = calc({ from: cfg.from, to: cfg.to }, pg, mode, val, days, { known: cfg.known, start: fromDay(start) });
     if (c.out) return { err: c.out };
-    var start = schedDay(days, t, 1);
-    return {
-      v: 1, st: "on", from: cfg.from, to: cfg.to, days: days, ward: c.ward, weeks: cfg.weeks || null,
-      rev: cfg.rev || 0.25, pass: cfg.pass || 85, passLow: null, rem: cfg.rem || null,
+    var p = {
+      v: 3, st: "on", from: cfg.from, to: cfg.to, days: days, ward: c.ward, weeks: cfg.weeks || null,
+      len: cfg.len || (cfg.weeks ? cfg.weeks * 7 : null), min: tp ? cfg.min : null,
+      rev: tp ? tp.rev : (cfg.rev || 0.25), pass: cfg.pass || 85, passLow: null, rem: cfg.rem || null,
       start: fromDay(start), cur: c.first, w: null, day: { d: null, gate: 0, s: [0, 0, 0, 0] },
-      att: fromDay(start - 1), halfLeft: 0, gateOwed: false, pause: null, pend: null, mutDue: [], fix: 0,
-      streak: 0, nMaj: 0, nPass: 0, q95: 0, failDays: 0, badges: {}, hist: []
+      att: fromDay(start - 1), halfLeft: 0, gateOwed: false, gateCarry: 0, pause: null, pend: null, mutDue: [], fix: 0,
+      streak: 0, nMaj: 0, nPass: 0, q95: 0, failDays: 0, badges: {}, hist: [], adopt: []
     };
+    adoptInto(p, cfg.prior || []);   // already memorised inside the range: adopted, never debt
+    if (old && old.endD && t - toDay(old.endD) <= 7 && old.gateOwed) {
+      p.gateOwed = true; p.gateCarry = 1;
+      p.gh = (old.hist || []).filter(function (r) { return r.a && r.p >= old.pass; }).slice(-30)
+        .map(function (r) { return { d: r.d, a: r.a, b: r.b, p: r.p }; });
+    }
+    return migrate(p);
+  }
+
+  // ---- scope + adoption (units are opaque ids; the app gives their ayah ranges) ----------------------------------------
+  function adoptEntry(p, u) { for (var i = 0; i < (p.adopt || []).length; i++) if (p.adopt[i].u === u) return p.adopt[i]; return null; }
+  function adoptInto(p, units) {   // mutates p (a clone owned by the caller); keeps order, no duplicates
+    if (!p.adopt) p.adopt = [];
+    for (var i = 0; i < units.length; i++) if (!adoptEntry(p, units[i])) p.adopt.push({ u: units[i], st: "wait" });
+  }
+  // x {u, a, b} is in the plan scope: overlaps [from, to] and is not waiting for adoption, or was adopted ("in")
+  function inScope(prog, x) {
+    var e = adoptEntry(prog, x.u);
+    if (e && e.st === "in") return true;
+    if (e && e.st === "wait") return false;
+    return cmpKey(x.a, prog.to) <= 0 && cmpKey(x.b, prog.from) >= 0;
+  }
+  // due = [{u, a, b, over (days overdue)}]: units overdue >= 3 days that are in scope
+  function scopeDebt(prog, due) {
+    var n = 0;
+    for (var i = 0; i < due.length; i++) if (due[i].over >= 3 && inScope(prog, due[i])) n++;
+    return n;
+  }
+  function adopt(prog, units) { var n = clone(prog); adoptInto(n, units); return { prog: n, events: [] }; }
+  function unadopt(prog, units) {
+    if (prog.gateOwed) return { err: "gate", prog: prog, events: [] };
+    var n = clone(prog);
+    n.adopt = (n.adopt || []).filter(function (e) { return !has(units, e.u); });
+    return { prog: n, events: [] };
+  }
+  // the next ids to re-learn today: 2, or 4 while the fast catch-up is on
+  function adoptToday(prog) {
+    var out = [], k = prog.fast ? 4 : 2, a = prog.adopt || [];
+    for (var i = 0; i < a.length && out.length < k; i++) if (a[i].st === "wait") out.push(a[i].u);
+    return out;
+  }
+  // whatever the score: the ledger (hzRecord) schedules it; below 80 it is due tomorrow
+  function adoptResult(prog, u) {
+    var n = clone(prog), e = adoptEntry(n, u);
+    if (e) e.st = "in"; else n.adopt.push({ u: u, st: "in" });
+    return { prog: n, events: ["adopted"] };
   }
 
   // ---- today's portion ------------------------------------------------------------------------------------
   // size in pages for the next new portion: the plan ward, or half of it (min 1/4) while the 2-majlis penalty runs
-  function effWard(prog) { return prog.halfLeft > 0 ? halve(prog.ward) : prog.ward; }
+  // v3: the "new breathes" step (stp) lowers it by 1/4 page per level, never below 1/4 (new never becomes zero)
+  function effWard(prog) {
+    var w = Math.max(0.25, q4(prog.ward - 0.25 * (prog.stp || 0)));
+    return prog.halfLeft > 0 ? halve(w) : w;
+  }
+  // highest breathing level: ward down to 1/4, then one more level = 1/4 page every other majlis (revDay)
+  function stpMax(prog) { return Math.round((prog.ward - 0.25) / 0.25) + 1; }
+  // review pages for today; doubled by the fast catch-up (needs debt >= 6 today), never above 10
+  function revBudget(prog) {
+    var base = prog.min ? timePlan(prog.min, prog.cal).rev : (prog.rev || 0.25), debt = prog.day && prog.day.debt;
+    return prog.fast && debt >= 6 && prog.nMaj >= 1 ? Math.min(10, base * 2) : base;
+  }
+  // rough length of a majlis in minutes (new quarters x nw + review pages x rv, measured values or defaults)
+  function estMinutes(prog) {
+    var nw = (prog.cal && prog.cal.nw) || 480, rv = (prog.cal && prog.cal.rv) || 300;
+    return Math.round((effWard(prog) * 4 * nw + revBudget(prog) * rv) / 60);
+  }
   // {a, b, next (key after b or null), pages, n, half, ward} cut from prog.cur; null when the range is finished
   function nextWard(prog, pg, known, fromKey) {
     var cur = fromKey || prog.cur;
@@ -143,7 +245,7 @@
     var nw = nextWard(p, pg, known);
     if (!nw) { p.w = null; return p; }
     var fails = (p.w && p.w.a === nw.a && p.w.closed && !p.w.ok) ? p.w.fails : 0;
-    p.w = { a: nw.a, b: nw.b, next: nw.next, d: t, pages: nw.pages, tries: 0, fails: fails, half: nw.half ? 1 : 0, ok: 0, closed: 0, needRead: 0, last: null, passP: null, passTry: 0, undo: null };
+    p.w = { a: nw.a, b: nw.b, next: nw.next, d: t, pages: nw.pages, tries: 0, fails: fails, fk: 0, passFk: 0, half: nw.half ? 1 : 0, ok: 0, closed: 0, needRead: 0, last: null, passP: null, passTry: 0, undo: null };
     p.fix = 0;
     return p;
   }
@@ -169,8 +271,10 @@
     if (!p.pend || toDay(p.pend.from) >= t) return;
     var c = p.pend.c;
     if (c.days) p.days = c.days.slice().sort(function (a, b) { return a - b; });
-    if (c.ward) { p.ward = c.ward; p.weeks = null; }
-    if (c.weeksVal) { p.weeks = c.weeksVal; p.ward = c.ward; }
+    if (c.ward) { p.ward = c.ward; p.weeks = null; p.len = null; }
+    if (c.weeksVal) { p.weeks = c.weeksVal; p.ward = c.ward; p.len = c.weeksVal * 7; }
+    if (c.lenVal) { p.len = c.lenVal; p.weeks = null; p.ward = c.ward; }
+    if (c.min != null) p.min = c.min;
     if (c.rev != null) p.rev = c.rev;
     if (c.rem !== undefined) p.rem = c.rem;
     p.pend = null;
@@ -185,6 +289,7 @@
       if (p.pause.len > 3) p.gateOwed = true;
       p.st = "on"; p.pause = null; p.att = ds; ev.push("pauseEnd");
     }
+    var miss1 = 0, sk = 0;
     if (p.st === "on" && t >= toDay(p.start)) {
       var att = toDay(p.att), m = scheduledDays(p, att, t);
       // absent a week AND a scheduled day was missed (a once-a-week plan is "absent" 7 days between majalis by design)
@@ -192,31 +297,59 @@
         p.st = "pause"; p.pause = { from: fromDay(att + 1), to: null, gate: 1, reason: "auto", len: t - att - 1 };
         p.streak = 0; ev.push("autopause");
       } else {
-        if (m >= 1) { p.streak = 0; p.gateOwed = true; ev.push("gateOwed"); }
+        if (m >= 1) { sk = p.streak; miss1 = m === 1 && !p.gateOwed ? 1 : 0; p.streak = 0; p.gateOwed = true; ev.push("gateOwed"); }
         if (m >= 2) p.halfLeft = 2;
       }
     }
     p.day = { d: ds, gate: 0, s: [0, 0, 0, 0], done: 0 };
+    if (miss1) { p.day.miss1 = 1; p.day.sk = sk; }   // exactly one missed day and no gate owed before it: an excuse may restore the streak (it must never cancel an older gate)
     return { prog: p, events: ev };
   }
-  // info {overdue: units overdue >=3 days, mutPairs: memorised mutashabih pairs}. Returns the decision for today plus
-  // the opened prog to save: {kind, stations, halfPortion, gateNeeded, prog, events}
+  // info {overdue: units overdue >=3 days (v2), debt: in-scope units overdue >=3 days (v3), mutPairs: memorised mutashabih pairs}.
+  // Returns the decision for today plus the opened prog to save: {kind, stations, halfPortion, gateNeeded, prog, events}
+  // v3 kinds (only when info.debt != null): lockNew, revDay, inst.
   function dayPlan(prog, today, info) {
     info = info || {};
     var t = toDay(today), o = openDay(prog, t), p = o.prog, mut = info.mutPairs == null || info.mutPairs >= 3;
+    var v3 = info.debt != null, debt = info.debt;
     function res(kind, stations, extra) {
       var r = { kind: kind, stations: stations, halfPortion: false, gateNeeded: false, prog: p, events: o.events };
       for (var k in extra) r[k] = extra[k];
       return r;
     }
+    if (v3) {
+      p.day.debt = debt;
+      if (p.fast && debt < 6) { p.fast = 0; o.events.push("fastOff"); }   // the catch-up ends by itself when the debt is gone
+    }
     if (p.st === "end" || !p.cur) return res("done", [], {});
     if (p.st === "pause") return res(p.pause && p.pause.reason === "auto" ? "autopause" : "pause", [], {});
     if (t < toDay(p.start) || !has(p.days, dow(t))) return res("off", [], { optionalReview: true });   // nothing is counted
-    var tail = mut ? ["rev", "mut"] : ["rev"], needGate = p.gateOwed && p.nPass > 0 && p.day.gate !== "pass";
+    // v3: the very first majlis has no gate (nothing to test) unless one was carried over from the previous plan
+    var tail = mut ? ["rev", "mut"] : ["rev"], locked = v3 && (p.revFail || 0) >= 2;
+    var needGate = p.gateOwed && (p.nPass > 0 || (v3 && p.gateCarry)) && p.day.gate !== "pass";
     if (p.day.gate === "fail") return res("reviewOnly", ["gate"].concat(tail), { gateNeeded: true });   // gate repeats tomorrow
-    if (needGate) return res("gate", ["gate", "tq", "rec"].concat(tail), { gateNeeded: true, halfPortion: p.halfLeft > 0 });
-    if (info.overdue >= 6) return res("noNew", tail, {});
+    if (needGate) return res("gate", locked ? ["gate"].concat(tail) : ["gate", "tq", "rec"].concat(tail), { gateNeeded: true, halfPortion: p.halfLeft > 0 });
+    if (!v3) return info.overdue >= 6 ? res("noNew", tail, {}) : res("normal", ["tq", "rec"].concat(tail), { halfPortion: p.halfLeft > 0 });
+    if (locked) return res("lockNew", tail, {});   // new stays locked until one whole review passes
+    var alt = (p.min && timePlan(p.min, p.cal).alt) || (p.stp || 0) >= stpMax(p);
+    if (alt && (p.nMaj || 0) % 2 === 1) return res("revDay", tail, {});
+    if (debt >= 6) return res("inst", ["rev", "tq", "rec"].concat(mut ? ["mut"] : []), { instWard: 0.25 });
     return res("normal", ["tq", "rec"].concat(tail), { halfPortion: p.halfLeft > 0 });
+  }
+  // inst day: the new quarter page opens only after today's whole review passed
+  function instOpen(prog) { return !!(prog.day && prog.day.revOk === 1); }
+  // all review pieces of today >= 80? A failed review keeps new locked (revFail >= 2) until a whole one passes.
+  function reviewResult(prog, today, allPass) {
+    var n = openDay(prog, today).prog;
+    n.day.revOk = allPass ? 1 : 0;
+    n.revFail = allPass ? 0 : (n.revFail || 0) + 1;
+    return { prog: n, events: [allPass ? "revOk" : "revFail"] };
+  }
+  // the fast catch-up (double review) needs a debt of 6+ and at least one majlis held
+  function setFast(prog, on, debt) {
+    if (on && !(debt >= 6 && prog.nMaj >= 1)) return { err: "fast", prog: prog, events: [] };
+    var n = clone(prog); n.fast = on ? 1 : 0;
+    return { prog: n, events: [on ? "fastOn" : "fastOff"] };
   }
 
   // ---- recitation of the wird (station 3) ----------------------------------------------------------------
@@ -226,20 +359,32 @@
     if (!w || w.d !== fromDay(toDay(today)) || w.ok || w.closed) return { prog: n, events: ["blocked"] };
     if (w.needRead) return { prog: n, events: ["needRead"] };
     w.tries++; w.last = p;
-    if (p >= n.pass) { w.ok = 1; w.passP = p; w.passTry = w.tries; ev.push("pass"); }
-    else {
-      ev.push("fail");
-      if (w.tries >= 3) {
-        w.closed = 1; w.fails++; ev.push("closed");
-        if (w.fails >= 2) {     // same portion failed on two consecutive days: halve the ward for good
-          w.undo = n.ward; n.ward = halve(n.ward); n.weeks = null; w.fails = 0; ev.push("halved");
-        }
-      } else w.needRead = 1;
-    }
+    if (p >= n.pass) { w.ok = 1; w.passP = p; w.passTry = w.tries; w.passFk = w.fk || 0; ev.push("pass"); }
+    else { ev.push("fail"); failTry(n, w, ev); }
+    return { prog: n, events: ev, left: Math.max(0, 3 - w.tries) };
+  }
+  // a failed attempt: read step, or the day closes after 3 tries (shared by reciteResult and remind)
+  function failTry(n, w, ev) {
+    if (w.tries >= 3) {
+      w.closed = 1; w.fails++; ev.push("closed");
+      if (w.fails >= 2) {     // same portion failed on two consecutive days: halve the ward for good
+        w.undo = n.ward; n.ward = halve(n.ward); n.weeks = null; w.fails = 0; ev.push("halved");
+      }
+    } else w.needRead = 1;
+  }
+  // «ذكِّرني»: each press = one wrong word (the app handles the word). The 3rd press ends the attempt as a failed try.
+  var REMIND_MAX = 3;
+  function remind(prog, today) {
+    var n = clone(prog), w = n.w, ev = [];
+    if (!w || w.d !== fromDay(toDay(today)) || w.ok || w.closed) return { prog: n, events: ["blocked"] };
+    if (w.needRead) return { prog: n, events: ["needRead"] };
+    w.fk = (w.fk || 0) + 1;
+    if (w.fk < REMIND_MAX) return { prog: n, events: ["remind"], left: REMIND_MAX - w.fk };
+    w.tries++; w.last = 0; ev.push("remindEnd", "fail"); failTry(n, w, ev);   // last = 0: nothing to object to
     return { prog: n, events: ev, left: Math.max(0, 3 - w.tries) };
   }
   // the read-by-sight step ends: the next attempt starts, so its objection count (max 2 an attempt) starts again (openWard resets it for the first)
-  function readDone(prog) { var n = clone(prog); if (n.w) n.w.needRead = 0; n.fix = 0; return n; }
+  function readDone(prog) { var n = clone(prog); if (n.w) { n.w.needRead = 0; n.w.fk = 0; } n.fix = 0; return n; }
   // «قرأت بشكل صحيح» on a piece that is not the attempt's last: nothing is scored yet, only the count (shared with objection()).
   function pieceObjection(prog) {
     var n = clone(prog);
@@ -258,7 +403,7 @@
         w.closed = 0; w.fails = Math.max(0, w.fails - 1);
         if (w.undo) { n.ward = w.undo; w.undo = null; }
       }
-      w.ok = 1; w.passP = newP; w.passTry = w.tries; w.needRead = 0; ev.push("pass");
+      w.ok = 1; w.passP = newP; w.passTry = w.tries; w.passFk = w.fk || 0; w.needRead = 0; ev.push("pass");
     }
     return { prog: n, events: ev, fixLeft: 2 - n.fix };
   }
@@ -268,7 +413,7 @@
   function gateResult(prog, today, p) {
     var n = openDay(prog, today).prog;
     if (n.day.gate) return { prog: n, events: ["gateDone"] };
-    if (p >= n.pass) { n.day.gate = "pass"; n.gateOwed = false; return { prog: n, events: ["gatePass"] }; }
+    if (p >= n.pass) { n.day.gate = "pass"; n.gateOwed = false; n.gateCarry = 0; return { prog: n, events: ["gatePass"] }; }
     n.day.gate = "fail";    // gateOwed stays; the half-portion penalty is kept, not doubled
     return { prog: n, events: ["gateFail"] };
   }
@@ -287,21 +432,78 @@
     function add(id) { if (!n.badges[id]) { n.badges[id] = ds; got.push(id); ev.push("badge:" + id); } }
     if (w && w.ok) {
       n.nPass++; n.failDays = 0;
-      if (w.passTry === 1 && w.passP >= 95) n.q95++;
+      if (w.passTry === 1 && w.passP >= 95 && !w.passFk) n.q95++;   // a reminded attempt never counts toward pq
       n.cur = w.next;
       if (n.nPass === 1) add("p1");
-      if (!n.cur) { add("pend"); n.st = "end"; n.endReason = "complete"; ev.push("complete"); }
+      if (!n.cur) { add("pend"); n.st = "end"; n.endReason = "complete"; n.endD = ds; ev.push("complete"); }
     }
     if (w && n.halfLeft > 0) n.halfLeft--;       // consumed only when a new portion was offered today
     n.streak++; n.nMaj++;
     if (n.streak >= 7) add("p7");
     if (n.nMaj >= 30) add("p30");
     if (n.q95 >= 10) add("pq");
+    if (n.day.debt != null) breathe(n, summary, ev);
     var row = { d: ds, a: w ? w.a : null, b: w ? w.b : null, p: w ? (w.ok ? w.passP : w.last) : null, t: w ? w.tries : 0, gate: n.day.gate || 0 };
     if (summary.mut) row.m = [summary.mut.ok, summary.mut.n];
+    if (w && (w.passFk || w.fk) > 0) row.fk = w.passFk || w.fk;
+    if (n.day.debt != null) row.dt = n.day.debt;
+    if (summary.ts) row.ts = summary.ts;
     n.hist.push(row);
     while (n.hist.length > 400) n.hist.shift();
+    calibrate(n, ev);
     return { prog: n, events: ev, badges: got };
+  }
+  // v3 "new breathes": 3 majalis in a row with the due review over budget, or a failed review, lowers new by 1/4 page
+  // (stp, capped at stpMax); 5 stable majalis raise it back one level.
+  function breathe(n, summary, ev) {
+    n.ovN = summary.revOver ? (n.ovN || 0) + 1 : 0;
+    if (n.ovN >= 3 || n.day.revOk === 0) {
+      if ((n.stp || 0) < stpMax(n)) { n.stp = (n.stp || 0) + 1; ev.push("stepDown"); }
+      n.ovN = 0; n.stN = 0;
+    } else {
+      n.stN = (n.stN || 0) + 1;
+      if (n.stN >= 5 && n.stp > 0) { n.stp--; n.stN = 0; ev.push("stepUp"); }
+    }
+  }
+  // measured speed -> the daily-time plan follows the user: after 5 timed majalis cal = {nw: secs per new quarter, rv: secs per review page}.
+  // Two slow majalis in a row (average over 1.5x the chosen time) only suggest a smaller plan.
+  function calibrate(n, ev) {
+    var rows = n.hist.filter(function (r) { return r.ts; });
+    if (rows.length < 5) return;
+    var sn = 0, qn = 0, sr = 0, pr = 0;
+    rows.forEach(function (r) {
+      if (r.ts.nwQ > 0) { sn += r.ts.nw; qn += r.ts.nwQ; }
+      if (r.ts.rvP > 0) { sr += r.ts.rv; pr += r.ts.rvP; }
+    });
+    n.cal = {};
+    if (qn) n.cal.nw = Math.round(sn / qn);
+    if (pr) n.cal.rv = Math.round(sr / pr);
+    if (!n.min) return;
+    var tp = timePlan(n.min, n.cal), ward = q4(tp.ward);
+    if (ward !== n.ward) { n.ward = ward; n.weeks = null; n.len = null; ev.push("calib"); }
+    n.rev = tp.rev;
+    var last = n.hist.slice(-2);
+    if (last.length === 2 && last[0].ts && last[1].ts) {
+      var tot = 0; last.forEach(function (r) { tot += r.ts.nw + r.ts.rv; });
+      if (tot / 2 > 1.5 * n.min * 60) ev.push("suggestSmaller");
+    }
+  }
+  // one excused miss: exactly one scheduled day missed, no gate taken today, and the last excuse >= 7 days ago.
+  // Restores the streak (frozen, not counted up) and clears the owed gate.
+  function excuse(prog, today) {
+    var n = openDay(prog, today).prog, t = toDay(today);
+    if (!n.day.miss1 || n.day.gate) return { err: "excuse", prog: prog, events: [] };
+    if (n.exc && t - toDay(n.exc) < 7) return { err: "excuse", left: 7 - (t - toDay(n.exc)), prog: prog, events: [] };
+    n.gateOwed = false; n.streak = n.day.sk || 0; n.exc = fromDay(t);
+    return { prog: n, events: ["excuse"] };
+  }
+  // weekly report: due once prog.week has come; weekDone moves it forward by whole weeks until it is after today
+  function weekDue(prog, today) { return !!prog.week && toDay(today) >= toDay(prog.week); }
+  function weekDone(prog, today) {
+    var n = clone(prog), t = toDay(today), w = toDay(n.week || n.start);
+    while (w <= t) w += 7;
+    n.week = fromDay(w);
+    return { prog: n, events: [] };
   }
   // optional review on a non-scheduled day: counts as attendance only (nothing is counted against the user)
   function touch(prog, today) { var n = clone(prog); n.att = fromDay(toDay(today)); return n; }
@@ -321,7 +523,7 @@
     n.st = "on"; n.pause = null; n.att = fromDay(t);
     return { prog: n, events: ["pauseEnd"] };
   }
-  // changes {days, ward | weeks, rev, rem}; applied from the next majlis. Returns the new completion date (null = none).
+  // changes {days, ward | weeks | len (days), min, rev, rem}; applied from the next majlis. Returns the new completion date (null = none).
   function edit(prog, today, changes, pg, known) {
     var n = clone(prog), c = {}, over = {}, k;
     for (k in changes) c[k] = changes[k];
@@ -331,6 +533,18 @@
       var ward = q4(sumPages(list) / (c.weeks * dd));
       if (ward < 0.25 || ward > 2) return { err: ward < 0.25 ? "low" : "high", prog: prog, events: [] };
       c.weeksVal = c.weeks; c.ward = ward;
+    }
+    if (c.len) {   // plan length in days, counted from tomorrow (the edit applies from the next majlis)
+      var list2 = cur ? ayahList(pg, cur, n.to, known) : [], dd2 = c.days || n.days;
+      var ward2 = q4(sumPages(list2) / Math.max(1, countSched(dd2, toDay(today) + 1, c.len)));
+      if (ward2 < 0.25 || ward2 > 2) return { err: ward2 < 0.25 ? "low" : "high", prog: prog, events: [] };
+      c.lenVal = c.len; c.ward = ward2;
+    }
+    if (c.min != null) {
+      if (!minOk(c.min)) return { err: "min", prog: prog, events: [] };
+      var tp = timePlan(c.min, n.cal);
+      if (!c.weeks && !c.len && !c.ward) c.ward = tp.ward;
+      if (c.rev == null) c.rev = tp.rev;
     }
     if (c.ward) over.ward = c.ward;
     if (c.days) over.days = c.days;
@@ -376,13 +590,19 @@
     return { prog: n, events: [], end: endDate(n, today, pg, known) };
   }
   // archive: st "end"; hist, badges and every hzRecord result stay
-  function end(prog) { var n = clone(prog); n.st = "end"; n.endReason = "user"; return n; }
+  // today (optional) is stored as endD: a new plan started within 7 days inherits an owed gate (create's `old`)
+  function end(prog, today) { var n = clone(prog); n.st = "end"; n.endReason = "user"; if (today != null) n.endD = fromDay(toDay(today)); return n; }
 
   var HZP = {
     toDay: toDay, fromDay: fromDay, dow: dow, calc: calc, create: create, nextWard: nextWard, openWard: openWard,
     endDate: endDate, openDay: openDay, dayPlan: dayPlan, reciteResult: reciteResult, readDone: readDone,
     objection: objection, pieceObjection: pieceObjection, gateResult: gateResult, endMajlis: endMajlis, touch: touch, pause: pause, endPause: endPause,
-    edit: edit, setPass: setPass, widen: widen, narrow: narrow, end: end
+    edit: edit, setPass: setPass, widen: widen, narrow: narrow, end: end,
+    // v3
+    migrate: migrate, minOk: minOk, timePlan: timePlan, effWard: effWard, stpMax: stpMax, revBudget: revBudget, estMinutes: estMinutes,
+    scopeDebt: scopeDebt, inScope: inScope, adopt: adopt, unadopt: unadopt, adoptToday: adoptToday, adoptResult: adoptResult,
+    instOpen: instOpen, reviewResult: reviewResult, setFast: setFast, remind: remind, REMIND_MAX: REMIND_MAX,
+    excuse: excuse, weekDue: weekDue, weekDone: weekDone
   };
   if (typeof window !== "undefined") window.HZP = HZP;
   if (typeof module !== "undefined" && module.exports) module.exports = HZP;

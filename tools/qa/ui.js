@@ -2843,6 +2843,7 @@ async function fresh(ctx, vp) {
     const a = await ev(() => [!!document.querySelector('.tq-steps[hidden]'), !!document.getElementById('tqRe'), !!document.getElementById('tqMic'), document.querySelectorAll('#tqText .ht-w.shown').length]);
     await p.click('#tqText .ht-w >> nth=0'); const tapped = await ev(() => document.querySelectorAll('#tqText .ht-w.shown').length);   // a tap opens nothing
     await p.click('#tqDone'); await wait(300);
+    await ev(() => hzPendFlush());   // C11: the attempt is written when settled (here: leaving)
     const r = await ev(() => [document.querySelectorAll('#tqText .ht-w').length, document.querySelectorAll('#tqText .ht-w.miss').length, document.querySelectorAll('#tqText .ht-w.skp').length, document.getElementById('hzMsg').innerText, JSON.parse(localStorage.getItem('q.hifzAyat'))['112:1'].ok]);
     const pr = await hzProg(); await c.close();
     return assert(a[0] && !a[1] && a[2] && a[3] === 0 && tapped === 0 && r[0] > 10 && r[1] === r[0] && r[2] === r[0] && /^٠٪: لم تبلغ ٨٥٪\. أعد قراءة الورد نظرًا ثم سمّعه\. بقي لك محاولتان اليوم/.test(r[3]) && r[4] === 0 && pr.w.tries === 1 && pr.w.last === 0 && pr.w.needRead === 1 && !pr.w.ok, JSON.stringify([a, tapped, r, pr.w])); });
@@ -2927,7 +2928,8 @@ async function fresh(ctx, vp) {
     const { c } = await hzPlan({ tq: 1, wd: WOK, top: { mutDue: ['2:5'] }, pre: { hzSched: DUE } }); await hzGoSt('rev');
     await hzSay(await hzWords(112, 1, 4)); await p.click('[data-a=nextrv]'); await wait(300); await hzSay(await hzWords(113, 1, 5)); await p.click('[data-a=nextrv]'); await wait(300);
     await hzSay(await hzWords(114, 1, 6)); await p.click('[data-a=nextrv]'); await wait(300);
-    const bad = (await hzWords(2, 5, 5)); await hzSay(bad); const msg = await hzTxt('#hzMsg'); const st = await ev(() => ({ H: JSON.parse(localStorage.getItem('q.hifzAyat')), R: JSON.parse(localStorage.getItem('q.hzRev') || 'null'), L: localStorage.getItem('q.hifzLog'), S: JSON.parse(localStorage.getItem('q.hzSched')), D: localStorage.getItem('q.hzDaily'), P: JSON.parse(localStorage.getItem('q.hzProg')) }));
+    const bad = (await hzWords(2, 5, 5)); await hzSay(bad); const msg = await hzTxt('#hzMsg'); await ev(() => hzPendFlush());   // C11: settled on leaving
+    const st = await ev(() => ({ H: JSON.parse(localStorage.getItem('q.hifzAyat')), R: JSON.parse(localStorage.getItem('q.hzRev') || 'null'), L: localStorage.getItem('q.hifzLog'), S: JSON.parse(localStorage.getItem('q.hzSched')), D: localStorage.getItem('q.hzDaily'), P: JSON.parse(localStorage.getItem('q.hzProg')) }));
     await p.click('[data-a=stback]'); await wait(500); const home = await hzStations(); const btn = await ev(() => !!document.querySelector('.hz-go[data-v=mut]')); await c.close();
     const iv = k => st.S[k] && st.S[k].iv; const r0 = DUE.s112.r;
     return assert(/^١٠٠٪: اكتملت مراجعة اليوم/.test(msg) && st.H['112:1'].rv && st.H['114:6'].rv && st.H['2:5'] && st.R && st.R['112'] && st.L === null && st.D === null && st.P.day.s[2] === 1 && st.P.day.ri === 4
@@ -2986,6 +2988,20 @@ async function fresh(ctx, vp) {
     await p.click('[data-a=nextrv]'); await wait(300); await hzSay(bad(w3, 1)); const c0 = await ev(() => [document.getElementById('htFix').hidden, document.getElementById('hzMsg').innerText]); const d = await hzDay(); await c.close();
     return assert(a0[0] === false && /الاعتراضات المتبقية: ٢/.test(a0[1]) && /^[٠-٩]+٪/.test(a0[2]) && a1[0] === true && /^١٠٠٪/.test(a1[1]) && a1[2] === 1 && a1[3] === 0 && b0[0] === false && /الاعتراضات المتبقية: ١/.test(b0[1])
       && b1[0] === true && b1[1] === 2 && c0[0] === true && /٪/.test(c0[1]) && d.rfix === 2 && d.s[2] === 1 && d.rr.length === 3 && d.rr[0].score === 100 && d.rr[1].score === 100 && d.rr[2].score < 100, JSON.stringify([a0, a1, b0, b1, c0, d.rfix, d.rr.map(r => r.score)])); });
+  // C11: one write per attempt: the result waits in q.hzProg day.pend (an objection replaces it), hzPendFlush writes it once
+  await check(GH, 'C11: اعتراض واحد = كتابة واحدة: النتيجة الأولى (٠٪) اتبدّلت بالأحسن قبل الـflush، فمفيش lapse في hzSched ومارك hifzAyat هو النهائي', async () => {
+    const { c } = await hzPlan({ tq: 1 });
+    const r = await ev(() => { const A = ok => ({ marks: { '112:1': ok, '112:2': ok, '112:3': ok, '112:4': ok }, p: ok ? 100 : 0, sp: { 112: ok ? 100 : 0 } });
+      hzPendSet('rec', A(false), [112]); const mid = [localStorage.getItem('q.hifzAyat'), localStorage.getItem('q.hzSched')]; hzPendSet('rec', A(true), [112]);
+      const pend = JSON.parse(localStorage.getItem('q.hzProg')).day.pend; hzPendFlush(); hzPendFlush();
+      const S = JSON.parse(localStorage.getItem('q.hzSched') || '{}'), H = JSON.parse(localStorage.getItem('q.hifzAyat') || '{}');
+      return { mid, pend: [pend.k, pend.p], S: S.s112, ok: H['112:1'] && H['112:1'].ok, pg: 'pend' in JSON.parse(localStorage.getItem('q.hzProg')).day }; }); await c.close();
+    return assert(!r.mid[0] && !r.mid[1] && r.pend[0] === 'rec' && r.pend[1] === 100 && r.S && !r.S.lp && r.ok === 1 && !r.pg, JSON.stringify(r)); });
+  await check(GH, 'C11: قفل التطبيق ما بيضيّعش المحاولة: day.pend في q.hzProg بيتكتب لـ hifzAyat بعد الـreload وبيتشال', async () => {
+    const { c } = await hzPlan({ tq: 1 });
+    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.day.pend = { k: 'rec', d: '2020-1-1', marks: { '112:1': true, '112:2': true }, p: 100, sp: { 112: 100 }, rev: false, ms: [] }; localStorage.setItem('q.hzProg', JSON.stringify(q)); localStorage.removeItem('q.hifzAyat'); });
+    await p.reload(); await wait(900); const pr = await hzProg(); const H = await ev(() => JSON.parse(localStorage.getItem('q.hifzAyat') || '{}')); await c.close();
+    return assert(pr.day && !pr.day.pend && H['112:1'] && H['112:1'].ok === 1 && H['112:2'] && H['112:2'].ok === 1, JSON.stringify([pr.day, H])); });
   await check(GH, 'C5: بدون ميكروفون: «المراجعة» بتقول البرنامج يحتاج الميكروفون (الصوت إجباري)', async () => {
     const { c } = await hzPlan({ tq: 1, wd: WOK, mic: false, pre: { hzSched: DUE } }); await hzGoSt('rev');
     const r = await ev(() => [document.getElementById('hzMsg').innerText, !document.getElementById('tqText'), !!document.querySelector('[data-a=simple]')]); await c.close();

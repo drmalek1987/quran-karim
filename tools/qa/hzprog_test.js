@@ -282,6 +282,241 @@ test('C5 a whole day: open, pass, endMajlis moves cur to w.next, counts one pass
   assert.strictEqual(H.dayPlan(e2.prog, T).prog.day.done, 1);                                      // reopening the screen the same day keeps it done
 });
 
+// ---- v3 -------------------------------------------------------------------------------------------------------
+const J = (x) => JSON.stringify(x);
+// a v3 day: plan with debt, new portion when the plan offers one, optional review result, end of majlis -> {prog, events}
+function v3day(prog, d, o) {
+  o = o || {};
+  const plan = H.dayPlan(prog, d, { debt: o.debt == null ? 0 : o.debt });
+  let p = plan.prog;
+  if (plan.kind === 'gate') p = H.gateResult(p, d, 100).prog;
+  if (plan.stations.includes('tq')) { p = H.openWard(p, d, PG); p = H.reciteResult(p, d, 96).prog; }
+  if (o.revOk != null) p = H.reviewResult(p, d, o.revOk).prog;
+  const e = H.endMajlis(p, d, Object.assign({ revOver: !!o.revOver }, o.summary), PG);
+  return { prog: e.prog, events: e.events, plan };
+}
+
+test('v3 migrate: v1/v2 -> v3, idempotent, keeps existing values, pure', () => {
+  const v2 = { v: 2, start: '2026-12-07', weeks: 4, fast: 1, ward: 0.5, days: ALL, hist: [] }, s = J(v2);
+  const m = H.migrate(v2);
+  assert.strictEqual(J(v2), s);
+  assert.strictEqual(m.v, 3); assert.strictEqual(m.fast, 1); assert.strictEqual(m.len, 28); assert.strictEqual(m.week, '2026-12-14');
+  assert.deepStrictEqual([m.revFail, m.min, m.cal, m.exc, m.rem2, m.stp, m.ovN, m.stN, m.on, m.sum], [0, null, null, null, null, 0, 0, 0, 'm', '']);
+  assert.deepStrictEqual(m.adopt, []);
+  assert.deepStrictEqual(H.migrate(m), m);
+  const c = mk(); assert.strictEqual(c.v, 3); assert.strictEqual(c.week, H.fromDay(H.toDay(c.start) + 7)); assert.strictEqual(c.len, null);
+  assert.strictEqual(H.migrate({ v: 1, start: '2026-12-07' }).len, null);
+});
+test('v3 calc days mode: counts real scheduled days; create/edit accept len', () => {
+  const c = H.calc(S2, PG, 'days', 20, ALL, { start: T }); assert.strictEqual(c.ward, 0.5); assert.strictEqual(c.majalis, 20);
+  const w = [0, 1, 2, 3, 4];
+  const real = H.calc(S2, PG, 'days', 20, w, { start: T });
+  assert.ok(real.rawWard > 0.5 && real.rawWard < 1);                      // 20 real days hold 14 or 15 weekdays of 5/7
+  assert.strictEqual(H.calc(S2, PG, 'days', 20, w).ward, 0.75);               // round(20*5/7)=14 -> 0.714 -> 0.75
+  assert.strictEqual(H.calc(S2, PG, 'days', 100, ALL).out, 'low'); assert.strictEqual(H.calc(S2, PG, 'days', 3, ALL).out, 'high');
+  const p = mk({ ward: undefined, len: 20 }); assert.strictEqual(p.ward, 0.5); assert.strictEqual(p.len, 20); assert.strictEqual(p.weeks, null);
+  const e = H.edit(p, T, { len: 10 }, PG); assert.strictEqual(e.prog.pend.c.ward, 1); assert.ok(e.end);
+  assert.strictEqual(H.dayPlan(e.prog, T + 1).prog.ward, 1); assert.strictEqual(H.dayPlan(e.prog, T + 1).prog.len, 10);
+  assert.strictEqual(H.edit(p, T, { len: 300 }, PG).err, 'low');
+  assert.strictEqual(mk({ weeks: 4 }).weeks, 4); assert.strictEqual(mk({ weeks: 4 }).len, 28);
+});
+test('v3 timePlan table and valid minutes', () => {
+  const t = (m) => H.timePlan(m, null);
+  assert.deepStrictEqual(t(20), { ward: 0.25, rev: 2.5, alt: false, mins: 20 });
+  assert.deepStrictEqual(t(30), { ward: 0.25, rev: 4.5, alt: false, mins: 30 });
+  assert.deepStrictEqual(t(45), { ward: 0.5, rev: 5.75, alt: false, mins: 45 });
+  assert.deepStrictEqual(t(60), { ward: 0.75, rev: 7.25, alt: false, mins: 60 });
+  assert.deepStrictEqual(t(10), { ward: 0.25, rev: 2, alt: true, mins: 10 });
+  assert.strictEqual(t(15).alt, true); assert.strictEqual(t(90).ward, 1); assert.strictEqual(t(90).rev, 11.5);
+  assert.strictEqual(t(180).ward, 2);
+  [10, 15, 20, 30, 45, 60, 75, 90, 180].forEach((m) => assert.ok(H.minOk(m), 'ok ' + m));
+  [25, 5, 195, 100, 0].forEach((m) => assert.ok(!H.minOk(m), 'bad ' + m));
+  assert.strictEqual(H.timePlan(30, { nw: 240, rv: 150 }).ward, 0.75);
+});
+test('v3 create/edit with min', () => {
+  const p = mk({ ward: undefined, min: 45 }); assert.strictEqual(p.min, 45); assert.strictEqual(p.ward, 0.5); assert.strictEqual(p.rev, 5.75);
+  assert.strictEqual(mk({ min: 25 }).err, 'min'); assert.strictEqual(mk({ min: 90 }).ward, 1);
+  assert.strictEqual(H.edit(p, T, { min: 25 }, PG).err, 'min');
+  const e = H.edit(p, T, { min: 60 }, PG).prog, n = H.dayPlan(e, T + 1).prog;
+  assert.strictEqual(n.min, 60); assert.strictEqual(n.ward, 0.75); assert.strictEqual(n.rev, 7.25);
+  assert.strictEqual(H.dayPlan(e, T).prog.min, 45);
+  const m30 = mk({ min: 30 }); assert.ok(Math.abs(H.estMinutes(m30) - 30) <= 2);   // 1 quarter + 4.5 pages ~ 8 + 22.5
+  assert.strictEqual(H.estMinutes(mk()), Math.round((2 * 480 + 0.25 * 300) / 60));
+});
+test('v3 scopeDebt: in-range, adopted-in, adopted-wait, out-of-range, over < 3', () => {
+  const p = mk();   // 2:1 .. 2:40
+  const due = [
+    { u: 'in', a: '2:3', b: '2:5', over: 4 }, { u: 'out', a: '3:1', b: '3:2', over: 5 }, { u: 'low', a: '2:6', b: '2:7', over: 2 },
+    { u: 'wait', a: '2:8', b: '2:9', over: 9 }, { u: 'adIn', a: '5:1', b: '5:2', over: 3 }, { u: 'edge', a: '1:3', b: '2:1', over: 3 }
+  ];
+  assert.strictEqual(H.scopeDebt(p, due), 3);                        // in + wait (not yet adopted) + edge (overlaps 2:1)
+  let q = H.adopt(p, ['wait']).prog; q = H.adoptResult(q, 'adIn').prog;
+  assert.strictEqual(H.scopeDebt(q, due), 3);                        // wait stops counting; adopted-in out of range counts
+  assert.ok(H.inScope(q, due[0])); assert.ok(!H.inScope(q, due[3])); assert.ok(H.inScope(q, due[4])); assert.ok(!H.inScope(q, due[1]));
+});
+test('v3 adoption: adopt, order, unadopt gate rule, adoptToday 2 or 4, adoptResult, create prior', () => {
+  let p = H.adopt(mk(), ['a', 'b', 'c']).prog; p = H.adopt(p, ['b', 'd', 'e']).prog;
+  assert.deepStrictEqual(p.adopt.map((e) => e.u), ['a', 'b', 'c', 'd', 'e']);
+  assert.deepStrictEqual(H.adoptToday(p), ['a', 'b']);
+  assert.deepStrictEqual(H.adoptToday(Object.assign({}, p, { fast: 1 })), ['a', 'b', 'c', 'd']);
+  const r = H.adoptResult(p, 'a').prog; assert.strictEqual(r.adopt[0].st, 'in'); assert.deepStrictEqual(H.adoptToday(r), ['b', 'c']);
+  assert.deepStrictEqual(H.unadopt(p, ['a', 'c']).prog.adopt.map((e) => e.u), ['b', 'd', 'e']);
+  assert.strictEqual(H.unadopt(Object.assign({}, p, { gateOwed: true }), ['a']).err, 'gate');
+  const c = mk({ prior: ['x', 'y', 'x'] }); assert.deepStrictEqual(c.adopt, [{ u: 'x', st: 'wait' }, { u: 'y', st: 'wait' }]);
+});
+test('v3 dayPlan: first majlis has no gate; carried gate; legacy overdue still noNew', () => {
+  const owed = Object.assign(mk(), { gateOwed: true });
+  assert.strictEqual(H.dayPlan(owed, T, { debt: 0 }).kind, 'normal');
+  const carried = Object.assign(mk(), { gateOwed: true, gateCarry: 1 });
+  const g = H.dayPlan(carried, T, { debt: 0 }); assert.strictEqual(g.kind, 'gate'); assert.strictEqual(g.stations[0], 'gate');
+  assert.strictEqual(H.dayPlan(H.gateResult(g.prog, T, 90).prog, T, { debt: 0 }).kind, 'normal');
+  assert.strictEqual(H.gateResult(g.prog, T, 90).prog.gateCarry, 0);
+  assert.strictEqual(H.dayPlan(mk(), T, { overdue: 6 }).kind, 'noNew');
+  assert.strictEqual(H.dayPlan(mk(), T, { overdue: 9, debt: 0 }).kind, 'normal');   // v3 ignores overdue
+  assert.deepStrictEqual(H.dayPlan(mk(), T, { debt: 3 }).stations, ['tq', 'rec', 'rev', 'mut']);
+});
+test('v3 dayPlan: inst (debt >= 6), instOpen after a passed review, lockNew after 2 failed reviews', () => {
+  const plan = H.dayPlan(mk(), T, { debt: 6 });
+  assert.strictEqual(plan.kind, 'inst'); assert.deepStrictEqual(plan.stations, ['rev', 'tq', 'rec', 'mut']); assert.strictEqual(plan.instWard, 0.25);
+  assert.strictEqual(plan.prog.day.debt, 6); assert.strictEqual(H.instOpen(plan.prog), false);
+  const ok = H.reviewResult(plan.prog, T, true); assert.deepStrictEqual(ok.events, ['revOk']); assert.strictEqual(H.instOpen(ok.prog), true);
+  let p = H.reviewResult(H.dayPlan(mk(), T, { debt: 0 }).prog, T, false); assert.deepStrictEqual(p.events, ['revFail']);
+  assert.strictEqual(H.dayPlan(p.prog, T + 1, { debt: 0 }).kind, 'normal');            // one failure does not lock
+  p = H.reviewResult(H.dayPlan(p.prog, T + 1, { debt: 0 }).prog, T + 1, false).prog; assert.strictEqual(p.revFail, 2);
+  const lock = H.dayPlan(p, T + 2, { debt: 8 }); assert.strictEqual(lock.kind, 'lockNew'); assert.deepStrictEqual(lock.stations, ['rev', 'mut']);
+  p = H.reviewResult(lock.prog, T + 2, true).prog; assert.strictEqual(p.revFail, 0);
+  assert.strictEqual(H.dayPlan(p, T + 3, { debt: 0 }).kind, 'normal');
+});
+test('v3 dayPlan: revDay on odd majalis for short daily time; fast + budget', () => {
+  const p = mk({ ward: undefined, min: 15 });
+  assert.strictEqual(H.dayPlan(p, T, { debt: 0 }).kind, 'normal');
+  const r = H.dayPlan(Object.assign({}, p, { nMaj: 1 }), T, { debt: 0 }); assert.strictEqual(r.kind, 'revDay'); assert.deepStrictEqual(r.stations, ['rev', 'mut']);
+  assert.strictEqual(H.dayPlan(Object.assign({}, p, { nMaj: 2 }), T, { debt: 0 }).kind, 'normal');
+  assert.strictEqual(H.dayPlan(Object.assign(mk(), { nMaj: 1 }), T, { debt: 0 }).kind, 'normal');   // no min: no alternation
+  assert.strictEqual(H.setFast(mk(), true, 8).err, 'fast');                                           // no majlis yet
+  const q = Object.assign(mk(), { nMaj: 2, rev: 3 });
+  assert.strictEqual(H.setFast(q, true, 5).err, 'fast');
+  const f = H.setFast(q, true, 7).prog; assert.strictEqual(f.fast, 1);
+  assert.strictEqual(H.revBudget(H.dayPlan(f, T, { debt: 7 }).prog), 6);
+  assert.strictEqual(H.revBudget(Object.assign({}, f, { rev: 7, day: { debt: 9 } })), 10);            // capped
+  assert.strictEqual(H.revBudget(Object.assign({}, f, { nMaj: 0, day: { debt: 9 } })), 3);
+  const off = H.dayPlan(f, T, { debt: 5 }); assert.strictEqual(off.prog.fast, 0); assert.ok(off.events.includes('fastOff'));
+  assert.strictEqual(H.revBudget(Object.assign({}, q, { min: 30 })), 4.5);
+});
+test('v3 remind: 1 and 2 presses, 3rd ends the attempt as a fail, reset on readDone, excluded from pq', () => {
+  let p = H.openWard(mk(), T, PG);
+  let r = H.remind(p, T); assert.deepStrictEqual(r.events, ['remind']); assert.strictEqual(r.left, 2); assert.strictEqual(r.prog.w.fk, 1);
+  r = H.remind(r.prog, T); assert.strictEqual(r.left, 1); assert.strictEqual(r.prog.w.tries, 0);
+  r = H.remind(r.prog, T); assert.deepStrictEqual(r.events.slice(0, 2), ['remindEnd', 'fail']); assert.strictEqual(r.prog.w.tries, 1); assert.strictEqual(r.prog.w.needRead, 1);
+  assert.deepStrictEqual(H.remind(r.prog, T).events, ['needRead']);
+  assert.strictEqual(H.objection(r.prog, T, 99).events[0], 'blocked');
+  p = H.readDone(r.prog); assert.strictEqual(p.w.fk, 0);
+  assert.strictEqual(H.REMIND_MAX, 3);
+  // third attempt ends the day: closed
+  let c = H.openWard(mk(), T, PG);
+  for (let i = 0; i < 3; i++) { for (let k = 0; k < 3; k++) c = H.remind(c, T).prog; c = H.readDone(c); }
+  assert.strictEqual(c.w.closed, 1); assert.strictEqual(c.w.fails, 1);
+  // a reminded pass never counts toward q95 and is written to the hist row
+  let q = H.openWard(mk(), T, PG); q = H.remind(q, T).prog; q = H.reciteResult(q, T, 99).prog; assert.strictEqual(q.w.passFk, 1);
+  const e = H.endMajlis(q, T, {}, PG).prog; assert.strictEqual(e.q95, 0); assert.strictEqual(e.hist[0].fk, 1);
+  const clean = H.endMajlis(H.reciteResult(H.openWard(mk(), T, PG), T, 99).prog, T, {}, PG).prog; assert.strictEqual(clean.q95, 1); assert.ok(!('fk' in clean.hist[0]));
+  assert.deepStrictEqual(H.remind(H.openWard(mk(), T, PG), T + 1).events, ['blocked']);
+});
+test('v3 gate carry-over on create', () => {
+  let old = day(mk(), T).prog; old = H.gateResult(H.dayPlan(old, T + 2).prog, T + 2, 50).prog;   // owed
+  old = H.end(old, T + 3); assert.strictEqual(old.endD, H.fromDay(T + 3));
+  const n = H.create({ from: '2:1', to: '2:40', days: ALL, ward: 0.5 }, PG, T + 6, old);
+  assert.strictEqual(n.gateOwed, true); assert.strictEqual(n.gateCarry, 1); assert.strictEqual(n.gh.length, 1); assert.strictEqual(n.gh[0].a, '2:1');
+  assert.strictEqual(H.dayPlan(n, H.toDay(n.start), { debt: 0 }).kind, 'gate');
+  const late = H.create({ from: '2:1', to: '2:40', days: ALL, ward: 0.5 }, PG, T + 11, old); assert.strictEqual(late.gateOwed, false); assert.ok(!late.gh);
+  const clean = H.create({ from: '2:1', to: '2:40', days: ALL, ward: 0.5 }, PG, T + 6, H.end(day(mk(), T).prog, T + 3)); assert.strictEqual(clean.gateOwed, false);
+  assert.strictEqual(H.end(mk()).endD, undefined);                                                // old signature still works
+});
+test('v3 excuse: one missed day, streak kept, 7-day cooldown, never after 2 misses or a gate', () => {
+  let p = day(mk(), T).prog;                                          // streak 1
+  const o = H.dayPlan(p, T + 2); assert.strictEqual(o.prog.day.miss1, 1); assert.strictEqual(o.prog.day.sk, 1); assert.strictEqual(o.prog.streak, 0);
+  const e = H.excuse(p, T + 2); assert.deepStrictEqual(e.events, ['excuse']); assert.strictEqual(e.prog.streak, 1); assert.strictEqual(e.prog.gateOwed, false); assert.strictEqual(e.prog.exc, H.fromDay(T + 2));
+  assert.strictEqual(H.dayPlan(e.prog, T + 2).kind, 'normal');
+  assert.strictEqual(H.excuse(e.prog, T + 2).err, 'excuse');          // cooldown, same day
+  const a = day(e.prog, T + 2).prog;                                  // streak 2
+  const miss = H.excuse(a, T + 4); assert.strictEqual(miss.err, 'excuse'); assert.strictEqual(miss.left, 5);
+  let b = a; for (let d = T + 3; d <= T + 8; d++) b = day(b, d).prog;   // daily again; T+9 missed
+  const later = H.excuse(b, T + 10); assert.deepStrictEqual(later.events, ['excuse']); assert.strictEqual(later.prog.streak, b.streak);   // 8 days after the last excuse
+});
+test('v3 excuse: m >= 2 never; gate taken blocks', () => {
+  const p = day(mk(), T).prog;
+  assert.strictEqual(H.excuse(p, T + 3).err, 'excuse');               // T+1, T+2 missed
+  const g = H.gateResult(H.dayPlan(p, T + 2).prog, T + 2, 100).prog; assert.strictEqual(H.excuse(g, T + 2).err, 'excuse');
+  assert.strictEqual(H.excuse(p, T).err, 'excuse');                   // nothing missed
+  const old = Object.assign({}, p, { gateOwed: true });                // a gate owed before the missed day is never cancelled
+  assert.strictEqual(H.excuse(old, T + 2).err, 'excuse');
+});
+test('v3 stp: down after 3 revOver, after a failed review, cap, up after 5 stable', () => {
+  let p = mk({ ward: 1 }); assert.strictEqual(H.stpMax(p), 4);
+  let ev = []; for (let i = 0; i < 3; i++) { const r = v3day(p, T + i, { revOver: true }); p = r.prog; ev = r.events; }
+  assert.strictEqual(p.stp, 1); assert.ok(ev.includes('stepDown')); assert.strictEqual(p.ovN, 0); assert.strictEqual(H.effWard(p), 0.75);
+  for (let i = 3; i < 7; i++) { p = v3day(p, T + i).prog; assert.strictEqual(p.stp, 1); }
+  const up = v3day(p, T + 7); assert.strictEqual(up.prog.stp, 0); assert.ok(up.events.includes('stepUp')); assert.strictEqual(H.effWard(up.prog), 1);
+  const f = v3day(mk({ ward: 1 }), T, { revOk: false }); assert.strictEqual(f.prog.stp, 1); assert.ok(f.events.includes('stepDown'));
+  // floor: ward 1/4 has one level (1/4 page every other majlis), then it stays
+  let q = v3day(mk({ ward: 0.25 }), T, { revOk: false }).prog; assert.strictEqual(q.stp, 1); assert.strictEqual(H.effWard(q), 0.25);
+  const alt = H.dayPlan(q, T + 1, { debt: 0 }); assert.strictEqual(alt.kind, 'revDay');            // nMaj 1 is odd
+  q = v3day(q, T + 1, { revOk: false }).prog; assert.strictEqual(q.stp, 1);
+  assert.strictEqual(H.dayPlan(q, T + 2, { debt: 0 }).kind, 'lockNew');                              // two failed reviews in a row
+  let c = mk({ ward: 0.5 }); for (let i = 0; i < 4; i++) c = v3day(c, T + i, { revOk: false }).prog;
+  assert.strictEqual(c.stp, H.stpMax(c)); assert.strictEqual(H.effWard(c), 0.25);
+  assert.strictEqual(H.effWard(Object.assign(mk({ ward: 0.5 }), { stp: 1, halfLeft: 1 })), 0.25);
+});
+test('v3 stp does not run without debt (v2 callers)', () => {
+  const p = day(mk({ ward: 1 }), T, { summary: { revOver: true } }).prog; assert.strictEqual(p.stp || 0, 0); assert.ok(!('dt' in p.hist[0]));
+  assert.strictEqual(v3day(mk(), T, { debt: 4 }).prog.hist[0].dt, 4);
+});
+test('v3 calibration after 5 timed majalis, calib event, hist ts', () => {
+  let p = mk({ ward: undefined, min: 30 }), evs = [];
+  assert.strictEqual(p.ward, 0.25);
+  for (let i = 0; i < 5; i++) {
+    const r = day(p, T + i, { summary: { ts: { nw: 480, nwQ: 2, rv: 300, rvP: 2 } } }); p = r.prog;
+    const last = p.hist[p.hist.length - 1]; assert.deepStrictEqual(last.ts, { nw: 480, nwQ: 2, rv: 300, rvP: 2 });
+    if (i < 4) { assert.strictEqual(p.cal, null); assert.strictEqual(p.ward, 0.25); }
+  }
+  assert.deepStrictEqual(p.cal, { nw: 240, rv: 150 }); assert.strictEqual(p.ward, 0.75);
+  const rows = H.endMajlis(H.dayPlan(mk({ ward: undefined, min: 30 }), T).prog, T, { ts: { nw: 480, nwQ: 2, rv: 300, rvP: 2 } }, PG);
+  assert.ok(!rows.events.includes('calib'));
+  // the calib event itself
+  let q = mk({ ward: undefined, min: 30 }), got = [];
+  for (let i = 0; i < 5; i++) { q = H.dayPlan(q, T + i).prog; const e = H.endMajlis(q, T + i, { ts: { nw: 480, nwQ: 2, rv: 300, rvP: 2 } }, PG); q = e.prog; got = got.concat(e.events); }
+  assert.strictEqual(got.filter((x) => x === 'calib').length, 1);
+  // rows without new/review counts leave that side at the defaults
+  let r = mk({ ward: undefined, min: 30 });
+  for (let i = 0; i < 5; i++) { r = H.dayPlan(r, T + i).prog; r = H.endMajlis(r, T + i, { ts: { nw: 0, nwQ: 0, rv: 300, rvP: 2 } }, PG).prog; }
+  assert.deepStrictEqual(r.cal, { rv: 150 });
+});
+test('v3 suggestSmaller: last 2 rows too long, no change to the plan', () => {
+  let p = mk({ ward: undefined, min: 20 }), all = [];
+  for (let i = 0; i < 5; i++) { p = H.dayPlan(p, T + i).prog; const e = H.endMajlis(p, T + i, { ts: { nw: 1000, nwQ: 2, rv: 1000, rvP: 2 } }, PG); p = e.prog; all.push(e.events); }
+  assert.ok(all[4].includes('suggestSmaller')); assert.strictEqual(p.min, 20);
+  let q = mk({ ward: undefined, min: 20 }), e2;
+  for (let i = 0; i < 5; i++) { q = H.dayPlan(q, T + i).prog; e2 = H.endMajlis(q, T + i, { ts: { nw: 300, nwQ: 2, rv: 300, rvP: 2 } }, PG); q = e2.prog; }
+  assert.ok(!e2.events.includes('suggestSmaller'));
+});
+test('v3 weekly report: weekDue / weekDone', () => {
+  const p = mk(); assert.strictEqual(p.week, H.fromDay(T + 7));
+  assert.strictEqual(H.weekDue(p, T + 6), false); assert.strictEqual(H.weekDue(p, T + 7), true);
+  assert.strictEqual(H.weekDone(p, T + 7).prog.week, H.fromDay(T + 14));
+  assert.strictEqual(H.weekDone(p, T + 15).prog.week, H.fromDay(T + 21));
+  assert.strictEqual(H.weekDue(H.weekDone(p, T + 15).prog, T + 16), false);
+});
+test('v3 purity: new functions never mutate their input', () => {
+  const base = Object.assign(mk({ ward: undefined, min: 30 }), { nMaj: 2 }), opened = H.openWard(H.dayPlan(base, T + 2, { debt: 7 }).prog, T + 2, PG);
+  const s = J(opened), s0 = J(base);
+  H.migrate(opened); H.adopt(opened, ['a']); H.unadopt(opened, ['a']); H.adoptResult(opened, 'a'); H.adoptToday(opened);
+  H.reviewResult(opened, T + 2, false); H.setFast(opened, true, 9); H.remind(opened, T + 2); H.excuse(opened, T + 2); H.weekDone(opened, T + 30);
+  H.scopeDebt(opened, [{ u: 'a', a: '2:1', b: '2:2', over: 5 }]); H.estMinutes(opened); H.revBudget(opened); H.timePlan(30, { nw: 1 });
+  H.endMajlis(opened, T + 2, { revOver: true, ts: { nw: 1, nwQ: 1, rv: 1, rvP: 1 } }, PG); H.edit(opened, T + 2, { min: 60, len: 20 }, PG); H.end(opened, T + 2);
+  H.create({ from: '2:1', to: '2:40', days: ALL, ward: 0.5 }, PG, T, opened);
+  assert.strictEqual(J(opened), s); assert.strictEqual(J(base), s0);
+});
+
 let fail = 0;
 tests.forEach(([name, fn]) => { try { fn(); } catch (e) { fail++; console.log('FAIL ' + name + '\n  ' + String(e.message).split('\n').slice(0, 4).join('\n  ')); } });
 console.log('hzprog ' + (tests.length - fail) + '/' + fail);
