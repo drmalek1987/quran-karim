@@ -1592,3 +1592,18 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
   .hz-t { padding: 0 14px; }
   .hz-qcard { font-size: 15px; }
 }
+/* #32 C12c: the simple talqin (design 4.9): position line + «ابدأ», the ✎ sheet, the one-time tip and invitation, «أضِفه إلى مراجعتي», the book button */
+.hz-ib { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 11px; background: var(--soft); color: var(--accent); cursor: pointer; }
+.hz-ib .ic { width: 17px; height: 17px; }
+.tq-rng { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 10px 12px 12px; margin: 0; }
+.tq-rl { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.tq-rl b { flex: 1; min-width: 0; font-size: 19px; font-weight: 700; line-height: 1.5; }
+.tq-ed { width: 44px; height: 44px; flex: none; } .tq-ed .ic { width: 20px; height: 20px; }
+.tq-start { min-height: 52px; font-size: 18px; } .tq-start[hidden] { display: none; }
+.tq-tip, .tq-inv { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; } .tq-inv { margin: 10px 0 0; } .tq-tx { flex: 1; min-width: 0; }
+.tq-x { flex: none; background: transparent; width: 36px; height: 36px; }
+.tq-lnk { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.tq-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.tq-added { margin: 10px 0 0; color: var(--accent); }
+.tq-sheet select { width: 100%; }
+.tq-pgb { flex: 0 0 auto; min-width: 48px; }

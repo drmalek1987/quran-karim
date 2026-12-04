@@ -989,7 +989,7 @@
     // 5.16 U5: with a memorised surah, «هدف اليوم» lives inside the «النهارده» card (one card, no repeat)
     var td = todayCard();
     html += '<div class="home-row' + (td ? " one" : "") + '"><button class="mini" id="tPrayer">' + ic("clock") + "<span>" + prayerTileText() + "</span></button>" + (td ? "" : goalCard()) + "</div>";
-    html += khatmaCard() + td + hzPgCard();   // 5.26 #1: the resume button now lives only in «المراجعة»; C12b: «أكمل المقطع» of a programme piece left on the page
+    html += khatmaCard() + td + hzPgCard() + tqPgCard();   // 5.26 #1: the resume button now lives only in «المراجعة»; C12b: «أكمل المقطع» of a programme piece left on the page
     // 5.13 P2.2: the mic is always on the home screen: it finds the ayah being recited anywhere in the Quran, opens its
     // page and follows the reading there (the same rdToggle / rdHear as the mic on the mushaf)
     rdPage = null;
@@ -998,6 +998,7 @@
     var tdG = document.getElementById("tdGo"); if (tdG) tdG.onclick = function (ev) { ev.stopPropagation(); hzWardTest(); };
     var tdC = document.getElementById("tdCard"); if (tdC) tdC.onclick = function () { location.hash = "#/hifzlog"; };
     var hpR = document.getElementById("hzPgRes"); if (hpR) hpR.onclick = hzPgResume;
+    var tpR = document.getElementById("tqPgRes"); if (tpR) tpR.onclick = tqPgResume;
     document.getElementById("tPrayer").onclick = function () { location.hash = "#/prayer"; };
     document.getElementById("tGoal").onclick = function (ev) { ev.stopPropagation(); goalDialog(); };
     if (mode === "pages" && lastPage) document.getElementById("cont").onclick = function () { openPage(lastPage); };
@@ -2232,7 +2233,7 @@
     bar.innerHTML = '<div class="ab-ref">سورة ' + Q.s[s - 1][0] + " · الآية " + ar(a) + "</div>" + trOf(s, a) + '<div class="ab-btns">' +
       '<button data-c="f">' + ic("book") + "تفسير وإعراب ومعاني</button>" +
       '<button data-c="l">' + ic("aplay") + "استماع</button>" + '<button data-c="r">' + ic("rep") + "تكرار مقطع</button>" + '<button data-c="b"' + (isMarked(s, a) ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">" + ic("mark") + "علامة</button>" +
-      '<button data-c="sh">' + ic("share") + "مشاركة</button>" +
+      '<button data-c="sh">' + ic("share") + "مشاركة</button>" + '<button data-c="tq">' + ic("rep") + "لقّنّي هذه الآية</button>" +
       '<button data-c="x" aria-label="إغلاق">' + ic("x") + "</button></div>";   // 5.43: copying is in «مشاركة»; «في النص» removed (user)
     document.body.appendChild(bar);
     bar.onclick = function (e) {
@@ -2243,6 +2244,7 @@
       else if (c === "r") { ayahBar(null); if (onClose) onClose(); rangeDialog(s, a); }
       else if (c === "b") { var on = toggleBookmark(s, a); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); }
       else if (c === "sh") shareDialog(s, a);
+      else if (c === "tq") { ayahBar(null); if (onClose) onClose(); save("talqin", { s: s, a: a, b: a, n: load("talqin", { n: 3 }).n || 3 }); location.hash = "#/talqin/" + s; }   // C12c: the simple talqin at this ayah
     };
   }
   // With tashkeel: the Uthmani text as printed. Without: the standard spelling with every mark removed.
@@ -6591,12 +6593,14 @@
   // opt.hint (strict only): the text of step 3 when it is not the portion's own (the gate and the review recite «الموضع»).
   // opt.cue (strict only, C12): the first 4 words stay shown as the opening and are never scored (the review and the gate, first attempt only).
   // opt.remind (strict only, C12): {used: n so far, press: fn() -> {n, end}} adds «ذكِّرني»: each press shows the next word as a mistake, the 3rd ends the attempt.
+  // C12c (simple tool only): opt.start (the position line's «ابدأ» is #tqStart; step 1 then shows only «اقرأها» until it is pressed), opt.free («ذكِّرني» in step 3, no limit),
+  // opt.onPage (the book button: recite on the mushaf page), opt.add(marks, score) («أضِفه إلى مراجعتي», score >= HZ_PASS), opt.onResult(score, resEl).
   // opt.strict (the programme's «تسميع الورد», #32): starts at step 3, the words cannot be tapped open, «انتهيت» counts every word not
   // recognised as a mistake, the verdict goes to opt.onFinish({score, missed, n, right, s, a, b, marks}) (no hifzMark, no result line:
   // the caller records it) and a «قرأت بشكل صحيح» correction goes to opt.onObject(result, left); opt.objLeft() = corrections still allowed.
   function tqSteps(root, s, a, b, N, opt) {
     opt = opt || {};
-    var strict = !!opt.strict, step = strict ? 3 : opt.step || 1;
+    var strict = !!opt.strict, step = strict ? 3 : opt.step || 1, started = !!opt.started;   // C12c: started = «ابدأ» of the simple tool was pressed (the first screen then offers «اسمع» again)
     var words = "";
     for (var y = a; y <= b; y++) words += Q.t[s - 1][y - 1].split(" ").map(function (w, k) {
       if (!/[ء-يٱ]/.test(w)) return w;
@@ -6613,6 +6617,8 @@
     function listen() { player.playRange(s, a, b, N, function () { if (document.body.contains(T) && step === 1) go(2); }); }
     function go(k) {
       step = k; htvOff();
+      var sb = document.getElementById("tqStart"); if (sb) sb.hidden = !(opt.start && k === 1 && !started);
+      var on0 = document.getElementById("tqRNote"); if (on0) on0.remove();
       root.querySelectorAll(".tq-steps li").forEach(function (li) { li.classList.toggle("on", +li.dataset.st === k); li.classList.toggle("done", +li.dataset.st < k); });
       T.classList.toggle("tq-blur", k === 1); T.classList.toggle("tq-hide", k === 3);
       ws.forEach(function (e) { e.classList.remove("shown", "ok", "miss", "uns"); delete e.dataset.tap; if (k !== 3) e.classList.add("shown"); });
@@ -6621,8 +6627,8 @@
       if (k === 3 && strict && opt.cue && ws.length >= 8) ws.slice(0, 4).forEach(function (e) { e.dataset.cue = 1; e.classList.add("shown", "cue"); });
       if (k === 1) {
         H.textContent = (a === b ? "استمع إلى القارئ وهو يقرأ الآية " : "استمع إلى القارئ وهو يقرأ الآيات ") + ar(N) + (N === 1 ? " مرة" : " مرات") + (a === b ? "، والآية مخفية." : "، والآيات مخفية.");
-        B.innerHTML = '<button class="continue" id="tqPlay">' + ic("aplay") + "<span>اسمع</span></button><button class=\"continue\" id=\"tqSkip\">" + ic("anext") + "<span>اقرأها</span></button>";
-        document.getElementById("tqPlay").onclick = listen;
+        B.innerHTML = (opt.start && !started ? "" : '<button class="continue" id="tqPlay">' + ic("aplay") + "<span>اسمع</span></button>") + "<button class=\"continue\" id=\"tqSkip\">" + ic("anext") + "<span>اقرأها</span></button>";
+        if (document.getElementById("tqPlay")) document.getElementById("tqPlay").onclick = listen;
         document.getElementById("tqSkip").onclick = function () { player.stop(); go(2); };
       } else if (k === 2) {
         H.textContent = "اقرأ الآية وأنت تراها، وعندما تصبح جاهزًا أخفِها وسمّعها.";
@@ -6636,6 +6642,7 @@
         document.getElementById("tqDone").onclick = finish;
         if (!strict) document.getElementById("tqRe").onclick = function () { go(1); listen(); };
         if (strict && (opt.cue || opt.remind)) strictExtras();
+        if (!strict && opt.free) freeExtras();
         var m = document.getElementById("tqMic");
         if (m) m.onclick = function () {
           if (htv.on) { htvOff(); htv.stopAt = Date.now(); return; }
@@ -6644,6 +6651,22 @@
           htvOn(m); Mic.start(); m.classList.add("rec"); m.innerHTML = ic("astop") + " إيقاف";
         };
       }
+    }
+    // C12c: «ذكِّرني» of the simple tool: the next hidden word shows and counts as forgotten exactly like a tap on it (its own onclick); no limit, there are no attempts here
+    function freeExtras() {
+      B.insertAdjacentHTML("beforeend", '<button class="continue" id="tqRemind">' + ic("eye") + "<span>ذكِّرني</span></button>" +
+        (opt.onPage ? '<button class="continue tq-pgb" id="tqPgBtn" aria-label="على صفحة المصحف">' + ic("book") + "</button>" : ""));
+      document.getElementById("tqRemind").onclick = function () {
+        if (done) return;
+        var st = htv.on && htv.ws === ws ? htv.ptr || 0 : 0, i = -1, j;
+        for (j = st; j < ws.length && i < 0; j++) if (!ws[j].classList.contains("shown")) i = j;
+        for (j = 0; j < st && i < 0; j++) if (!ws[j].classList.contains("shown")) i = j;
+        if (i < 0) return;
+        if (htv.on && htv.ws === ws && htv.ptr <= i) htv.ptr = i + 1;
+        ws[i].onclick();
+        if (!document.getElementById("tqRNote")) B.insertAdjacentHTML("afterend", '<p class="hint hz-rnote" id="tqRNote">الكلمة المكشوفة محسوبة خطأً ولا رجوع فيها.</p>');
+      };
+      var pb = document.getElementById("tqPgBtn"); if (pb) pb.onclick = function () { htvOff(); player.stop(); opt.onPage(); };
     }
     function cueN() { return ws.filter(function (e) { return e.dataset.cue; }).length; }
     // strict extras (C12): the opening note and «ذكِّرني». A press shows the next word not yet reached as a mistake that cannot be undone (no objection,
@@ -6704,13 +6727,21 @@
       if (done) return; done = true; htvOff();
       if (strict) return finishStrict();
       ws.forEach(function (b) { if (!b.classList.contains("shown")) b.classList.add("shown", "ok"); });
-      var n = ws.length, sc = n ? Math.round((n - missed) / n * 100) : 100;
-      for (var z = a; z <= b; z++) hifzMark(s + ":" + z, !T.querySelector('.ht-w.miss[data-a="' + z + '"]'));
+      showRes(ws.length, function (z) { return !T.querySelector('.ht-w.miss[data-a="' + z + '"]'); });
+    }
+    // the result block (percent, forgotten words, next / repeat; C12c: «أضِفه إلى مراجعتي» at >= 80 and opt.onResult); okOf(y) = ayah y had no forgotten word
+    function showRes(n, okOf) {
+      var sc = n ? Math.round((n - missed) / n * 100) : 100, marks = {};
+      for (var z = a; z <= b; z++) { marks[s + ":" + z] = okOf(z); hifzMark(s + ":" + z, marks[s + ":" + z]); }
       asrStat("ok", n - missed); asrStat("bad", missed);
       document.getElementById("tqRes").innerHTML = "<b>" + ar(sc) + "٪</b> " + (missed ? "نسيت " + ar(missed) + " من " + ar(n) + " كلمة" : "ما شاء الله، كلها صحيحة") +
-        '<span class="tq-go"><button class="continue" id="tqNext">' + ic("anext") + (opt.nextLabel ? " " + opt.nextLabel : a === b ? " الآية التالية" : " الآيات التالية") + '</button><button class="continue" id="tqRep">' + ic("rep") + (a === b ? " أعد الآية" : " أعد الآيات") + "</button></span>";
+        '<span class="tq-go"><button class="continue" id="tqNext">' + ic("anext") + (opt.nextLabel ? " " + opt.nextLabel : a === b ? " الآية التالية" : " الآيات التالية") + '</button><button class="continue" id="tqRep">' + ic("rep") + (a === b ? " أعد الآية" : " أعد الآيات") + "</button></span>" +
+        (opt.add && sc >= HZ_PASS ? '<button type="button" class="continue tq-add" id="tqAdd">' + ic("plus") + " أضِفه إلى مراجعتي</button>" : "");
       var nx = document.getElementById("tqNext"); if (opt.onNext) nx.onclick = opt.onNext; else nx.hidden = true;
       document.getElementById("tqRep").onclick = opt.onRepeat || function () { go(1); listen(); };
+      var ad = document.getElementById("tqAdd");
+      if (ad) ad.onclick = function () { opt.add(marks, sc); ad.outerHTML = '<p class="hint tq-added" role="status">' + (window.LANG === "en" ? "These ayahs have been added to your review; they will come up when due." : "أُضيفت هذه الآيات إلى مراجعتك، وستأتيك في موعدها.") + "</p>"; };
+      if (opt.onResult) opt.onResult(sc, document.getElementById("tqRes"));
       if (opt.onFinish) opt.onFinish({ score: sc, missed: missed, n: n, s: s, a: a, b: b });
     }
     function htvOff() { if (!htv.on) return; htv.on = false; Mic.stop(); var m = document.getElementById("tqMic"); if (m) { m.classList.remove("rec"); m.innerHTML = ic("mic") + " سمّع بالصوت"; } }
@@ -6740,6 +6771,12 @@
     // C12b (strict): the piece was recited on the mushaf page; r is its result (the shape result() gives), st the words (1 right, 0 mistake, "c" opening) and
     // fix = {r, st} what «قرأت بشكل صحيح» changes (null: no objection). It goes the same way as the voice's verdict: opt.onFinish(r, fx), then opt.onObject(fix.r).
     function ext(r, fix, st) {
+      if (!strict) {   // C12c: the simple tool's piece was recited on the page: the same result block finish() builds (the words 1 right, 0 forgotten)
+        go(3); done = true; missed = r.missed;
+        if (st && st.length === ws.length) ws.forEach(function (e, i) { e.classList.add("shown", st[i] ? "ok" : "miss"); });
+        ws.forEach(function (e) { if (!e.classList.contains("shown")) e.classList.add("shown", "ok"); });
+        return showRes(r.n, function (z) { return !!r.marks[s + ":" + z]; });
+      }
       if (done) return; done = true; htvOff();
       var fx = document.getElementById("htFix");
       function paint(s2) { if (s2 && s2.length === ws.length) ws.forEach(function (e, i) { if (s2[i] === "c") return; e.classList.remove("ok", "miss", "uns"); e.classList.add("shown", s2[i] ? "ok" : "miss"); }); }
@@ -6750,12 +6787,13 @@
       }
       if (opt.onFinish) opt.onFinish(r, fx);
     }
-    return { go: go, listen: listen, ext: ext, isDone: function () { return done; }, setN: function (n) { N = n; if (step === 1) go(1); }, step: function () { return step; } };
+    return { go: go, listen: listen, begin: function () { started = true; go(1); listen(); }, ext: ext, isDone: function () { return done; }, setN: function (n) { N = n; if (step === 1) go(1); }, step: function () { return step; } };
   }
 
   // One ayah at a time: (1) the reciter reads it N times, the text hidden; (2) the text shows and the reader reads it;
   // (3) it hides and the reader recites it (by voice through the hifz test's matcher htv, or tapping forgotten words);
   // then the next ayah. Each ayah's result goes to q.hifzAyat. State: q.talqin {s, a, n}.
+  var tqPgRet = null, tqPgAuto = false, tqShOpen = false;   // C12c: tqPgRet = what the mushaf page handed back to the tool; tqPgAuto = the home card reopens it; tqShOpen = keep the ✎ sheet open across a re-render
   function showTalqin(s0) {
     titleEl.textContent = "التلقين";
     btnBack.hidden = false;
@@ -6764,20 +6802,53 @@
     var cnt = Q.s[s - 1][3], a = st.s === s && st.a >= 1 && st.a <= cnt ? st.a : 1, N = st.n || 3;
     var b = st.s === s && st.b >= a ? Math.min(cnt, st.b, a + 19) : a;   // the group's last ayah (one ayah by default, 20 at most)
     save("talqin", { s: s, a: a, b: b, n: N });
-    var opts = ""; for (var i = 1; i <= 114; i++) opts += '<option value="' + i + '"' + (i === s ? " selected" : "") + ">" + ar(i) + ". " + Q.s[i - 1][0] + "</option>";
-    var aopts = ""; for (var j = 1; j <= cnt; j++) aopts += '<option value="' + j + '"' + (j === a ? " selected" : "") + ">من الآية " + ar(j) + "</option>";
-    var bopts = ""; for (var j2 = a; j2 <= Math.min(cnt, a + 19); j2++) bopts += '<option value="' + j2 + '"' + (j2 === b ? " selected" : "") + ">حتى الآية " + ar(j2) + "</option>";
-    view.innerHTML = '<div class="ht tq">' + tqSwitch("s") + hzNav("") + '<div class="ht-top"><div class="ht-pick"><select class="input" id="tqS" aria-label="السورة">' + opts + '</select><select class="input" id="tqA" aria-label="من الآية">' + aopts + '</select><select class="input" id="tqB" aria-label="حتى الآية">' + bopts + "</select></div>" +
+    var ret = tqPgRet; tqPgRet = null; HZPG = null;   // C12c: ret = what the mushaf page handed back (a result, or {} for «رجوع»)
+    var en = hzEn(), tip = !load("tqTip", 0);
+    if (tip) save("tqTip", 1);   // the one-time line about ✎ (set when shown)
+    var pos = en ? "Surah " + hzSn(s) + " · " + (a === b ? "Ayah " + a : a + "–" + b) : "سورة " + Q.s[s - 1][0] + " · " + (a === b ? "الآية " + ar(a) : ar(a) + "–" + ar(b));
+    view.innerHTML = '<div class="ht tq">' + tqSwitch("s") + hzNav("") + '<div class="ht-top">' +
+      (tip ? '<div class="hz-note tq-tip" id="tqTip" role="status"><span class="tq-tx">' + (en ? "The passage is now here; tap ✎ to change it" : "صار الموضع هنا، اضغط ✎ لتغييره") + '</span><button type="button" class="hz-ib tq-x" id="tqTipX" aria-label="إغلاق">' + ic("x") + "</button></div>" : "") +
+      '<div class="tq-rng"><div class="tq-rl"><b id="tqPos">' + pos + '</b><button type="button" class="hz-ib tq-ed" id="tqEd" aria-label="تغيير الموضع">' + ic("edit") + '</button></div><button type="button" class="hz-btn block tq-start" id="tqStart">ابدأ</button></div>' +
       '<div class="z-sort tq-n"><span>القارئ يقرأ</span>' + [1, 3, 5, 7].map(function (x) { return '<button data-n="' + x + '"' + (x === N ? ' class="on"' : "") + ">" + ar(x) + (x === 1 ? " مرة" : " مرات") + "</button>"; }).join("") + "</div></div></div>";
     var root = view.querySelector(".ht.tq"); tqSwitchBind(root);
+    function tipOff() { var t = document.getElementById("tqTip"); if (t) t.remove(); save("tqTip", 1); }
     // the next group, the same size, in this surah (or the next surah from its first ayah)
     function nextAy() { var k = b - a, n = b < cnt ? [s, b + 1, Math.min(cnt, b + 1 + k)] : s < 114 ? [s + 1, 1, Math.min(Q.s[s][3], 1 + k)] : null; if (!n) return toast("ختمت القرآن، ما شاء الله"); save("talqin", { s: n[0], a: n[1], b: n[2], n: N, step: 1, auto: 1 }); if (n[0] !== s) history.replaceState(null, "", "#/talqin/" + n[0]); showTalqin(n[0]); window.scrollTo(0, 0); }
-    var tq = tqSteps(root, s, a, b, N, { step: st.step, onNext: nextAy });
-    document.getElementById("tqS").onchange = function () { save("talqin", { s: +this.value, a: 1, n: N }); location.replace("#/talqin/" + this.value); };
-    document.getElementById("tqA").onchange = function () { player.stop(); var a2 = +this.value; save("talqin", { s: s, a: a2, b: Math.min(cnt, a2 + (b - a)), n: N }); showTalqin(s); };
-    document.getElementById("tqB").onchange = function () { player.stop(); save("talqin", { s: s, a: a, b: +this.value, n: N }); showTalqin(s); };
+    // C12c: the ledger is written only here, by the reader's press (the live marks of finish() are not the ledger); no hzprog.js on this screen
+    function addRev(marks, sc) { hzRecord(marks, sc, { rev: false, memo: function () { return a === 1 && b === cnt; }, sp: (function () { var o = {}; o[s] = sc; return o; })() }); syncAlarms(); }
+    function invite(sc, host) {   // the one-time invitation after the 3rd passing result, for a reader without a running programme
+      if (sc < HZ_PASS) return;
+      var n = load("tqPass", 0) + 1, pr = load("hzProg", null);
+      save("tqPass", n);
+      if (n < 3 || load("tqInv", 0) || (pr && (pr.st === "on" || pr.st === "pause"))) return;
+      save("tqInv", 1);
+      host.insertAdjacentHTML("beforeend", '<span class="hz-note tq-inv" id="tqInv" role="status"><span class="tq-tx">أتريد أن يتابعك الشيخ كل يوم؟ <button type="button" class="tq-lnk" id="tqInvGo">ابدأ برنامج الحفظ</button></span><button type="button" class="hz-ib tq-x" id="tqInvX" aria-label="إغلاق">' + ic("x") + "</button></span>");
+      document.getElementById("tqInvGo").onclick = function () { hzGo("#/talqin/p"); };
+      document.getElementById("tqInvX").onclick = function () { document.getElementById("tqInv").remove(); };
+    }
+    var tq = tqSteps(root, s, a, b, N, { step: st.step, started: !!st.auto, start: true, free: true, onNext: nextAy, add: addRev, onResult: invite, onPage: function () { tqPgOpen(s, a, b, N); } });
+    document.getElementById("tqStart").onclick = function () { tq.begin(); };
+    // ✎: the three selects (surah / from / to) in a bottom sheet, the same onchange logic as before
+    function sheet() {
+      player.stop(); tipOff(); tqShOpen = false;
+      var opts = ""; for (var i = 1; i <= 114; i++) opts += '<option value="' + i + '"' + (i === s ? " selected" : "") + ">" + ar(i) + ". " + Q.s[i - 1][0] + "</option>";
+      var aopts = ""; for (var j = 1; j <= cnt; j++) aopts += '<option value="' + j + '"' + (j === a ? " selected" : "") + ">من الآية " + ar(j) + "</option>";
+      var bopts = ""; for (var j2 = a; j2 <= Math.min(cnt, a + 19); j2++) bopts += '<option value="' + j2 + '"' + (j2 === b ? " selected" : "") + ">حتى الآية " + ar(j2) + "</option>";
+      var d = el('<div class="dlg-back" id="tqSheet"><div class="dlg tq-sheet" role="dialog" aria-label="اختر الموضع"><b>اختر الموضع</b><select class="input" id="tqS" aria-label="السورة">' + opts + '</select><select class="input" id="tqA" aria-label="من الآية">' + aopts + '</select><select class="input" id="tqB" aria-label="حتى الآية">' + bopts + '</select><div class="dlg-btns"><button type="button" class="dlg-ok" id="tqSheetOk">تمّ</button></div></div></div>').firstChild;
+      document.body.appendChild(d);
+      d.onclick = function (e) { if (e.target === d) d.remove(); };
+      document.getElementById("tqSheetOk").onclick = function () { d.remove(); };
+      document.getElementById("tqS").onchange = function () { d.remove(); tqShOpen = true; save("talqin", { s: +this.value, a: 1, n: N }); location.replace("#/talqin/" + this.value); };
+      document.getElementById("tqA").onchange = function () { player.stop(); var a2 = +this.value; d.remove(); tqShOpen = true; save("talqin", { s: s, a: a2, b: Math.min(cnt, a2 + (b - a)), n: N }); showTalqin(s); };
+      document.getElementById("tqB").onchange = function () { player.stop(); d.remove(); tqShOpen = true; save("talqin", { s: s, a: a, b: +this.value, n: N }); showTalqin(s); };
+    }
+    document.getElementById("tqEd").onclick = sheet;
+    var tx = document.getElementById("tqTipX"); if (tx) tx.onclick = tipOff;
     view.querySelectorAll(".tq-n button").forEach(function (bt) { bt.onclick = function () { N = +bt.dataset.n; save("talqin", { s: s, a: a, b: b, n: N }); view.querySelectorAll(".tq-n button").forEach(function (x) { x.classList.toggle("on", x === bt); }); tq.setN(N); }; });
     tq.go(1);
+    if (ret) { if (ret.r) tq.ext(ret.r, null, ret.st); else tq.go(3); }   // the page's result goes through the same result block; «رجوع» returns to the recite step
+    else if (tqPgAuto) { tqPgAuto = false; tqPgOpen(s, a, b, N); }   // the home card «أكمل التلقين»
+    if (tqShOpen) sheet();   // the sheet stays open while the passage is being changed
     if (st.auto) tq.listen();   // the next ayah starts with the reciter by itself
   }
 
@@ -7413,7 +7484,7 @@
     if (H && !/^#\/(p|s)\//.test(location.hash)) H = HZPG = null;   // the reader left for another tab: the piece waits in day.mp (the home card)
     document.body.classList.toggle("has-hzpg", !!H);
     if (!H) { if (bar) bar.remove(); document.body.style.removeProperty("--hzpgh"); return; }
-    h = "<b>" + (H.N > 1 ? (en ? "Memorisation session · Passage " + H.n + " of " + H.N : "مجلس الحفظ · المقطع " + ar(H.n) + " من " + ar(H.N)) : en ? "Memorisation session" : "مجلس الحفظ") + '</b><span class="hz-pgb"><button type="button" data-c="back">رجوع</button>' +
+    h = "<b>" + (H.k === "tp" ? (en ? "Talqin" : "التلقين") : H.N > 1 ? (en ? "Memorisation session · Passage " + H.n + " of " + H.N : "مجلس الحفظ · المقطع " + ar(H.n) + " من " + ar(H.N)) : en ? "Memorisation session" : "مجلس الحفظ") + '</b><span class="hz-pgb"><button type="button" data-c="back">رجوع</button>' +
       (H.k === "tq" ? '<button type="button" class="pri" data-c="next">' + (H.z.pi >= H.z.pc.length - 1 ? "أتممت التلقين" : "الجزء التالي") + "</button>" : '<button type="button" class="pri" data-c="done">انتهيت</button>') + "</span>";
     if (H.cue) nt += "<span>المطلع لا يدخل في النتيجة</span>";
     if (H.rm) nt += "<span>الكلمة المكشوفة محسوبة خطأً ولا رجوع فيها.</span>";
@@ -7426,11 +7497,12 @@
     bar.innerHTML = h;
     document.body.style.setProperty("--hzpgh", bar.offsetHeight + "px");
   }
-  function hzPgRemLbl() { var n = HZPG ? HZPG.rm : 0; return n ? (hzEn() ? "Remind me " + n + " of 3" : "ذكِّرني " + ar(n) + " من " + ar(3)) : "ذكِّرني"; }
+  function hzPgRemLbl() { var n = HZPG && HZPG.k !== "tp" ? HZPG.rm : 0; return n ? (hzEn() ? "Remind me " + n + " of 3" : "ذكِّرني " + ar(n) + " من " + ar(3)) : "ذكِّرني"; }
   function hzPgRemind() {   // «ذكِّرني» in the bar: the next word shows (as tqSteps) and the station counts it; the 3rd one ends the piece
     var H = HZPG, nw = H && !H.fin && hzNextWord(), r;
     if (!nw) return;
     hzForget(nw[0], nw[1]);
+    if (H.k === "tp") { H.rm = 1; hzPgBar(); hifzBar(); return; }   // C12c: the simple talqin has no limit and no attempts: the word counts as forgotten, that is all
     r = hzRemind(H.k).press(); H.rm = r.n; hzPgBar(); hifzBar();
     if (r.end) hzPgDone();
   }
@@ -7458,6 +7530,7 @@
   }
   function hzPgFinish(H) {
     if (HZPG !== H) return;
+    if (H.k === "tp") return tqPgFinish(H);
     var A = hzPgCalc(H, false), B = A.elig ? hzPgCalc(H, true) : null;
     asrStat("ok", A.r.right); asrStat("bad", A.r.missed);
     hzPgLeave({ z: H.z, r: A.r, st: A.st, fix: B ? { r: B.r, st: B.st } : null });
@@ -7466,7 +7539,7 @@
     hzPgRet = q; HZPG = null; hzPgMp(null); reciteStop(); player.stop(); hzPgBar();
     hzGo("#/talqin/p");
   }
-  function hzPgAbandon() { var H = HZPG; if (!H) return; H.fin = 1; hzPgLeave({ z: H.z }); }   // «رجوع» / the device back: nothing is recorded
+  function hzPgAbandon() { var H = HZPG; if (!H) return; H.fin = 1; if (H.k === "tp") return tqPgLeave(null); hzPgLeave({ z: H.z }); }   // «رجوع» / the device back: nothing is recorded
   function hzPgTqNext() { var H = HZPG; if (!H || H.k !== "tq") return; hzPgLeave({ z: H.z, next: 1 }); }
   function hzPgBack(q) {   // the station again, the way the majlis shows it, with the page's result when there is one
     var z = HZM = q.z, k = z.k, rk = z.rkEnd, ev = z.rkEv;
@@ -7477,6 +7550,44 @@
     if (k === "rev") hzRevPiece(); else if (k === "gate") hzGtPiece(); else hzPiece();
     z.rkEnd = rk; z.rkEv = ev;   // the piece builders reset them
     if (q.r && z.tq && z.tq.ext) z.tq.ext(q.r, z.rkEnd ? null : q.fix, q.st);
+  }
+  // ----- C12c: the simple talqin on the mushaf page (design 4.9). The same page machinery (HZPG, k "tp"), its own state key q.tqPg {s, a, b, n, d} (never q.hzProg).
+  // The words are judged by the reader: a word is forgotten when «ذكِّرني» showed it or the voice judged it wrong; the rest count as right (as the tool's own «انتهيت»).
+  function tqPgOpen(s, a, b, N) {
+    var ks = [], y, H, T, keep;
+    player.stop(); testMicOff();
+    for (y = a; y <= b; y++) rWords(s + ":" + y).forEach(function (w, j) { ks.push(s + ":" + y + ":" + j); });
+    H = HZPG = { k: "tp", c: [s, a, b], ks: ks, cue: 0, n: 1, N: 1, rm: 0, nn: N };
+    save("tqPg", { s: s, a: a, b: b, n: N, d: todayStr() });
+    keep = load("hzResume", null);
+    hifzTestPages(s, a, true);
+    if (keep) save("hzResume", keep);
+    T = hifz.test; T.rv = 1; T.end = s + ":" + b; T.pc = []; T.pn = 1; T.pt = 1; T.hz = H;
+  }
+  function tqPgFinish(H) {
+    if (HZPG !== H) return;
+    var V = recite.disp || recite.V || {}, st = [], bad = {}, missed = 0, marks = {}, y, c = H.c, n = H.ks.length;
+    H.ks.forEach(function (x) {
+      var no = hifz.wsh[x] || V[x] === 0;
+      if (no) { missed++; bad[x.split(":").slice(0, 2).join(":")] = 1; }
+      st.push(no ? 0 : 1);
+    });
+    for (y = c[1]; y <= c[2]; y++) marks[c[0] + ":" + y] = !bad[c[0] + ":" + y];
+    asrStat("ok", n - missed); asrStat("bad", missed);
+    tqPgLeave({ r: { score: n ? Math.round((n - missed) / n * 100) : 100, missed: missed, n: n, right: n - missed, s: c[0], a: c[1], b: c[2], marks: marks }, st: st });
+  }
+  function tqPgLeave(q) {   // back to the tool (with the result, or with nothing for «رجوع»)
+    tqPgRet = q || {}; HZPG = null; save("tqPg", null); reciteStop(); player.stop(); hzPgBar();
+    save("tqMode", "s"); hzGo("#/talqin");
+  }
+  function tqPgCard() {   // the home card «أكمل التلقين» of a piece left on the page
+    var m = load("tqPg", null), en = hzEn();
+    if (!m || m.d !== todayStr()) return "";
+    return '<button type="button" class="continue hz-resume" id="tqPgRes">' + ic("book") + '<span class="hzr-t"><span>' + (en ? "Talqin" : "التلقين") + "</span><b>" + (en ? "Continue talqin" : "أكمل التلقين") + "</b></span></button>";
+  }
+  function tqPgResume() {
+    var m = load("tqPg", null); if (!m) return;
+    save("talqin", { s: m.s, a: m.a, b: m.b, n: m.n }); save("tqMode", "s"); tqPgAuto = true; hzGo("#/talqin");
   }
   function hzPgCard() {   // the home / programme card «أكمل المقطع n من N»
     var p = load("hzProg", null), m = p && p.st === "on" && p.day && p.day.mp, en = hzEn();

@@ -593,6 +593,12 @@
     put("تتوقف المضاعفة تلقائيًا عندما يصير الدين أقل من ٦.", "Doubling stops by itself once the backlog drops below six.");
     // #32 C12c: the station on the mushaf page (the toggle, the fixed bar, the talqin buttons); «Passage n of N» and «Continue passage n of N» are written in both languages in app.js (hzEn)
     put("في المجلس", "In the session"); put("على صفحة المصحف", "On the mushaf page"); put("رجوع", "Back"); put("انتهيت", "Done");
+    // #32 C12c: the simple talqin (position line, ✎ sheet, «أضِفه»); the one-time tip and «أُضيفت…» are also written in both languages in app.js (hzEn)
+    put("ابدأ", "Start"); put("تغيير الموضع", "Change the passage"); put("اختر الموضع", "Choose the passage"); put("تمّ", "Done");
+    put("أضِفه إلى مراجعتي", "Add it to my review"); put("أُضيفت هذه الآيات إلى مراجعتك، وستأتيك في موعدها.", "These ayahs have been added to your review; they will come up when due.");
+    put("أتريد أن يتابعك الشيخ كل يوم؟", "Would you like the shaykh to follow you every day?"); put("ابدأ برنامج الحفظ", "Start the memorisation programme");
+    put("لقّنّي هذه الآية", "Teach me this ayah"); put("صار الموضع هنا، اضغط ✎ لتغييره", "The passage is now here; tap ✎ to change it");
+    put("أكمل التلقين", "Continue talqin"); put("التلقين", "Talqin"); put("إغلاق", "Close");
     put("مجلس الحفظ", "Memorisation session"); put("حان موعد مجلس الحفظ: ورد اليوم في انتظارك.", "It is time for the memorisation session: today's portion is waiting for you.");
   })();
   for (var c in CITY) D[c] = CITY[c];

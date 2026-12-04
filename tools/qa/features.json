@@ -1397,11 +1397,20 @@
      "showTalqin",
      "tqSteps",
      "tqSwitch",
-     "tqSwitchBind"
+     "tqSwitchBind",
+     "tqPgOpen",
+     "tqPgFinish",
+     "tqPgLeave",
+     "tqPgCard",
+     "tqPgResume"
     ],
     "keys": [
      "q.talqin",
-     "q.tqMode"
+     "q.tqMode",
+     "q.tqPg",
+     "q.tqTip",
+     "q.tqPass",
+     "q.tqInv"
     ],
     "java": [],
     "css": []
