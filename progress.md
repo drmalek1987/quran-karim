@@ -1480,3 +1480,5 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - Resume: STOP. Owner to decide: tab labels (recommend keep), Arabic neutral address for the report, then OK for Phase 3 (C10-C16). Pending on owner OK: push, v5.44 APK asset, Play AAB.
 - P2.5 owner decisions: tab labels stay under all 5 icons; report address stays «يا بُنيّ» (option أ) / EN "my child". Prototype phase closed pending OK for Phase 3.
 - Resume: STOP. Wait for owner OK for Phase 3 (C10-C16, deliberation 3 §5). Pending on owner OK: push 88af689..HEAD, v5.44 APK asset, Play AAB.
+- 2026-12-04 backup: local zip + git bundle in D:\Quran App\backups\hifz-phase2-proto-2026-12-04.*; next-session prompt plans/hifz-resume-phase3.md.
+- Resume: new session with plans/hifz-resume-phase3.md → Phase 3 session 1 (C10 + C11). Push/APK asset/AAB still need owner OK.
