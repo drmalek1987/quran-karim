@@ -37,3 +37,6 @@ tools/asr/gpu/musan_done.txt
 # phone test snapshots of the owner's own data (localStorage) and per-run results
 tools/qa/phone*/ls-snapshot-*.json
 tools/qa/phone*/phone*-results.json
+plans/hifz-phone-review/
+tools/qa/phone545/review-*.json
+tools/qa/phone545/review-*.log
