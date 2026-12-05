@@ -1,0 +1,449 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>مراجعة الهاتف C17+C18 (5.46 dev)</title><style>
+body{font:15px/1.7 system-ui,Tahoma,sans-serif;margin:24px;max-width:1100px;background:#f6f7f5;color:#1b2430}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #cfd6d2;padding:6px 8px;vertical-align:top}tr.ok td:nth-child(2){color:#0a7a3d;font-weight:700}tr.bad td:nth-child(2){color:#b00020;font-weight:700}
+pre{direction:ltr;text-align:left;white-space:pre-wrap;font-size:12px}figure{margin:0;display:inline-block;width:240px;vertical-align:top}img{width:100%;border:1px solid #ccc}figcaption{font-size:12px;direction:ltr}.row{display:flex;gap:8px}h2{margin-top:28px}</style>
+<h1>مراجعة الهاتف الحقيقي لـ C17 + C18 (5.46 dev)</h1>
+<p>الجهاز bee81250 (WebView حقيقي، عرض 392px)، نسخة CDP مبنية من 4e2ff0d (الموقّع بنفس مفتاح 7d8b31d2)، ٢٠٢٦-١٢-٠٥. كل الخطوات JS داخل الـWebView (بدون لمس الشاشة)؛ فحص المكالمة والتركيز والمنبّه قبل كل خطوة. استُعيد localStorage: الفرق <b dir="ltr">[]</b> (103 مفتاح)، مواضع القراءة كما هي.</p>
+<h2>1) فحوص phone546 (21 / 21 PASS)</h2>
+<table><tr><th>#</th><th>النتيجة</th><th>الفحص</th><th>الدليل</th></tr><tr class="ok"><td>P1-DATA</td><td>PASS</td><td>Update over 5.44 kept the data, About 5.45</td><td><details><summary>evidence</summary><pre>{
+ "keys": 103,
+ "ab": "لوْح · الإصدار 5.45\n      تطبيق مجاني بدون إعلانات، يعمل بدو"
+}</pre></details></td></tr><tr class="ok"><td>P2-TABS-AR</td><td>PASS</td><td>5 tab labels fit on the phone (AR), «الحفظ» lit on the hub</td><td><details><summary>evidence</summary><pre>{
+ "vw": 392,
+ "b": [
+  {
+   "t": "المصحف",
+   "on": false,
+   "ov": false
+  },
+  {
+   "t": "الصلاة",
+   "on": false,
+   "ov": false
+  },
+  {
+   "t": "الأذكار",
+   "on": false,
+   "ov": false
+  },
+  {
+   "t": "الحفظ",
+   "on": true,
+   "ov": false
+  },
+  {
+   "t": "المزيد",
+   "on": false,
+   "ov": false
+  }
+ ]
+}</pre></details></td></tr><tr class="ok"><td>P3-HUB-NOPROG</td><td>PASS</td><td>Hub without a programme: «ابدأ برنامج الحفظ» + «ابدأ», 5 tools, no side scroll</td><td><details><summary>evidence</summary><pre>{
+ "title": "الحفظ",
+ "c0h": "ابدأ برنامج الحفظ",
+ "c0p": "مجلسك: خطة يومية يتابعك فيها الشيخ",
+ "c0b": "ابدأ",
+ "tools": "أدوات",
+ "tiles": [
+  "اسمع وردّد",
+  "اختبر أي موضع",
+  "فرّق المتشابه",
+  "أين وصلت",
+  "كل المواعيد"
+ ],
+ "hx": 0
+}</pre></details></td></tr><tr class="ok"><td>P3-HUB-PROG</td><td>PASS</td><td>Hub with a programme: «مجلسك اليوم» + p.sum + «ادخل المجلس»</td><td><details><summary>evidence</summary><pre>{
+ "title": "الحفظ",
+ "c0h": "مجلسك اليوم",
+ "c0p": "ربع وجه من الملك + مراجعة ربعين",
+ "c0b": "ادخل المجلس",
+ "tools": "أدوات",
+ "tiles": [
+  "اسمع وردّد",
+  "اختبر أي موضع",
+  "فرّق المتشابه",
+  "أين وصلت",
+  "كل المواعيد"
+ ],
+ "hx": 0
+}</pre></details></td></tr><tr class="ok"><td>P4-BACK</td><td>PASS</td><td>Device back from the majlis and the tools returns to #/hifz</td><td><details><summary>evidence</summary><pre>[
+ "#/talqin/p>#/hifz",
+ "#/hifzmap>#/hifz",
+ "#/hifztest>#/hifz"
+]</pre></details></td></tr><tr class="ok"><td>P5-HOMEX</td><td>PASS</td><td>Home invitation card (not first, so no hero): ✕ exists and hides it for good</td><td><details><summary>evidence</summary><pre>{
+ "x0": "برنامج الحفظ|ابدأ برنامج الحفظ|مجلسك: خطة يومية يتابعك فيها الشيخ",
+ "hasX": [
+  true,
+  "cont",
+  false
+ ],
+ "x1": [
+  true,
+  "1"
+ ],
+ "x2": true
+}</pre></details></td></tr><tr class="ok"><td>P6-FOCUSQ</td><td>PASS</td><td>The one question shows once, fits the screen, closing saves q.uiAsk, not again after reload</td><td><details><summary>evidence</summary><pre>{
+ "q1": true,
+ "qt": "كيف تريد أن يساعدك التطبيق؟",
+ "fqFit": true,
+ "s1": [
+  "1",
+  null
+ ],
+ "q2": false
+}</pre></details></td></tr><tr class="ok"><td>P7-WEEK</td><td>PASS</td><td>Weekly report shows after the majlis, fits, «بارك الله فيك» moves p.week</td><td><details><summary>evidence</summary><pre>{
+ "wk": {
+  "t": "هذا ملخّص أسبوعك يا بُنيّ: حضرت ٦ مجالس من ٧، وغبت عن مجلس الأحد اجتزت ربع وجه، بمتوسط إتقان ٩٦٪ دَين المراجعة: من ٨ إلى ٤ شارك بارك الله فيك",
+  "btns": "شارك|بارك الله فيك",
+  "fit": true,
+  "hx": 0
+ },
+ "wk2": [
+  true,
+  "2026-12-12"
+ ]
+}</pre></details></td></tr><tr class="ok"><td>P8-SHEET-BAR</td><td>PASS</td><td>✎ sheet (3 lists + «تمّ») inside the screen; the fixed page bar at the top, short, nothing cut</td><td><details><summary>evidence</summary><pre>{
+ "sht": {
+  "n": 3,
+  "top": 474,
+  "bottom": 812,
+  "okIn": true,
+  "vh": 824,
+  "sel": true
+ },
+ "bar": {
+  "pos": "fixed",
+  "top": 0,
+  "h": 54,
+  "vh": 824,
+  "txt": "التلقين رجوع انتهيت",
+  "ov": false
+ },
+ "barTop2": 0
+}</pre></details></td></tr><tr class="ok"><td>P9-TQAYAH</td><td>PASS</td><td>«لقّنّي هذه الآية» in the ayah bar: whole label, inside the bar, bar on screen</td><td><details><summary>evidence</summary><pre>{
+ "pt": [
+  179,
+  495
+ ],
+ "ay": {
+  "lbl": "لقّنّي هذه الآية",
+  "ov": false,
+  "inBar": true,
+  "inView": true
+ }
+}</pre></details></td></tr><tr class="ok"><td>P10-EN</td><td>PASS</td><td>English: 5 tab labels fit, hub titles + p.sumEn, no Arabic UI</td><td><details><summary>evidence</summary><pre>{
+ "te": {
+  "vw": 392,
+  "b": [
+   {
+    "t": "Mushaf",
+    "on": false,
+    "ov": false
+   },
+   {
+    "t": "Prayer",
+    "on": false,
+    "ov": false
+   },
+   {
+    "t": "Adhkar",
+    "on": false,
+    "ov": false
+   },
+   {
+    "t": "Memorise",
+    "on": true,
+    "ov": false
+   },
+   {
+    "t": "More",
+    "on": false,
+    "ov": false
+   }
+  ]
+ },
+ "he": {
+  "title": "Memorise",
+  "c0h": "Today's session",
+  "c0p": "A quarter-page of Al-Mulk + review of two quarters",
+  "c0b": "Enter the session",
+  "tools": "Tools",
+  "tiles": [
+   "Listen and repeat",
+   "Test any passage",
+   "Tell similar verses apart",
+   "Where you are",
+   "All due dates"
+  ],
+  "hx": 0
+ },
+ "arE": [],
+ "he0": "Start the memorisation programme"
+}</pre></details></td></tr><tr class="ok"><td>P11-HERO</td><td>PASS</td><td>Home first card (hifz focus) = hero: round arrow, no ✕, no button, aria-label, compact «متابعة القراءة» below; whole-card tap -> #/talqin/p (programme and invitation)</td><td><details><summary>evidence</summary><pre>{
+ "prog": {
+  "id": "hzHC",
+  "cls": "hero hero-card kcard hz-hc",
+  "hero": true,
+  "x": false,
+  "btns": 0,
+  "go": true,
+  "aria": "ادخل المجلس",
+  "h": 85,
+  "txt": "مجلسك اليوم ربع وجه من الملك + مراجعة ربعين",
+  "cont": {
+   "cls": "hero hero-s",
+   "h": 51,
+   "after": true
+  },
+  "contrast": [
+   [
+    "مجلسك اليوم",
+    6.82
+   ],
+   [
+    "ربع وجه من الملك + م",
+    7.96
+   ],
+   [
+    "",
+    7.96
+   ]
+  ]
+ },
+ "invite": {
+  "id": "hzHC",
+  "cls": "hero hero-card kcard hz-hc",
+  "hero": true,
+  "x": false,
+  "btns": 0,
+  "go": true,
+  "aria": "ابدأ برنامج الحفظ",
+  "h": 112,
+  "txt": "برنامج الحفظ ابدأ برنامج الحفظ مجلسك: خطة يومية يتابعك فيها الشيخ",
+  "cont": {
+   "cls": "hero hero-s",
+   "h": 51,
+   "after": true
+  },
+  "contrast": [
+   [
+    "برنامج الحفظ",
+    6.82
+   ],
+   [
+    "ابدأ برنامج الحفظ",
+    7.96
+   ],
+   [
+    "مجلسك: خطة يومية يتا",
+    6.82
+   ],
+   [
+    "",
+    7.96
+   ]
+  ]
+ },
+ "hHash": "#/talqin/p",
+ "hHash2": "#/talqin/p"
+}</pre></details></td></tr><tr class="ok"><td>P12-SCENE</td><td>PASS</td><td>Hub majlis scene &lt;= 110 px, aria-hidden, between title and button, both states</td><td><details><summary>evidence</summary><pre>{
+ "noprog": {
+  "h": 109.5,
+  "aria": "true",
+  "order": true
+ },
+ "prog": {
+  "h": 109.5,
+  "aria": "true",
+  "order": true
+ },
+ "vw": 392
+}</pre></details></td></tr><tr class="ok"><td>P13-TARGETS</td><td>PASS</td><td>.hz-btn.sm, repeat-count chips, tip ✕, «على صفحة المصحف» all >= 44 px (min of width and height, real device)</td><td><details><summary>evidence</summary><pre>{
+ ".hz-btn.sm": {
+  "n": 8,
+  "min": 44
+ },
+ ".z-sort button": {
+  "n": 8,
+  "min": 44
+ },
+ ".tq-n button": {
+  "n": 8,
+  "min": 44
+ },
+ "#tqTipX": {
+  "n": 2,
+  "min": 44
+ },
+ ".tq-x": {
+  "n": 2,
+  "min": 44
+ },
+ ".tq-pgb": {
+  "n": 1,
+  "min": 44
+ },
+ "#tqPgBtn": {
+  "n": 1,
+  "min": 44
+ }
+}</pre></details></td></tr><tr class="ok"><td>P14-LOCKED</td><td>PASS</td><td>Locked-station reason line contrast >= 4.5 (light/dark x AR/EN)</td><td><details><summary>evidence</summary><pre>{
+ "light-ar": [
+  [
+   "تُفتح بعد المحطة السابقة",
+   5.44
+  ],
+  [
+   "تُفتح بعد المحطة السابقة",
+   5.44
+  ],
+  [
+   "تُفتح بعد المحطة السابقة",
+   5.44
+  ]
+ ],
+ "dark-ar": [
+  [
+   "تُفتح بعد المحطة السابقة",
+   6.6
+  ],
+  [
+   "تُفتح بعد المحطة السابقة",
+   6.6
+  ],
+  [
+   "تُفتح بعد المحطة السابقة",
+   6.6
+  ]
+ ],
+ "light-en": [
+  [
+   "Opens after the previous step",
+   5.44
+  ],
+  [
+   "Opens after the previous step",
+   5.44
+  ],
+  [
+   "Opens after the previous step",
+   5.44
+  ]
+ ],
+ "dark-en": [
+  [
+   "Opens after the previous step",
+   6.6
+  ],
+  [
+   "Opens after the previous step",
+   6.6
+  ],
+  [
+   "Opens after the previous step",
+   6.6
+  ]
+ ]
+}</pre></details></td></tr><tr class="ok"><td>P15-DIGITS</td><td>PASS</td><td>AR: ٧:٠٠ / ٩٠٪ / ٨٥٪ with no Latin digit in setup q5, summary and plan; EN: 7:00, 90%, no Arabic-Indic digit</td><td><details><summary>evidence</summary><pre>{
+ "arQ5": "متى أذكّرك؟ وما نسبة الإتقان؟ التذكير ونسبة الإتقان السؤال ٥ من ٥ التذكير بعد الفجر بساعة ٧:٠٠ بلا تذكير نسبة الإتقان ٨٠٪ ٨٥٪ ٩٠٪ ٩٥٪ لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان ٩٠٪ أو أكثر. رجوع التالي",
+ "arSum": "ملخص خطتك جزء عمّ: نصف وجه في كل مجلس، ٥ أيام في الأسبوع، الختم المتوقع ٣٠ شعبان ١٤٤٨ هـ (٧ فبراير ٢٠٢٧). المجلس نحو ٤١ دقيقة فحص التسميع بالصوت النموذج جاهز والميكروفون متاح. نصائح لتسميع أدق اقرأ في",
+ "arPlan": "جزء عمّ: نصف وجه في كل مجلس، ٥ أيام في الأسبوع، الختم المتوقع ٣٠ شعبان ١٤٤٨ هـ (٧ فبراير ٢٠٢٧). الأحد، الاثنين، الثلاثاء، الأربعاء، السبت بعد الفجر بساعة · نسبة الإتقان ٩٠٪ ٨٠٪ ٨٥٪ ٩٠٪ ٩٥٪ إجازة ٣ أيا",
+ "enQ5": "When should I remind you, and what mastery level? Reminder and mastery level Question 5 of 5 Reminder One hour after Fajr 7:00 No reminder Mastery level 80% 85% 90% 95% You will not move to the next portion until you recite this one at 90% or more. B"
+}</pre></details></td></tr><tr class="ok"><td>P16-DARKTQ</td><td>PASS</td><td>Dark talqin: masked-text panel not white; step chips contrast >= 4.5</td><td><details><summary>evidence</summary><pre>{
+ "panel": {
+  "bg": "20,26,38",
+  "white": false
+ },
+ "chips": [
+  [
+   "اسمع",
+   "on",
+   6.67
+  ],
+  [
+   "اقرأ",
+   "",
+   6.6
+  ],
+  [
+   "سمّع",
+   "",
+   6.6
+  ]
+ ]
+}</pre></details></td></tr><tr class="ok"><td>P17-ENTQ</td><td>PASS</td><td>EN talqin header «Talqin» (not cut); majlis header «Session», no «The circle»</td><td><details><summary>evidence</summary><pre>{
+ "t1": {
+  "t": "Talqin",
+  "cut": false
+ },
+ "t2": {
+  "t": "Session",
+  "cut": false
+ }
+}</pre></details></td></tr><tr class="ok"><td>P18-WORDING</td><td>PASS</td><td>AR hifzlog «منذ يومين · كل يوم», «منذ ١٥ يومًا · كل ٣ أيام», khatma «٧ علامات»; EN «Last review 2 days ago · every day», «7 bookmarks», «Last test: …» all English</td><td><details><summary>evidence</summary><pre>{
+ "la": {
+  "k": "ابدأ خطة ختمة · ٧ علامات",
+  "rows": [
+   "آخر مراجعة منذ يومين · كل يوم",
+   "آخر مراجعة منذ ١٥ يومًا · كل ٣ أيام"
+  ],
+  "lt": "آخر اختبار: المائدة ١٢ – الإنفطار ١٩ · ٨٢٪"
+ },
+ "le": {
+  "k": "Start a khatma plan · 7 bookmarks",
+  "rows": [
+   "Last review 2 days ago · every day",
+   "Last review 15 days ago · every 3 days"
+  ],
+  "lt": "Last test: Al-Ma'idah 12 – Al-Infitar 19 · 82%"
+ }
+}</pre></details></td></tr><tr class="ok"><td>P19-JUMP</td><td>PASS</td><td>Programme jump ?a=4:1: ayah start + surah title below header, 54 px session bar, no ayah menu, mic FAB not on a bar</td><td><details><summary>evidence</summary><pre>{
+ "c1": "ادخل المجلس",
+ "c2": "ابدأ التلقين",
+ "majlisTxt": "٠ من ٦٫٦ وجهًا · الختم ٢٣ رجب ١٤٤٨ هـ (١ يناير ٢٠٢٧) من سورة النساء الآية ١ إلى سورة النساء الآية ٣٠ المجلس نحو ٩ دقائق ⋯ الورد الجديد: تلقين النساء ١ ابدأ التلقين تسميع الورد تُفتح بعد المحطة السابقة",
+ "jp": {
+  "hash": "#/p/77?a=4:1",
+  "ayahBar": false,
+  "bar": {
+   "h": 53.8
+  },
+  "jump": {
+   "top": 164,
+   "under": 102,
+   "boxTop": 35,
+   "boxH": 600,
+   "scroll": 41210
+  }
+ },
+ "jp2": {
+  "top": 178,
+  "under": 54,
+  "boxTop": 30,
+  "boxH": 683,
+  "scroll": 46766
+ }
+}</pre></details></td></tr><tr class="ok"><td>P20-MICFAB</td><td>PASS</td><td>Ayah menu opens on a tap; mic FAB (#rdMic) display:none while it is open, visible again after closing</td><td><details><summary>evidence</summary><pre>{
+ "open": [
+  true,
+  "none",
+  true
+ ],
+ "closed": [
+  false,
+  "grid",
+  false
+ ]
+}</pre></details></td></tr></table>
+<p>ملاحظات الفحص: (أ) المالك مفعِّل <code dir="ltr">q.tapMark=false</code> (اللمس لا يعلّم الآية) فاللمس على الصفحة لا يفتح قائمة الآية؛ الفحوص P9/P20 تضبطه مؤقتًا إلى true ثم تُعيد البيانات. (ب) ارتفاع شريط المجلس يقيس 53.8px على هذا الجهاز (تقريب البكسل الفعلي) = 54px ضمن ±0.5.</p>
+<h2>2) مراجعة الشاشات (review546: 32 شاشة × فاتح/داكن × عربي/إنجليزي)</h2>
+<table><tr><th>التركيبة</th><th>شاشات</th><th>أهداف &lt;44px</th><th>تباين منخفض</th><th>نص مقطوع</th><th>تمرير جانبي</th><th>أرقام لاتينية في العربي</th><th>عربي في الإنجليزي</th></tr><tr><td>light-ar</td><td>32</td><td>265</td><td>136</td><td>5</td><td>0</td><td>0</td><td>0</td></tr><tr><td>dark-ar</td><td>32</td><td>267</td><td>57</td><td>5</td><td>0</td><td>0</td><td>0</td></tr><tr><td>light-en</td><td>32</td><td>232</td><td>128</td><td>5</td><td>0</td><td>0</td><td>12</td></tr><tr><td>dark-en</td><td>32</td><td>232</td><td>49</td><td>5</td><td>0</td><td>0</td><td>12</td></tr></table>
+<h3>ما وجدته (مقاسات الجهاز، بدون إصلاح)</h3><ul>
+<li><b>الأرقام اللاتينية في العربي: 0</b> في كل الشاشات (كان في 5.45: ٧:٠٠ و٨٥% و٣٠).</li>
+<li>أهداف اللمس: 8 أزرار <code>.hz-btn.sm</code> و٨ رقائق التكرار و✕ التلميح و«على صفحة المصحف» كلها ≥ 44px. <b>ما تبقى &lt;44px</b>: شريط تبويبات أدوات الحفظ (اختبار الحفظ / خريطة الحفظ / المراجعة) ارتفاعه 40px في hifzlog وhifzmap وhifztest وmutash وأداة التلقين؛ مربعات خريطة الحفظ 22px وزر ⓘ 26px؛ أزرار شريط صفحة التلقين (رجوع/انتهيت/ذكِّرني/سمّع بصوتك/قلب الصفحة) 40px و«علامة على هذه الصفحة» 32px.</li>
+<li>سطر السبب «تُفتح بعد…» = 5.44 فاتح و6.6 داكن (≥4.5). لكن عنوان المحطة المقفولة («تسميع الورد» / «المراجعة» / «المتشابهات») مخفَّف بـ opacity .6 فيقيس 4.44 في الفاتح (أقل من 4.5 بقليل) — بتصميم C12/C17.</li>
+<li>الداكن: لوحة نص التلقين 20,26,38 (مش بيضا) وشرائح الخطوات 6.6–6.67؛ العناوين الصغيرة muted بلا نتائج تباين منخفض في شاشات المجلس والرئيسية والمركز.</li>
+<li>تباين «لوْح»/عناوين الهيدر 1.1 في المراجعة الآلية هو قياس خاطئ لأن الخلفية تدرّج (الصور تُظهر نصًّا أبيض واضحًا). نفس الحال في 5.45.</li>
+<li>الإنجليزية: سطر «Continue reading · Surah An-Naba · Page 582 · J…» المضغوط تحت بطاقة الهيرو يُقطع بنقاط (ellipsis) على 392px (انظر light-en-home-hero-prog.png). نصوص عربية متبقية في واجهة الإنجليزية: شرح خريطة الحفظ ولوحة اختبار الحفظ (نفس 5.45، لم تتغيّر بـ C17).</li>
+<li>الهيرو في الرئيسية: ارتفاع 85px (مع البرنامج) / 112px (الدعوة)، بلا ✕ ولا أزرار، السهم موجود، تباين النص على التدرّج ≥ 6.8، سطر «متابعة القراءة» المضغوط 51px تحته. مشهد المركز 109.5px في الحالتين.</li>
+<li>القفزة ?a=4:1: شريط المجلس 53.8px، بدون قائمة آية، بداية الآية على 178px تحت الهيدر (54px) + عشر الصفحة (68px)؛ عنوان «سورة النساء» ظاهر لكن إطاره العلوي مقصوص قليلًا تحت الهيدر في الصورة p-jump-4-1.png.</li>
+<li>«تحت شريط التبويب» في hifzlog/hifzmap/hifztest: نفس نتيجة 5.45 (قياس آخر عنصر بعد التمرير للنهاية؛ لم يتغيّر).</li></ul>
+<h2>3) لقطات</h2><div><figure><img loading="lazy" src="hifz-phone-review-546/p-ayah-bar-mic.png"><figcaption>p-ayah-bar-mic.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-hifzlog-ar.png"><figcaption>p-hifzlog-ar.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-hifzlog-en.png"><figcaption>p-hifzlog-en.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-home-hero-invite.png"><figcaption>p-home-hero-invite.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-home-hero-prog.png"><figcaption>p-home-hero-prog.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-hub-noprog.png"><figcaption>p-hub-noprog.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-hub-prog.png"><figcaption>p-hub-prog.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-jump-4-1.png"><figcaption>p-jump-4-1.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-majlis-locked-dark-ar.png"><figcaption>p-majlis-locked-dark-ar.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-majlis-locked-dark-en.png"><figcaption>p-majlis-locked-dark-en.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-majlis-locked-light-ar.png"><figcaption>p-majlis-locked-light-ar.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-majlis-locked-light-en.png"><figcaption>p-majlis-locked-light-en.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-setup-q5-ar.png"><figcaption>p-setup-q5-ar.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-talqin-dark-ar.png"><figcaption>p-talqin-dark-ar.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-talqin-en.png"><figcaption>p-talqin-en.png</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/p-talqin-tool-ar.png"><figcaption>p-talqin-tool-ar.png</figcaption></figure></div><h2>مقارنة 4 تركيبات</h2><h3>home-hero-prog</h3><div class="row"><figure><img loading="lazy" src="hifz-phone-review-546/light-ar-home-hero-prog.png"><figcaption>light-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-ar-home-hero-prog.png"><figcaption>dark-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/light-en-home-hero-prog.png"><figcaption>light-en</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-en-home-hero-prog.png"><figcaption>dark-en</figcaption></figure></div><h3>home-hero-invite</h3><div class="row"><figure><img loading="lazy" src="hifz-phone-review-546/light-ar-home-hero-invite.png"><figcaption>light-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-ar-home-hero-invite.png"><figcaption>dark-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/light-en-home-hero-invite.png"><figcaption>light-en</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-en-home-hero-invite.png"><figcaption>dark-en</figcaption></figure></div><h3>hub-prog</h3><div class="row"><figure><img loading="lazy" src="hifz-phone-review-546/light-ar-hub-prog.png"><figcaption>light-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-ar-hub-prog.png"><figcaption>dark-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/light-en-hub-prog.png"><figcaption>light-en</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-en-hub-prog.png"><figcaption>dark-en</figcaption></figure></div><h3>majlis-home</h3><div class="row"><figure><img loading="lazy" src="hifz-phone-review-546/light-ar-majlis-home.png"><figcaption>light-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-ar-majlis-home.png"><figcaption>dark-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/light-en-majlis-home.png"><figcaption>light-en</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-en-majlis-home.png"><figcaption>dark-en</figcaption></figure></div><h3>talqin-tool</h3><div class="row"><figure><img loading="lazy" src="hifz-phone-review-546/light-ar-talqin-tool.png"><figcaption>light-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-ar-talqin-tool.png"><figcaption>dark-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/light-en-talqin-tool.png"><figcaption>light-en</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-en-talqin-tool.png"><figcaption>dark-en</figcaption></figure></div><h3>setup-q5</h3><div class="row"><figure><img loading="lazy" src="hifz-phone-review-546/light-ar-setup-q5.png"><figcaption>light-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-ar-setup-q5.png"><figcaption>dark-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/light-en-setup-q5.png"><figcaption>light-en</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-en-setup-q5.png"><figcaption>dark-en</figcaption></figure></div><h3>hifzlog</h3><div class="row"><figure><img loading="lazy" src="hifz-phone-review-546/light-ar-hifzlog.png"><figcaption>light-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-ar-hifzlog.png"><figcaption>dark-ar</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/light-en-hifzlog.png"><figcaption>light-en</figcaption></figure><figure><img loading="lazy" src="hifz-phone-review-546/dark-en-hifzlog.png"><figcaption>dark-en</figcaption></figure></div>
+<p>باقي لقطات الشاشات الـ 128 في plans/hifz-phone-review-546/.</p></html>
