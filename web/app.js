@@ -1472,7 +1472,7 @@
       if (g !== vGen) return;   // a newer render owns the hold
       if (!document.body.contains(start)) { vHold = false; return; }
       // An ayah opened from search or a link goes to the top of the screen, just under the bar.
-      var f = (hl || hmR) && list.querySelector(".ayah-box, .hm-hl"), y = (f || start).getBoundingClientRect().top + window.scrollY - document.querySelector(".bar").offsetHeight - (f ? 8 + hzBarH() + (jumpV && hl && hl.a === 1 && f.parentNode ? f.parentNode.getBoundingClientRect().height * 0.1 : 0) : 0);
+      var f = (hl || hmR) && list.querySelector(".ayah-box, .hm-hl"), y = (f || start).getBoundingClientRect().top + window.scrollY - document.querySelector(".bar").offsetHeight - (f ? 8 + hzBarH() + (jumpV && hl && hl.a === 1 && f.parentNode ? hzTitleAbove(f) : 0) : 0);
       window.scrollTo(0, y);
       // The browser may also put the scroll back to the top when the app finishes loading, so hold on until then.
       if ((Math.abs(window.scrollY - y) > 2 || document.readyState !== "complete" || k < 3) && k < 600) return requestAnimationFrame(function () { place(k + 1); });
@@ -1495,12 +1495,14 @@
 
   // Scrolls so that el's top edge sits just under the sticky bar (not in full screen, where the bar is gone).
   // above (C17): px over el that must stay in view too, the surah title over an ayah 1 the programme jumps to
+  // C17b: how much of the page must stay in view over ayah 1 so the whole surah banner (title + basmala) shows: a tenth of the page, or the ayah's own distance from the page top when the surah starts the page (the banner is then at the very top)
+  function hzTitleAbove(el) { var pr = el.parentNode.getBoundingClientRect(), off = el.getBoundingClientRect().top - pr.top; return off > 0 && off < pr.height * 0.3 ? Math.max(off, pr.height * 0.1) : pr.height * 0.1; }
   function scrollUnderBar(el, above) {
     var bar = document.querySelector(".bar"), h = bar && !document.body.classList.contains("fs") ? bar.offsetHeight : 0;
     window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - h - hzBarH() - (above || 0) - 8));
   }
-  // C17: the programme's fixed session bar (#hzPgBar, 54 px; the header sits under it, body.has-hzpg .bar) is not drawn yet when the page first scrolls
-  function hzBarH() { return HZPG ? (document.getElementById("hzPgBar") || { offsetHeight: 54 }).offsetHeight : 0; }
+  // C17: the programme's fixed session bar (#hzPgBar, 58 px since C17b: 44 px buttons; the header sits under it, body.has-hzpg .bar) is not drawn yet when the page first scrolls
+  function hzBarH() { return HZPG ? (document.getElementById("hzPgBar") || { offsetHeight: 58 }).offsetHeight : 0; }
   // C17: the programme's talqin station sends the reader to «?a=s:a» (hzPgOpen): that is a jump to read from, not a pick, so no ayah menu opens
   function hzJumpOn() { return !!HZPG && HZPG.k === "tq"; }
   // ---------- auto scroll (text view and vertical pages) at a chosen speed ----------
@@ -1767,7 +1769,7 @@
     hmHlDraw(boxOf);
     var first = view.querySelector(".ayah-box, .hm-hl");
     // a jump to ayah 1 also shows the surah title and basmala over it (about a tenth of the page)
-    if (first) scrollUnderBar(first, jump && hl && hl.a === 1 && first.parentNode ? first.parentNode.getBoundingClientRect().height * 0.1 : 0);   // an ayah opened from search / a link goes to the top of the screen, under the bar
+    if (first) scrollUnderBar(first, jump && hl && hl.a === 1 && first.parentNode ? hzTitleAbove(first) : 0);   // an ayah opened from search / a link goes to the top of the screen, under the bar
     if (hmR) hmKeep(function () { return view.querySelector(".hm-hl"); });   // 5.26 #48
     save(edKey("lastPage"), n);
     trackPage(pages[0]);
@@ -6418,7 +6420,7 @@
         save("hifzTest", c1);
       }
       var score = hidden ? Math.round((hidden - missed) / hidden * 100) : 100;
-      document.getElementById("htRes").innerHTML = "<b>" + ar(score) + "٪</b> تذكّرت " + ar(hidden - missed) + " من " + ar(hidden) + " كلمة" + (score >= 90 ? "، ما شاء الله" : score >= 60 ? "، تحتاج إلى مراجعة بسيطة" : "، راجعها مرة أخرى");
+      document.getElementById("htRes").innerHTML = "<b>" + ar(score) + "٪</b> تذكّرت " + ar(hidden - missed) + " من " + ar(hidden) + " كلمة" + "<span>" + (score >= 90 ? "، ما شاء الله" : score >= 60 ? "، تحتاج إلى مراجعة بسيطة" : "، راجعها مرة أخرى") + "</span>";   // C17b: the tail is its own node so the English line translates (the two fragments are separate i18n keys)
       // the range's last part: the result of the whole test
       if (rg && !nx) {
         var A = load("hifzTest", {}).acc || { h: hidden, m: missed }, tot = A.h ? Math.round((A.h - A.m) / A.h * 100) : 100;

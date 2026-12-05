@@ -620,7 +620,7 @@ body.has-hifz.has-player main, body.fs.pgview.has-hifz.has-player main#view { pa
   background: var(--card); border-bottom: 2px solid var(--accent); box-shadow: var(--shadow-lg); }
 .hz-pgbar b { flex: 1 1 150px; min-width: 0; font-size: 14px; line-height: 1.5; color: var(--accent); }
 .hz-pgbar .hz-pgb { display: flex; gap: 6px; }
-.hz-pgbar button { min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--text); font: 700 14px/1.3 inherit; cursor: pointer; }
+.hz-pgbar button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--text); font: 700 14px/1.3 inherit; cursor: pointer; }
 .hz-pgbar button.pri { background: var(--grad); color: var(--accent-ink); border-color: transparent; }
 .hz-pgbar small { flex: 1 0 100%; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
 .hz-pgbar small span { display: block; }
@@ -631,7 +631,7 @@ body.has-hzpg .bar, body.vread.has-hzpg .bar { top: var(--hzpgh, 0px); }
 .hz-info b { font-size: 13.5px; color: var(--accent); white-space: nowrap; }
 .hz-info span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .hz-btns { display: flex; gap: 4px; flex: none; }
-.hz-btns button { height: 40px; min-width: 40px; padding: 0 9px; border-radius: 14px; border: 0; background: var(--soft); color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600;
+.hz-btns button { height: 44px; min-width: 44px; padding: 0 9px; border-radius: 14px; border: 0; background: var(--soft); color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600;
   display: flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; white-space: nowrap; }
 .hz-btns .hz-main { background: var(--grad); color: #fff; padding: 0 12px; }
 .hz-btns .ic { width: 17px; height: 17px; }
@@ -1243,7 +1243,7 @@ html.en .st-link i { display: inline-block; transform: scaleX(-1); }
 
 /* 5.11 G6: hifz hub row, per-surah boxes on the map, the start-ayah picker, the auto-flip toggle */
 .hz-nav { margin: 0 0 12px; gap: 6px; flex-wrap: nowrap; }
-.hz-nav a { flex: 1; text-align: center; padding: 8px 6px; border-radius: 12px; background: rgba(127,127,127,.1); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; }
+.hz-nav a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; padding: 8px 6px; border-radius: 12px; background: rgba(127,127,127,.1); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; }
 .hz-nav a.on { background: var(--accent); color: var(--accent-ink, #fff); }
 /* Sprint 2 #48: the hifz-map box's ayat in the mushaf (soft teal, not the yellow search/ayah colour) */
 .hm-hl { position: absolute; background: rgba(20, 160, 160, .22); box-shadow: inset 0 0 0 1.5px rgba(10, 120, 130, .6); mix-blend-mode: multiply; border-radius: 4px; pointer-events: none; }
@@ -1340,10 +1340,10 @@ html.en .st-link i { display: inline-block; transform: scaleX(-1); }
 /* 5.23 #16: one-tap bookmark corner button on the mushaf (outline = not marked, filled = marked) */
 /* Sprint 2 #44/#45: #qBar holds the juz/hizb label and the bookmark button; fixed under the app bar's height + below the status bar
    (safe-area), the same box in normal / body.fs / hifz. Only the button takes taps. */
-.q-bar { position: fixed; z-index: 19; left: 8px; right: 8px; top: max(calc(var(--barh, 48px) + 4px), calc(env(safe-area-inset-top, 0px) + 4px)); height: 32px;
+.q-bar { position: fixed; z-index: 19; left: 8px; right: 8px; top: max(calc(var(--barh, 48px) + 4px), calc(env(safe-area-inset-top, 0px) + 4px)); height: 44px;
   display: flex; align-items: center; gap: 8px; pointer-events: none; }
 .q-bar[hidden] { display: none; }
-.q-bar .q-mk { position: static; width: 32px; height: 32px; margin-inline-start: auto; pointer-events: auto; flex: none; }
+.q-bar .q-mk { position: static; width: 44px; height: 44px; margin-inline-start: auto; pointer-events: auto; flex: none; }
 .q-mk { position: fixed; z-index: 19; left: 10px; top: calc(var(--barh, 48px) + 10px); width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); padding: 0;
   background: var(--card); color: var(--accent); display: grid; place-items: center; opacity: .8; box-shadow: 0 2px 8px #0003; cursor: pointer; }
 .q-mk[hidden] { display: none; }
@@ -1366,7 +1366,7 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hm-tbs { display: flex; gap: 6px; margin-top: 7px; justify-content: center; }
 .hm-tip .hm-ts { font-size: 12px; opacity: .8; margin-top: 4px; }
 .hm-tbs button { min-height: 40px; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.55); background: transparent; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
-.hm-i { margin-inline-start: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(127,127,127,.6); background: transparent; color: inherit; font: italic 700 14px/1 serif; cursor: pointer; padding: 0; }
+.hm-i { margin-inline-start: auto; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(127,127,127,.6); background: transparent; color: inherit; font: italic 700 14px/1 serif; cursor: pointer; padding: 0; }
 .hm-info[hidden] { display: none; }
 /* prayer tracker (#/prayerlog) */
 .pl { padding: 12px 12px 24px; }
@@ -1662,7 +1662,7 @@ button.hz-prog .hz-pb > i { display: block; block-size: 100%; background: var(--
 .hz-hcx .ic { width: 16px; height: 16px; }
 .hero.hero-s { padding: 8px 12px; border-radius: 16px; margin: 0 0 12px; gap: 10px; flex-wrap: nowrap; border: 1px solid var(--line); background: var(--card); color: var(--text); box-shadow: var(--shadow); }
 .hero.hero-s::after { display: none; }
-.hero-s .hero-txt { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-s .hero-txt { display: block; min-width: 0; white-space: normal; overflow-wrap: anywhere; }   /* C17b: two lines instead of an ellipsis at 392 px (EN) */
 .hero-s small { display: inline; font-size: 13px; opacity: 1; color: var(--muted); }
 .hero-s small::after { content: " \b7  "; }
 .hero-s b { display: inline; font-size: 15px; line-height: 1.5; }

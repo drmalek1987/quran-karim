@@ -1540,7 +1540,7 @@ async function fresh(ctx, vp) {
     const r = await ev(() => { const k = document.getElementById('qMk'); const rc = k && k.getBoundingClientRect(); return [!!document.getElementById('barSet'), !!document.querySelector('.q-bar-t'), typeof window.pageRub, !!k && !k.hidden, rc && Math.round(rc.width), document.documentElement.classList.contains('mbar-off')]; });
     const on0 = await ev(() => document.getElementById('qMk').classList.contains('on')); await p.click('#qMk'); await wait(200); const on1 = await ev(() => document.getElementById('qMk').classList.contains('on'));
     await p.click('#qMk'); await wait(200); const on2 = await ev(() => document.getElementById('qMk').classList.contains('on'));
-    return assert(!r[0] && !r[1] && r[2] === 'undefined' && r[3] && r[4] === 32 && !r[5] && on0 !== on1 && on0 === on2, JSON.stringify([r, on0, on1, on2])); });
+    return assert(!r[0] && !r[1] && r[2] === 'undefined' && r[3] && r[4] === 44 && !r[5] && on0 !== on1 && on0 === on2, JSON.stringify([r, on0, on1, on2])); });
   await check(G526, '#50: «اختبار الحفظ» مفيهوش زرار عشوائي، و«المراجعة» تحت «اختبرني» زرار «اختبار عشوائي» بالظبط', async () => {
     await go('#/hifztest/112', 700); const a = await ev(() => [...document.querySelectorAll('#view button, #view a')].filter(x => /عشوائي/.test(x.textContent)).length);
     await go('#/hifzlog', 700); const b2 = await ev(() => [...document.querySelectorAll('#hzCard .hz-way button')].map(x => x.textContent).join('|'));
@@ -3771,17 +3771,50 @@ async function fresh(ctx, vp) {
     const { c } = await hzOpen('#/talqin/112', { pre: { lang: 'en' } }); const t = await ev(() => { const e = document.getElementById('title'); return [e.innerText.trim(), e.scrollWidth <= e.clientWidth + 1]; });
     await go('#/talqin/p', 700); const h2 = await ev(() => document.getElementById('title').innerText.trim()); await c.close();
     return assert(t[0] === 'Talqin' && t[1] && h2 === 'Session', JSON.stringify([t, h2])); });
-  await check(GC17, 'C17: قفزة البرنامج ?a=4:1 للتلقين على المصحف: ما تفتحش قائمة الآية، والآية (وعنوان السورة) تحت الهيدر وشريط المجلس ٥٤px', async () => {
+  await check(GC17, 'C17: قفزة البرنامج ?a=4:1 للتلقين على المصحف: ما تفتحش قائمة الآية، والآية (وعنوان السورة) تحت الهيدر وشريط المجلس ٥٨px (٥٤ قبل أزرار ٤٤)', async () => {
     const { c } = await hzPlan({ from: '4:1', top: { on: 'p' } }); await hzGoSt('tq'); await wait(1500);
     const r = await ev(() => { const ab = document.querySelector('.ayah-box'), bar = document.querySelector('.bar'), hb = document.getElementById('hzPgBar'), pb = ab && ab.parentNode.getBoundingClientRect();
       return { h: location.hash, menu: !!document.getElementById('ayahBar'), hb: hb && hb.getBoundingClientRect().height, under: bar.getBoundingClientRect().bottom, top: ab && ab.getBoundingClientRect().top, boxTop: pb && pb.top, boxH: pb && pb.height }; });
     await c.close();
-    return assert(/^#\/p\/77\?a=4:1$/.test(r.h) && !r.menu && r.hb === 54 && r.top >= r.under + r.boxH * 0.1 - 1, JSON.stringify(r)); });
+    return assert(/^#\/p\/77\?a=4:1$/.test(r.h) && !r.menu && r.hb === 58 && r.top >= r.under + r.boxH * 0.1 - 1, JSON.stringify(r)); });
   await check(GC17, 'C17: قائمة الآية العادية (?a= من بحث) لسه بتفتح، وزر الميكروفون العايم بيختفي وهي مفتوحة', async () => {
     const { c } = await hzOpen('#/p/77?a=4:1'); await wait(800);
     const r = await ev(() => ({ menu: !!document.getElementById('ayahBar'), mic: getComputedStyle(document.getElementById('rdMic')).display })); await ev(() => document.querySelector('#ayahBar [data-c=x]').click()); await wait(200);
     const r2 = await ev(() => ({ menu: !!document.getElementById('ayahBar'), mic: getComputedStyle(document.getElementById('rdMic')).display })); await c.close();
     return assert(r.menu && r.mic === 'none' && !r2.menu && r2.mic !== 'none', JSON.stringify([r, r2])); });
+  // ================= C17b (#32): بقايا مراجعة الهاتف 5.46: أهداف اللمس، سطر المتابعة بالإنجليزي، الإنجليزي في أدوات الحفظ، عنوان السورة تحت الهيدر =================
+  const GC17B = 'برنامج الحفظ (C17b)';
+  await check(GC17B, 'C17b (أ): تبويبات أدوات الحفظ (اختبار الحفظ / خريطة الحفظ / المراجعة) ارتفاعها ≥ ٤٤px في hifzlog وhifzmap وhifztest وmutash وأداة التلقين', async () => {
+    const out = {};
+    for (const h of ['#/hifzlog', '#/hifzmap', '#/hifztest', '#/mutash', '#/talqin/112']) { const A = await hzOpen(h, { pre: { hzSched: { s112: { r: '2026-11-01', iv: 7, lp: 0 } } } }); await wait(500); out[h] = await heights('.hz-nav a'); await A.c.close(); }
+    return assert(Object.values(out).every(a => a.length === 3 && a.every(x => x >= 43.9)), JSON.stringify(out)); });
+  await check(GC17B, 'C17b (ب): زر ⓘ في خريطة الحفظ ≥ ٤٤×٤٤px (والمربعات نفسها تفضل بحجمها: لا تتّسع لـ ٤٤px من غير إعادة تصميم)', async () => {
+    const A = await hzOpen('#/hifzmap', {}); await wait(500); const r = await ev(() => { const b = document.getElementById('hmInfoBtn').getBoundingClientRect(), sq = document.querySelector('.hm-jb .hm-c').getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), sq: Math.round(sq.width), sw: document.documentElement.scrollWidth <= innerWidth }; }); await A.c.close();
+    return assert(r.w >= 44 && r.h >= 44 && r.sw, JSON.stringify(r)); });
+  await check(GC17B, 'C17b (ج): أزرار شريط المجلس على صفحة التلقين وزر «علامة على هذه الصفحة» ≥ ٤٤px، والشريط ما يغطيش المحتوى (الهيدر تحته)', async () => {
+    const { c } = await hzPlan({ from: '4:1', top: { on: 'p' } }); await hzGoSt('tq'); await wait(1500);
+    const r = await ev(() => { const hb = [...document.querySelectorAll('#hzPgBar button')].map(b => Math.round(b.getBoundingClientRect().height)), bar = document.getElementById('hzPgBar').getBoundingClientRect(), hd = document.querySelector('.bar').getBoundingClientRect(), k = document.getElementById('qMk'), kr = k && k.getBoundingClientRect(), hh = [...document.querySelectorAll('.hz-btns button')].map(b => Math.round(Math.min(b.getBoundingClientRect().height, b.getBoundingClientRect().width)));
+      return { hb, hh, mk: kr ? [Math.round(kr.width), Math.round(kr.height)] : null, mkVis: !!k && !k.hidden, below: hd.top >= bar.bottom - 1 }; });
+    await c.close();
+    return assert(r.hb.length >= 1 && r.hb.every(h => h >= 44) && r.hh.every(h => h >= 44) && r.below && (!r.mkVis || (r.mk[0] >= 44 && r.mk[1] >= 44)), JSON.stringify(r)); });
+  await check(GC17B, 'C17b (ج٢): زر «علامة على هذه الصفحة» (#qMk) على المصحف ≥ ٤٤×٤٤px', async () => {
+    const A = await hzOpen('#/p/77', { pre: { tapMark: true } }); await wait(500); const r = await ev(() => { const k = document.getElementById('qMk'), rc = k && k.getBoundingClientRect(); return { vis: !!k && !k.hidden, w: rc && Math.round(rc.width), h: rc && Math.round(rc.height) }; }); await A.c.close();
+    return assert(r.vis && r.w >= 44 && r.h >= 44, JSON.stringify(r)); });
+  await check(GC17B, 'C17b (هـ): سطر «Continue reading» المضغوط بالإنجليزي على ٣٩٢px: بلا قطع بنقاط (سطران بحد أقصى) وبلا تمرير جانبي', async () => {
+    const A = await hzOpen('#/', { w: 392, h: 844, pre: Object.assign({ uiFocus: 'h', lang: 'en', hzProg: PROG({ sumM: 15 }), ['lastPage.' + ED]: 582 }, OK) }); await wait(500);
+    const r = await ev(() => { const t = document.querySelector('#cont .hero-txt'), cs = getComputedStyle(t), lh = parseFloat(cs.lineHeight) || 20; return { tx: t.innerText.replace(/\s+/g, ' '), cw: t.clientWidth, sw: t.scrollWidth, ch: t.clientHeight, sh: t.scrollHeight, lines: (() => { const rg = document.createRange(); rg.selectNodeContents(t); return new Set([...rg.getClientRects()].filter(q => q.width > 1).map(q => Math.round(q.top / 6))).size; })(), ov: cs.textOverflow, sc: document.documentElement.scrollWidth <= innerWidth }; }); await A.c.close();
+    return assert(/Continue reading/.test(r.tx) && r.sw <= r.cw + 1 && r.sh <= r.ch + 1 && r.lines <= 2 && r.sc, JSON.stringify(r)); });
+  await check(GC17B, 'C17b (و): خريطة الحفظ واختبار الحفظ بالإنجليزي: لا نص عربي في الواجهة (شرح الخريطة، نتيجة الاختبار) إلا كلمات القرآن والأسماء المقتبسة منه', async () => {
+    const A = await hzOpen('#/hifzmap', { pre: { lang: 'en' } }); await wait(600); await ev(() => document.getElementById('hmInfoBtn').click());
+    const arb = () => ev(() => { const o = []; document.querySelectorAll('#view *').forEach(e => { if (e.closest('.ht-w,.ht-v,.ayah-no,.qq,.tq-text,.mt-full,.mut-text,.hm-tw')) return; [...e.childNodes].forEach(n => { if (n.nodeType === 3 && /[؀-ۿ]/.test(n.textContent)) o.push(n.textContent.trim().slice(0, 60)); }); }); return o; });
+    const m = await arb(), info = await ev(() => document.getElementById('hmInfo').innerText); await A.c.close();
+    const B = await hzOpen('#/hifztest', { pre: { lang: 'en' } }); await wait(800); await ev(() => document.querySelectorAll('.ht-w').forEach(w => w.click())); await wait(500); const t = await arb(), res = await ev(() => document.getElementById('htRes').innerText); await B.c.close();
+    return assert(!m.length && !t.length && /Each square is a quarter/.test(info) && /28.30/.test(info) && /remembered \d+ of \d+ words/.test(res), JSON.stringify([m, t, info.slice(0, 80), res])); });
+  await check(GC17B, 'C17b (ز): قفزة ?a=4:1 للتلقين: بانر السورة (أعلى الصفحة) كامل تحت الهيدر وشريط المجلس في القراءة العمودية، لا مقطوع تحتهم', async () => {
+    const { c } = await hzPlan({ from: '4:1', top: { on: 'p' }, pre: { turn: 'v' } }); await hzGoSt('tq'); await wait(1500);
+    const r = await ev(() => { const ab = document.querySelector('.ayah-box'), bar = document.querySelector('.bar'), pb = ab.parentNode.getBoundingClientRect(); return { under: Math.round(bar.getBoundingClientRect().bottom), pageTop: Math.round(pb.top), ayah: Math.round(ab.getBoundingClientRect().top), vh: innerHeight, boxH: Math.round(pb.height), cls: ab.parentNode.className, hb: document.getElementById('hzPgBar').offsetHeight, sy: scrollY }; });
+    await c.close();
+    return assert(r.pageTop >= r.under - 1 && r.ayah > r.pageTop && r.ayah < r.vh, JSON.stringify(r)); });
   // ================= C18 (#32): الرئيسية: أول بطاقة بمظهر «متابعة القراءة»، ومشهد المجلس في مركز الحفظ =================
   const GC18 = 'C18: الرئيسية والمركز';
   const heroInfo = () => ev(() => { const f = document.getElementById('view').firstElementChild, c = document.getElementById('cont'), hc = document.querySelector('.hero-card');
