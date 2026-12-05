@@ -1593,3 +1593,8 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - C17 goal check: Q6 debt = touch 44 px, contrast, Arabic-Indic digits, EN strings → near-complete app for every user; no engine change.
 - C17 reasoning result (also in the doc): precedent plans/hifz-proto/proto.css:173-200 + ar() web/app.js:52. Changed: port the approved proto rules (drop the .phone scope) instead of new values; digits via ar(). Limited: locked «لماذا؟» line uses full var(--muted), not proto's text+opacity .8 (owner asked); no proto-only selectors. Number wording has no precedent (new small helper).
 - Resume: C17 implementation (qk-dev).
+- Owner uploaded the 5.45 APK and published release v5.45 (was a draft). Checked: draft=false, asset quran-karim-v5.45.apk 70233667 B; branch in sync with origin. 5.45 is DONE. (Play AAB for 5.45 not mentioned — still open.)
+- Owner 2026-12-05: Play AAB for 5.45 postponed — no AAB until the hifz programme is ready with no more changes (the next Play upload = the finished programme, likely 5.46 or later).
+- C17 DONE: commit 916b088 (qk-dev). Root cause of the 2.29 why line = .hz-tag dimmed (not .hz-why); light --muted #6c7671→#626c67 (global, ≥4.5). arCount() helper app.js:53. Rerun hifz groups + C14a/C14b + «عام» kfgqpc 135/0. Phone review.js deferred to after C18 (one CDP build for both UI checkpoints).
+- C18 goal check: home + hub are the daily entry; a clear first card and the scene make the majlis inviting → retention for the near-complete app. Reasoning result (doc): precedent .hero app.js:1039 + hzSprite app.js:7086 / use at :8290; reuse .hero and <use href="#hz-scn">, no new gradient, no SVG copy, no hzprog.js; do not copy the setup viewBox (too tall).
+- Resume: C18 implementation (qk-dev).
