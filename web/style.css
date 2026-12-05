@@ -1680,14 +1680,10 @@ body.has-bar .rd-mic, body.has-bar .rd-test { display: none; }
 .hero-card > * { position: relative; }
 .hero-card .kc-txt small, .hero-card .hzr-t span { color: var(--accent-ink); opacity: .9; }
 .hero-card.hz-hc .kc-txt small:first-child { color: var(--accent-ink); font-weight: 700; }   /* beats .hz-hc .kc-txt small:first-child (accent) */
-.hero-card > .ic, .hero-card .hz-hcx { color: var(--accent-ink); }
-.hero-card .hz-hcx { background: rgba(255, 255, 255, .12); }
+.hero-card > .ic { color: var(--accent-ink); }
+.hero-card .kc-txt, .hero-card .hzr-t { flex: 1; min-width: 0; }
 .hero-card.continue { display: flex; justify-content: flex-start; }
-/* the buttons are the theme's card colour with accent ink: readable on the dark gradient in light and dark, 44px */
-.hero.hero-card .td-go { min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: 16px; background: var(--card); color: var(--accent); font-weight: 700; }
-.hero-card .g-ring { width: 44px; height: 44px; background: conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(255, 255, 255, .3) 0); }
-.hero-card .g-ring b { display: grid; font-size: 11px; line-height: normal; color: var(--text); }
-.hero-card .td-goal.done b { font-size: 16px; color: var(--accent); }
+.hero-card .hero-go { flex: none; color: var(--accent-ink); }
 
 /* ===== C18 (Q5): the majlis scene in the hub's first card; 224px wide = 110px tall at the symbol's 360x176 ===== */
 .hub-scn { display: block; width: 100%; max-width: 224px; height: auto; aspect-ratio: 360 / 176; margin: 0 auto; }

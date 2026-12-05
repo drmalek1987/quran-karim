@@ -985,7 +985,7 @@
     var html = "", hf = load("uiFocus", "r") === "h";   // C14b: «الحفظ والمراجعة» = the hifz card first and «متابعة القراءة» as one compact line; unset / «القراءة والأذكار» = the order as it was
     // 5.16 U5: with a memorised surah, «هدف اليوم» lives inside the «النهارده» card (one card, no repeat)
     // 5.26 #1: the resume button now lives only in «المراجعة»; C12b: «أكمل المقطع» of a programme piece left on the page; C14b: ONE hifz card (homeHifzCard), after the khatma card, or first with the hifz focus
-    var td = todayCard(), hc = homeHifzCard(td), tdIn = !!td && hc === td;   // the goal ring lives in «اليوم» only when that card is the one shown
+    var td = todayCard(), hc = homeHifzCard(td), tdIn = !!td && hc === td && !hf;   // the goal ring lives in «اليوم» only when that card is the one shown
     // C18 (Q4): the FIRST card on the home takes the «متابعة القراءة» hero look: with the hifz focus that is the hifz card (hc, else the talqin resume card); «متابعة القراءة» then stays a compact line only while a hifz card is first
     var tq = tqPgCard(), hz = hf ? (hc ? heroCard(hc) + tq : heroCard(tq)) : hc + tq, compact = hf && !!(hc || tq);
     if (mode === "pages" && lastPage) {
@@ -1038,7 +1038,14 @@
   }
 
   // C18: the card gets the .hero look (gradient, round button) by one extra class on its first element
-  function heroCard(h) { return h.replace('class="', 'class="hero hero-card '); }
+  // C18b (owner): as the hero it is ONE tap target like «متابعة القراءة»: no inner buttons (✕, «ابدأ» / «ادخل المجلس», the goal ring, «اختبرني»), the round arrow instead, and the aria-label is the action
+  function heroCard(h) {
+    var lab = "", m = /<button[^>]*id="hzHCGo"[^>]*>([^<]*)<\/button>/.exec(h), b = /<b>([^<]*)<\/b>/.exec(h);
+    if (m) lab = /^(ابدأ|Start)$/.test(m[1]) && b ? b[1] : m[1]; else if (/id="tdCard"/.test(h) && b) lab = b[1];
+    h = h.replace(/<button[^>]*class="[^"]*(?:td-go|hz-hcx|td-goal)[^"]*"[^>]*>[\s\S]*?<\/button>/g, "").replace(/<svg class="ic[^>]*>[\s\S]*?<\/svg>(?=<\/div>$)/, "");
+    h = h.replace(/<\/(div|button)>$/, '<span class="hero-go">' + ic("play") + "</span></$1>");
+    return h.replace('class="', (lab ? 'aria-label="' + esc(lab) + '" ' : "") + 'class="hero hero-card ');
+  }
   function hero(title, sub, compact) {
     return '<button class="hero' + (compact ? " hero-s" : "") + '" id="cont"><div class="hero-txt"><small>متابعة القراءة</small><b>' + title + "</b><span>" + sub +
       '</span></div><span class="hero-go">' + ic("play") + "</span></button>";
