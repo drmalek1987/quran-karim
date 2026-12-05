@@ -359,9 +359,20 @@
     if (!w || w.d !== fromDay(toDay(today)) || w.ok || w.closed) return { prog: n, events: ["blocked"] };
     if (w.needRead) return { prog: n, events: ["needRead"] };
     w.tries++; w.last = p;
-    if (p >= n.pass) { w.ok = 1; w.passP = p; w.passTry = w.tries; w.passFk = w.fk || 0; ev.push("pass"); }
+    if (p >= n.pass) { markPass(w, p, w.tries); ev.push("pass"); }
     else { ev.push("fail"); failTry(n, w, ev); }
     return { prog: n, events: ev, left: Math.max(0, 3 - w.tries) };
+  }
+  // the one place a wird is marked passed (recitation, objection, and the talqin's «سمّع» since C19)
+  function markPass(w, p, tryNo) { w.ok = 1; w.passP = p; w.passTry = tryNo; w.passFk = w.fk || 0; w.needRead = 0; }
+  // C19 (Q7): the talqin's «سمّع» reached the mastery level: the recitation station closes the same way. A try is never counted (below the level nothing
+  // happens at all, so the talqin can be repeated freely); passTry is the next attempt number only for the sheikh's praise line.
+  function talqinPass(prog, today, p) {
+    var n = clone(prog), w = n.w;
+    if (!w || w.d !== fromDay(toDay(today)) || w.ok || w.closed) return { prog: n, events: ["blocked"] };
+    if (p < n.pass) return { prog: n, events: ["below"] };
+    markPass(w, p, w.tries + 1);
+    return { prog: n, events: ["pass"] };
   }
   // a failed attempt: read step, or the day closes after 3 tries (shared by reciteResult and remind)
   function failTry(n, w, ev) {
@@ -403,7 +414,7 @@
         w.closed = 0; w.fails = Math.max(0, w.fails - 1);
         if (w.undo) { n.ward = w.undo; w.undo = null; }
       }
-      w.ok = 1; w.passP = newP; w.passTry = w.tries; w.passFk = w.fk || 0; w.needRead = 0; ev.push("pass");
+      markPass(w, newP, w.tries); ev.push("pass");
     }
     return { prog: n, events: ev, fixLeft: 2 - n.fix };
   }
@@ -595,7 +606,7 @@
 
   var HZP = {
     toDay: toDay, fromDay: fromDay, dow: dow, calc: calc, create: create, nextWard: nextWard, openWard: openWard,
-    endDate: endDate, openDay: openDay, dayPlan: dayPlan, reciteResult: reciteResult, readDone: readDone,
+    endDate: endDate, openDay: openDay, dayPlan: dayPlan, reciteResult: reciteResult, talqinPass: talqinPass, readDone: readDone,
     objection: objection, pieceObjection: pieceObjection, gateResult: gateResult, endMajlis: endMajlis, touch: touch, pause: pause, endPause: endPause,
     edit: edit, setPass: setPass, widen: widen, narrow: narrow, end: end,
     // v3

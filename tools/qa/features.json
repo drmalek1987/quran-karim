@@ -1665,7 +1665,9 @@
      "hzPgWant",
      "arCount",
      "hzBarH",
-     "hzJumpOn"
+     "hzJumpOn",
+     "hzTqPiece",
+     "hzDayLine"
     ],
     "keys": [
      "q.hzProg",
