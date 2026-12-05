@@ -1584,4 +1584,12 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - Phase 4 prompt for a new session: plans/hifz-resume-phase4.md (C17 debt, C18 home+hub, C19 majlis page Q7–Q9, C20 closing Q10, C21 cropped-mushaf talqin, C22 goal question + placement test, C23 registry + release 5.46).
 - Resume: new session from plans/hifz-resume-phase4.md; 5.45 push / builds release / AAB still on the owner's explicit OK.
 - 2026-12-05 owner OK: pushed chore/backlog-cleanup 88c11d7..b519707. APK upload to drmalek1987/quran-karim-builds stopped mid-way (owner had to shut the laptop): release v5.45 exists WITHOUT the asset.
-- Resume: `gh release upload v5.45 quran-karim-v5.45.apk -R drmalek1987/quran-karim-builds --clobber` (md5 72152b488912100f1fc62bf3c534ca61, signer 7d8b31d2), check the asset size 70233667; then the phase 4 session from plans/hifz-resume-phase4.md.
+- 2026-12-05 APK uploaded: v5.45 on drmalek1987/quran-karim-builds published (was a draft), asset 70233667 bytes, md5 72152b48…, signer 7d8b31d2.
+- Resume: phase 4 (5.46) in a new session from plans/hifz-resume-phase4.md (start at C17). Play AAB of 5.45 still needs the owner OK.
+
+## 2026-12-05 Phase 4 (5.46) — session from plans/hifz-resume-phase4.md
+- APK asset upload for v5.45 blocked by the permission classifier in this session; waits for the owner's OK in chat.
+- No new doc comments since 11:29 (all already in phase 4). Usage 33%.
+- C17 goal check: Q6 debt = touch 44 px, contrast, Arabic-Indic digits, EN strings → near-complete app for every user; no engine change.
+- C17 reasoning result (also in the doc): precedent plans/hifz-proto/proto.css:173-200 + ar() web/app.js:52. Changed: port the approved proto rules (drop the .phone scope) instead of new values; digits via ar(). Limited: locked «لماذا؟» line uses full var(--muted), not proto's text+opacity .8 (owner asked); no proto-only selectors. Number wording has no precedent (new small helper).
+- Resume: C17 implementation (qk-dev).
