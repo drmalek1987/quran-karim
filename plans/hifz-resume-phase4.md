@@ -9,7 +9,7 @@ Read first:
 
 Rules: same as plans/hifz-resume-phase3-s4.md.
 - Opus plans and reviews; qk-dev (Sonnet) edits; qk-scout and qk-qa (Haiku) look up and check; Opus and Fable agents at effort low.
-- Usage ≤ 50% of the 5-hour window before each checkpoint; stop and back up at 75%.
+- Usage: no per-checkpoint 5-hour gate (owner removed it 2026-12-05); check get_usage between checkpoints and stop + back up at 90% (memory usage-stop-75).
 - UI strings in فصحى Arabic + checked English (i18n.js).
 - Commit only our files. LF. Restore tools/qa/ui-results.json after test runs.
 - No push or release without the owner's OK.

@@ -1601,3 +1601,6 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - C18 DONE: commit bf12bba (qk-dev). Home: first card gets .hero via heroCard() app.js:1041, «متابعة القراءة» compact (.hero-s) only while a hifz card is first. Hub: hzSprite() + <use #hz-scn> 224x109.5 px in both states, no hzprog.js. impact --run kfgqpc 118/0, registry OK. Shots plans/hifz-c18-shots/ (26); Opus checked home-hifz light + hub-prog dark: fine.
 - Usage 59% at 16:11 (> 50% before a checkpoint) → paused; window resets 16:40.
 - Resume: after the reset — phone review C17+C18 on bee81250 (CDP debuggable copy, review.js + phone545.js, restore, reinstall release 5.45), then C19 (Q7+Q8+Q9 majlis page).
+- Owner 2026-12-05: removed the 50%-before-checkpoint gate (plan + memory); only the 90% stop stays. SessionStart hook text still says 75% (owner's config, not changed).
+- C18b (owner: arrow like the reading hero instead of «ابدأ» and ✕): commit 3b82c65 — heroCard() strips inner buttons (✕, go, goal ring, «اختبرني») and adds .hero-go arrow + aria-label; whole card = the old action; goal tile goes to the home row when «اليوم» is hero; non-first cards unchanged. impact 31/0. Opus checked home-hifz-phone-light.
+- Resume: phone review C17+C18 on bee81250, then C19.
