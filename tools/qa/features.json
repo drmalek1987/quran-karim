@@ -122,6 +122,7 @@
    "anchors": {
     "js": [
      "homeHifzCard",
+     "heroCard",
      "focusQ",
      "syncFocusSel",
      "hzSumWrite",
@@ -140,7 +141,8 @@
     ]
    },
    "ui_groups": [
-    "C14b: الشاشة الرئيسية"
+    "C14b: الشاشة الرئيسية",
+    "C18: الرئيسية والمركز"
    ],
    "phone": [],
    "risk": "med",
@@ -1753,7 +1755,8 @@
     ]
    },
    "ui_groups": [
-    "C14a: مركز الحفظ"
+    "C14a: مركز الحفظ",
+    "C18: الرئيسية والمركز"
    ],
    "phone": [],
    "risk": "med",

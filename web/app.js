@@ -983,16 +983,18 @@
     btnBack.hidden = true;
     var last = load("last", null), lastPage = load(edKey("lastPage"), null);
     var html = "", hf = load("uiFocus", "r") === "h";   // C14b: «الحفظ والمراجعة» = the hifz card first and «متابعة القراءة» as one compact line; unset / «القراءة والأذكار» = the order as it was
-    if (mode === "pages" && lastPage) {
-      html += hero("سورة " + Q.s[surahOfPage(lastPage) - 1][0], "صفحة " + ar(lastPage) + " · الجزء " + JUZ_NAMES[juzOfPage(lastPage) - 1], hf);
-    } else if (last) {
-      html += hero("سورة " + Q.s[last[0] - 1][0], "الآية " + ar(last[1]), hf);
-    } else html += hero("سورة الفاتحة", "ابدأ القراءة من أول المصحف", hf);
-    var hj = hijri(new Date()), fs = fastOf(new Date());
-    if (hj) html += '<div class="hj-bar">' + ic("moon") + "<span>" + new Date().toLocaleDateString(window.LANG === "en" ? "en-GB" : "ar-EG", { weekday: "long" }) + " " + hj.text + "</span>" + (fs ? "<small>يُستحب صيامه: " + fs + "</small>" : "") + "</div>";
     // 5.16 U5: with a memorised surah, «هدف اليوم» lives inside the «النهارده» card (one card, no repeat)
     // 5.26 #1: the resume button now lives only in «المراجعة»; C12b: «أكمل المقطع» of a programme piece left on the page; C14b: ONE hifz card (homeHifzCard), after the khatma card, or first with the hifz focus
-    var td = todayCard(), hc = homeHifzCard(td), tdIn = !!td && hc === td, hz = hc + tqPgCard();   // the goal ring lives in «اليوم» only when that card is the one shown
+    var td = todayCard(), hc = homeHifzCard(td), tdIn = !!td && hc === td;   // the goal ring lives in «اليوم» only when that card is the one shown
+    // C18 (Q4): the FIRST card on the home takes the «متابعة القراءة» hero look: with the hifz focus that is the hifz card (hc, else the talqin resume card); «متابعة القراءة» then stays a compact line only while a hifz card is first
+    var tq = tqPgCard(), hz = hf ? (hc ? heroCard(hc) + tq : heroCard(tq)) : hc + tq, compact = hf && !!(hc || tq);
+    if (mode === "pages" && lastPage) {
+      html += hero("سورة " + Q.s[surahOfPage(lastPage) - 1][0], "صفحة " + ar(lastPage) + " · الجزء " + JUZ_NAMES[juzOfPage(lastPage) - 1], compact);
+    } else if (last) {
+      html += hero("سورة " + Q.s[last[0] - 1][0], "الآية " + ar(last[1]), compact);
+    } else html += hero("سورة الفاتحة", "ابدأ القراءة من أول المصحف", compact);
+    var hj = hijri(new Date()), fs = fastOf(new Date());
+    if (hj) html += '<div class="hj-bar">' + ic("moon") + "<span>" + new Date().toLocaleDateString(window.LANG === "en" ? "en-GB" : "ar-EG", { weekday: "long" }) + " " + hj.text + "</span>" + (fs ? "<small>يُستحب صيامه: " + fs + "</small>" : "") + "</div>";
     html += '<div class="home-row' + (tdIn ? " one" : "") + '"><button class="mini" id="tPrayer">' + ic("clock") + "<span>" + prayerTileText() + "</span></button>" + (tdIn ? "" : goalCard()) + "</div>";
     html = hf ? hz + html + khatmaCard() : html + khatmaCard() + hz;
     // 5.13 P2.2: the mic is always on the home screen: it finds the ayah being recited anywhere in the Quran, opens its
@@ -1035,6 +1037,8 @@
       '</button><button type="button" class="hz-hcx" id="hzHCx" aria-label="' + (en ? "Hide" : "إخفاء") + '">' + ic("x") + "</button></div>";
   }
 
+  // C18: the card gets the .hero look (gradient, round button) by one extra class on its first element
+  function heroCard(h) { return h.replace('class="', 'class="hero hero-card '); }
   function hero(title, sub, compact) {
     return '<button class="hero' + (compact ? " hero-s" : "") + '" id="cont"><div class="hero-txt"><small>متابعة القراءة</small><b>' + title + "</b><span>" + sub +
       '</span></div><span class="hero-go">' + ic("play") + "</span></button>";
@@ -5998,11 +6002,14 @@
     var en = hzEn(), L = function (a, e) { return en ? e : a; }, p = hzProgOn(), sp = hzDueSplit(p), out = sp[0] - sp[1];
     titleEl.textContent = L("الحفظ", "Memorise");
     btnBack.hidden = true;
+    // C18 (Q5): the majlis scene under the first card's title in both states; hzSprite lives in app.js, so the hub still never loads hzprog.js
+    hzSprite();
+    var hubScene = '<svg class="hub-scn" viewBox="0 0 360 176" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/></svg>';
     var card = p
       ? "<h3>" + L("مجلسك اليوم", "Today's session") + "</h3>" + ((en && p.sumEn) || p.sum ? '<p class="hint">' + ((en && p.sumEn) || p.sum) + "</p>" : "") +
-        '<button type="button" class="hz-btn block" data-go="#/talqin/p">' + L("ادخل المجلس", "Enter the session") + "</button>"
+        hubScene + '<button type="button" class="hz-btn block" data-go="#/talqin/p">' + L("ادخل المجلس", "Enter the session") + "</button>"
       : "<h3>" + L("ابدأ برنامج الحفظ", "Start the memorisation programme") + '</h3><p class="hint">' + L("مجلسك: خطة يومية يتابعك فيها الشيخ", "Your session: a daily plan the shaykh follows with you") +
-        '</p><button type="button" class="hz-btn block" data-go="#/talqin/p">' + L("ابدأ", "Start") + "</button>";
+        "</p>" + hubScene + '<button type="button" class="hz-btn block" data-go="#/talqin/p">' + L("ابدأ", "Start") + "</button>";
     var T = [["#/talqin", "wave", "sun", "التلقين", "Talqin", "اسمع وردّد", "Listen and repeat"], ["#/hifztest", "eyeoff", "tjw", "اختبار الحفظ", "Memorisation test", "اختبر أي موضع", "Test any passage"],
       ["#/mutash", "list", "qra", "المتشابهات", "Similar verses", "فرّق المتشابه", "Tell similar verses apart"], ["#/hifzmap", "grid", "tjw", "خريطة الحفظ", "Memorisation map", "أين وصلت", "Where you are"],
       ["#/hifzlog", "check", "qib", "سجل المراجعة", "Review log", "كل المواعيد", "All due dates"]];

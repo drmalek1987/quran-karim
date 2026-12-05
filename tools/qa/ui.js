@@ -3779,6 +3779,34 @@ async function fresh(ctx, vp) {
     const r = await ev(() => ({ menu: !!document.getElementById('ayahBar'), mic: getComputedStyle(document.getElementById('rdMic')).display })); await ev(() => document.querySelector('#ayahBar [data-c=x]').click()); await wait(200);
     const r2 = await ev(() => ({ menu: !!document.getElementById('ayahBar'), mic: getComputedStyle(document.getElementById('rdMic')).display })); await c.close();
     return assert(r.menu && r.mic === 'none' && !r2.menu && r2.mic !== 'none', JSON.stringify([r, r2])); });
+  // ================= C18 (#32): الرئيسية: أول بطاقة بمظهر «متابعة القراءة»، ومشهد المجلس في مركز الحفظ =================
+  const GC18 = 'C18: الرئيسية والمركز';
+  const heroInfo = () => ev(() => { const f = document.getElementById('view').firstElementChild, c = document.getElementById('cont'), hc = document.querySelector('.hero-card');
+    return { first: f.id || f.className, firstHero: f.classList.contains('hero'), cont: c.className, contH: Math.round(c.getBoundingClientRect().height),
+      bg: hc ? getComputedStyle(hc).backgroundImage.indexOf(getComputedStyle(document.documentElement).getPropertyValue('--grad').trim().slice(0, 20)) >= 0 || /linear-gradient/.test(getComputedStyle(hc).backgroundImage) : null,
+      btn: hc ? [...hc.querySelectorAll('button')].map(x => [x.id, Math.round(x.getBoundingClientRect().height)]) : null, x: !!document.getElementById('hzHCx') }; });
+  await check(GC18, 'C18: أول بطاقة في الرئيسية عليها .hero في الحالتين: القراءة (#cont كبير) والحفظ (بطاقة الحفظ كبيرة و«متابعة القراءة» سطر مضغوط hero-s)، وبلا بطاقة حفظ يرجع #cont كبير', async () => {
+    const A = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'r' }, OK) }); const a = await heroInfo(); await A.c.close();
+    const B = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'h' }, OK) }); const b2 = await heroInfo(); await B.c.close();
+    const C = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'h', hzProg: PROG({ sumM: 15 }) }, OK) }); const c2 = await heroInfo(); await C.c.close();
+    const D = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'h', hzHomeX: 1 }, OK) }); const d = await heroInfo(); await D.c.close();
+    return assert(a.first === 'cont' && a.firstHero && a.cont === 'hero' && b2.first === 'hzHC' && b2.firstHero && /hero-s/.test(b2.cont) && b2.contH < 80 && c2.first === 'hzHC' && c2.firstHero && /hero-s/.test(c2.cont)
+      && d.first === 'cont' && d.cont === 'hero', JSON.stringify([a, b2, c2, d])); });
+  for (const th of ['light', 'dark']) await check(GC18, 'C18: بطاقة الحفظ على التدرّج (' + th + '): ✕ موجود وكل الأزرار ≥ ٤٤px وتباين نصوصها وزرّها ≥ ٤٫٥، ومعاها «اليوم» بنفس المظهر', async () => {
+    const A = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'h', theme: th }, OK) }); const i = await heroInfo();
+    const txt = await ev(() => [...document.querySelectorAll('#hzHC .kc-txt > *')].map((e, k) => { e.id = 'c18t' + k; return e.id; })); const grad = [];
+    for (const id of txt) { const r = await ev(id => { const e = document.getElementById(id), cs = getComputedStyle(e), c = cs.color.match(/[\d.]+/g).map(Number), o = +cs.opacity, bg = [43, 82, 131], m = [0, 1, 2].map(k => c[k] * o + bg[k] * (1 - o));   // the lightest stop of --grad is the worst case for light text
+        const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }, L = a => .2126 * f(a[0]) + .7152 * f(a[1]) + .0722 * f(a[2]), l1 = L(m), l2 = L(bg); return (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05); }, id); grad.push(r); }
+    const go = await ev(() => { const e = document.getElementById('hzHCGo'), cs = getComputedStyle(e), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }, L = s => { const a = s.match(/[\d.]+/g).map(Number); return .2126 * f(a[0]) + .7152 * f(a[1]) + .0722 * f(a[2]); }, l1 = L(cs.color), l2 = L(cs.backgroundColor); return (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05); });
+    await A.c.close();
+    const B = await hzOpen('#/', { pre: Object.assign({ uiFocus: 'h', theme: th, hzSched: SCHED3 }, OK) }); const t = await heroInfo(); const ring = await ev(() => { const g = document.querySelector('#tdCard .g-ring b'); return g ? Math.round(g.getBoundingClientRect().height) : 0; }); await B.c.close();
+    return assert(i.x && i.bg && i.btn.every(x => x[1] >= 44) && Math.min(...grad) >= 4.5 && go >= 4.5 && t.first === 'tdCard' && t.firstHero && t.btn.every(x => x[1] >= 44) && ring >= 30, JSON.stringify([i, grad, go, t, ring])); });
+  for (const w of [360, 673, 800]) await check(GC18, 'C18: مركز الحفظ عرض ' + w + ': مشهد المجلس تحت العنوان وقبل الزر في الحالتين، في المنتصف، ارتفاعه ≤ ١١٠px، aria-hidden، وhzprog.js ما اتطلبش', async () => {
+    const sc = () => ev(() => { const c = document.querySelector('.hub-card'), s = c.querySelector('svg.hub-scn'), q = s.getBoundingClientRect(), v = document.getElementById('view').getBoundingClientRect(), k = c.getBoundingClientRect(), pos = x => x.getBoundingClientRect().top;
+      return { h: q.height, mid: Math.abs(q.left + q.width / 2 - (k.left + k.width / 2)), hid: s.getAttribute('aria-hidden'), foc: s.getAttribute('focusable'), use: s.querySelector('use').getAttribute('href'), vb: s.getAttribute('viewBox'), order: pos(c.querySelector('h3')) < pos(s) && pos(s) < pos(c.querySelector('.hz-btn')), hzp: typeof window.HZP }; });
+    const A = await hzOpen('#/hifz', { w, h: 800, pre: { hzSched: SCHED3 } }); const a = await sc(); const ra = A.reqs.some(u => /hzprog/.test(u)); await A.c.close();
+    const B = await hzOpen('#/hifz', { w, h: 800, pre: { hzProg: PROG() } }); const b2 = await sc(); const rb = B.reqs.some(u => /hzprog/.test(u)); await B.c.close();
+    return assert([a, b2].every(r => r.h <= 110.01 && r.h > 60 && r.mid < 1.5 && r.hid === 'true' && r.foc === 'false' && r.use === '#hz-scn' && r.vb === '0 0 360 176' && r.order && r.hzp === 'undefined') && !ra && !rb, JSON.stringify([a, b2, ra, rb])); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات', () => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));
