@@ -1579,6 +1579,16 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-bdg .rw-ic .ic { inline-size: 26px; block-size: 26px; }
 .hz-bdg small { color: var(--muted); font-size: 12.5px; }
 .hz-praise { font-weight: 700; }
+/* C20 (Q10): the closing screen: today's numbers, stumbled ayat, the next session's lines */
+.hz-sum { margin: 8px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; inline-size: 100%; box-sizing: border-box; }
+.hz-sk { display: grid; gap: 2px; justify-items: center; padding: 8px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); min-width: 0; }
+.hz-sk b { font-size: 18px; color: var(--accent); }
+.hz-sk span { font-size: 12.5px; color: var(--muted); text-align: center; }
+.hz-slips { margin: 8px 0; display: grid; gap: 6px; inline-size: 100%; box-sizing: border-box; }
+.hz-slips .hz-row { flex-wrap: wrap; justify-content: center; }
+.hz-slips .hz-btn { min-block-size: 44px; }
+.hz-slips small { color: var(--muted); font-size: 12.5px; }
+.hz-info.hz-nx span { display: block; white-space: normal; font-size: 13px; }   /* the base .hz-info span is hidden under 380px (the hub rows); here it is the content */
 .hz-stn .mt-q { margin: 6px 0; }
 .hz-stn .hz-note .mt-full { margin-top: 6px; }
 .hz-go { margin-block-start: 8px; margin-inline-start: 36px; }

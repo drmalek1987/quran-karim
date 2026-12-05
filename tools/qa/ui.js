@@ -3981,6 +3981,55 @@ async function fresh(ctx, vp) {
       await sh('plan', {}, () => hzClick('plan'));
     }
   }
+  // ================= C20 (#32): شاشة ختام المجلس (Q10): كلمة الشيخ بالمستوى، أرقام اليوم، الآيات المتعثَّر فيها، المجلس القادم =================
+  const GC20 = 'برنامج الحفظ (C20)';
+  // ends a normal majlis (portion passed) with today's stumbled ayat and timings written, and returns the closing screen's pieces
+  const c20Close = async (o = {}) => {
+    const A = await hzPlan({ tq: 1, wd: o.wd || WOK, s: [0, 0, 1, 0], pre: o.pre || {}, top: o.top || { streak: 3 }, w: o.w || 390, h: o.h || 844 });
+    await ev(([sl, tm]) => { const q = JSON.parse(localStorage.getItem('q.hzProg')); if (sl) q.day.sl = sl; q.day.tm = tm; q.day.rn = [3, 5]; localStorage.setItem('q.hzProg', JSON.stringify(q)); }, [o.sl === undefined ? ['113:3', '112:2'] : o.sl, { nw: 600, rv: 300 }]);
+    await hzGoSt('mut'); await p.click('[data-a=stback]'); await wait(500); return A; };
+  await check(GC20, 'C20 Q10: شاشة الختام بالترتيب (العنوان، كلمة الشيخ، الأرقام، الآيات، المجلس القادم) والأرقام من مصادرها بأرقام هندية، وكلمة المستوى ثابتة بعد إعادة التحميل', async () => {
+    const A = await c20Close();
+    const rd = () => ev(() => { const q = s => document.querySelector(s), pos = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & 4), cells = [...document.querySelectorAll('.hz-sk')].map(e => e.innerText.replace(/\s+/g, ' ').trim());
+      return { cells, ord: pos('.hz-note.ok', '.hz-sheikh') && pos('.hz-sheikh', '.hz-sum') && pos('.hz-sum', '.hz-slips') && pos('.hz-slips', '.hz-nx'), word: (q('.hz-word') || {}).innerText, praise: (q('.hz-praise') || {}).innerText, nx: q('.hz-nx').innerText.replace(/\s+/g, ' '), sw: document.documentElement.scrollWidth <= innerWidth }; });
+    const a = await rd(), pr = await hzProg(); await p.reload(); await wait(900); const b = await rd(), pr2 = await hzProg(); await A.c.close();
+    return assert(a.ord && a.sw && a.cells.length === 6 && a.cells[0] === '٤ من ٤ المحطات' && /^[٠-٩]+ آيات جديدة$/.test(a.cells[1]) && a.cells[2] === '١٠٠٪ الإتقان' && a.cells[3] === '٥ أوجه المراجعة' && a.cells[4] === '١٥ دقائق' && a.cells[5] === '٤ أيام متتالية'
+      && a.word && a.word === b.word && /^[mnh]:[012]$/.test(pr.day.pv) && pr.day.pv === pr2.day.pv && pr.prv === pr.day.pv && a.praise === 'من أول محاولة بإتقان ١٠٠٪، ما شاء الله.' && /المجلس القادم/.test(a.nx) && /مراجعة/.test(a.nx) && a.nx.includes(pr.sum) && /نبدأ بمراجعة ما سبق/.test(a.nx), JSON.stringify([a, b, pr.day.pv, pr.sum])); });
+  await check(GC20, 'C20 Q10: الآيات المتعثَّر فيها أزرار ≥ ٤٤px، وكل زر يفتح موضعها بمسار ?a= في المصحف، وسطر «ستعود إليك في المراجعة القادمة»؛ وبلا آيات يختفي القسم', async () => {
+    const A = await c20Close(); const r = await ev(() => ({ b: [...document.querySelectorAll('.hz-slips button')].map(e => [e.innerText.trim(), e.dataset.v, Math.round(e.getBoundingClientRect().height)]), tx: document.querySelector('.hz-slips').innerText }));
+    await p.click('.hz-slips button[data-v="113:3"]'); await wait(500); const h = await ev(() => location.hash); await A.c.close();
+    const B = await c20Close({ sl: null }); const none = await ev(() => !document.querySelector('.hz-slips')); await B.c.close();
+    return assert(r.b.length === 2 && r.b.every(x => x[2] >= 44) && r.b[0][0] === 'الفلق ٣' && /ستعود إليك في المراجعة القادمة/.test(r.tx) && /^#\/p\/\d+\?a=113:3$/.test(h) && none, JSON.stringify([r, h, none])); });
+  await check(GC20, 'C20 Q10: ما يُسجَّل في hzRecord بـ ok:0 يدخل day.sl، وصحيح في محاولة لاحقة يشيله، ومفتاح اليوم الآخر ما يدخلش', async () => {
+    const A = await hzPlan({ tq: 1, wd: WOK, s: [0, 0, 1, 0] });
+    await ev(() => { const mk = (m, d) => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.day.pend = { k: 'rev', d: d || (t => t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate())(new Date()), marks: m, p: 50, sp: {}, rev: true, ms: [] }; localStorage.setItem('q.hzProg', JSON.stringify(q)); hzPendFlush(); };
+      mk({ '112:1': 1, '112:2': 0, '113:1': 0 }); mk({ '113:1': 1 }); mk({ '114:1': 0 }, '2020-01-01'); });
+    const sl = (await hzProg()).day.sl; await A.c.close();
+    return assert(sl.join() === '112:2', JSON.stringify(sl)); });
+  await check(GC20, 'C20 Q10: كلمة الشيخ مش بتتكرر في مجلسين ورا بعض: hzPickWord بتتجنب p.prv في المستويات الثلاثة، والمستوى من مفتاح المدح، وhzEnd بتكتب p.prv', async () => {
+    const A = await hzOpen('#/talqin/p');
+    const r = await ev(() => { const bad = []; for (const k of ['first', 'first2', 'later', 'gate', 'rev', 'closed', 'gateF']) for (let i = 0; i < 60; i++) for (const l of ['m', 'n', 'h']) for (let j = 0; j < 3; j++) { const v = hzPickWord(k, l + ':' + j); if (v === l + ':' + j || !/^[mnh]:[012]$/.test(v)) bad.push([k, l, j, v]); }
+      const lv = k => hzPickWord(k, '')[0]; return { bad, lv: ['first', 'first2', 'later', 'gate', 'rev', 'closed', 'gateF'].map(lv).join('') }; });
+    await A.c.close();
+    const E = await c20Close({ top: { streak: 3, prv: 'm:0' } }); const pr = await hzProg(); await E.c.close();
+    return assert(!r.bad.length && r.lv === 'mmnnnhh' && pr.day.pv[0] === 'm' && pr.day.pv !== 'm:0' && pr.prv === pr.day.pv, JSON.stringify([r, pr.day.pv, pr.prv])); });
+  await check(GC20, 'C20 Q10: الإنجليزي: كل كلمات الشيخ التسع بالعربي والإنجليزي كاملة، وشاشة الختام بالإنجليزي بلا حرف عربي', async () => {
+    const A = await hzOpen('#/talqin/p');
+    const w = await ev(() => { const o = []; for (const l of ['m', 'n', 'h']) for (let i = 0; i < 3; i++) { window.LANG = 'ar'; const a = hzWord(l + ':' + i); window.LANG = 'en'; const e = hzWord(l + ':' + i); o.push([/[ء-ي]/.test(a), /^[\x20-\x7e]+$/.test(e) && e.length > 20]); } window.LANG = 'ar'; return o; });
+    await A.c.close();
+    const E = await c20Close({ pre: { lang: 'en' }, w: 360, h: 780 });
+    const t = await ev(() => ({ all: document.querySelector('.hz-home').innerText.replace(/\s+/g, ' '), cells: [...document.querySelectorAll('.hz-sk')].map(e => e.innerText.replace(/\s+/g, ' ').trim()), sw: document.documentElement.scrollWidth <= innerWidth,
+      btn: [...document.querySelectorAll('.hz-slips button')].map(e => e.innerText.trim()), nx: document.querySelector('.hz-nx').innerText.replace(/\s+/g, ' ') })); await E.c.close();
+    const scope = t.all.slice(t.all.indexOf("Today's session is complete."));
+    return assert(w.length === 9 && w.every(x => x[0] && x[1]) && t.sw && t.cells[0] === '4 of 4 Stations' && t.cells[2] === '100% Mastery' && /^5 Review pages$/.test(t.cells[3]) && t.cells[4] === '15 Minutes' && t.cells[5] === '4 Day streak' && t.btn.join() === 'Al-Falaq 3,Al-Ikhlas 2' && /They will come back in the next review\./.test(scope) && /Next session/.test(t.nx) && /review of/i.test(t.nx) && /starts with a review/.test(t.nx), JSON.stringify([w, t])); });
+  for (const th of ['light', 'dark']) await check(GC20, 'C20 Q10 (' + th + '): شاشة الختام بعرض ٣٦٠: تباين الأرقام والعناوين ≥ ٤٫٥ وبلا ألوان ثابتة (تتبع الثيم)', async () => {
+    const A = await c20Close({ pre: { theme: th }, w: 360, h: 780 }); const c = [await crOf('.hz-sk b'), await crOf('.hz-sk span'), await crOf('.hz-slips small'), await crOf('.hz-word'), await crOf('.hz-nx span')]; await A.c.close();
+    return assert(c.every(x => x && x.ratio >= 4.5), JSON.stringify(c)); });
+  // C20: SHOTS_C20=1 writes plans/hifz-c20-shots/ (360 wide: light ar, dark ar, en)
+  if (process.env.SHOTS_C20) {
+    const dir = require('path').resolve(__dirname, '../../plans/hifz-c20-shots'); require('fs').mkdirSync(dir, { recursive: true });
+    for (const [th, lang] of [['light', 'ar'], ['dark', 'ar'], ['light', 'en']]) { const A = await c20Close({ pre: { theme: th, lang }, w: 360, h: 780 }); await ev(() => document.querySelectorAll('.reward-pop').forEach(e => e.remove())); await wait(300); await p.screenshot({ path: dir + '/closing-' + th + '-' + lang + '.png' }); await A.c.close(); }
+  }
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات', () => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));
