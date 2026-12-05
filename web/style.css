@@ -18,7 +18,7 @@
   --bg: #f2f3f6;
   --card: #ffffff;
   --text: #15201c;
-  --muted: #6c7671;
+  --muted: #626c67;   /* C17: was #6c7671 (4.24:1 on --bg, 3.99:1 on --soft); now >= 4.5:1 on --bg, --card, --soft and --gold-soft */
   --line: #e8e4da;
   --accent: #1e3a5f;
   --quote: #0f6b4f;   /* Quran quotes inside books: green, 6.5:1 on --card */
@@ -1499,7 +1499,7 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 8px 18px; border: 1px solid transparent; border-radius: 14px; background: var(--grad); color: var(--accent-ink); font: 700 16px/1.4 inherit; cursor: pointer; text-align: center; }
 .hz-btn.ghost { background: transparent; color: var(--accent); border-color: var(--accent); }
 .hz-btn.warn { background: var(--hz-warn-soft); color: var(--hz-warn); border-color: var(--hz-warn); }
-.hz-btn.sm { min-height: 40px; padding: 4px 14px; font-size: 15px; }
+.hz-btn.sm { min-height: 44px; padding: 4px 14px; font-size: 15px; }
 .hz-btn:disabled { opacity: .45; cursor: not-allowed; }
 .hz-btn.block { width: 100%; }
 .hz-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
@@ -1559,7 +1559,7 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-main { min-width: 0; }
 .hz-sts { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
 .hz-st { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }
-.hz-st.locked > .hz-sth, .hz-st.locked > .hz-tag, .hz-st.locked > .hz-go { opacity: .6; }   /* C12: the why line under a locked row stays readable */
+.hz-st.locked > .hz-sth, .hz-st.locked > .hz-go { opacity: .6; }   /* C12/C17: only the title, icon and button dim; the reason line (.hz-tag, .hz-why) keeps full --muted */
 .hz-sth { display: flex; align-items: center; gap: 10px; }
 .hz-sth b { flex: 1; min-width: 0; }
 .hz-ico { flex: none; inline-size: 26px; block-size: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--accent); }
@@ -1603,12 +1603,12 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .tq-ed { width: 44px; height: 44px; flex: none; } .tq-ed .ic { width: 20px; height: 20px; }
 .tq-start { min-height: 52px; font-size: 18px; } .tq-start[hidden] { display: none; }
 .tq-tip, .tq-inv { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; } .tq-inv { margin: 10px 0 0; } .tq-tx { flex: 1; min-width: 0; }
-.tq-x { flex: none; background: transparent; width: 36px; height: 36px; }
-.tq-lnk { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.tq-x { flex: none; background: transparent; width: 44px; height: 44px; }
+.tq-lnk { display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .tq-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; background: transparent; color: var(--accent); border: 1px solid var(--accent); }
 .tq-added { margin: 10px 0 0; color: var(--accent); }
 .tq-sheet select { width: 100%; }
-.tq-pgb { flex: 0 0 auto; min-width: 48px; }
+.tq-pgb { flex: 0 0 auto; min-width: 48px; min-height: 44px; }
 
 /* C14a: the memorisation hub (#/hifz) */
 .hub-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0 0 12px; display: grid; gap: 8px; }
@@ -1653,3 +1653,24 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 }
 :root[data-theme="dark"] .td-go { color: #0b0f17; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .td-go { color: #0b0f17; } }
+
+/* ===== C17: the P2.4 critique fixes of plans/hifz-proto/proto.css (173-200), ported without the prototype's .phone prefix ===== */
+/* touch targets >= 44px */
+.hz-ib { width: 44px; height: 44px; border-radius: 13px; }
+.hz-ibs { gap: 2px; }
+.ht .z-sort button { min-width: 44px; min-height: 44px; font-size: 14px; }   /* the repeat-count chips «١ مرة ... ٧ مرات» and the hifz tools' other keys */
+.ab-btns button { min-height: 44px; }
+.hl-due button { min-height: 44px; }
+/* two-button rows stack on phone width so long EN labels ("May Allah bless you") stay on one line */
+@container (max-width: 420px) { .hz-row .hz-btn { flex-basis: 100%; } }
+/* small muted text on gold-soft (note/due rows) is ~4.1:1: use the body text colour there */
+.hz-note .hz-mute, .hl-due small, .hz-note small { color: var(--text); opacity: .8; }
+/* dark theme: the talqin masked-text panel follows the app theme (it was the reader's page colour: white), and the selected step chip is dark text on the light accent (white was 2.87:1) */
+:root[data-theme="dark"] .ht-text { --pbg: var(--card); --pink: var(--text); }
+:root[data-theme="dark"] .tq-steps li.on { color: #0b0f17; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ht-text { --pbg: var(--card); --pink: var(--text); }
+  :root:not([data-theme="light"]) .tq-steps li.on { color: #0b0f17; }
+}
+/* the mic FAB would sit on top of the ayah bar: hide it while the bar is open */
+body.has-bar .rd-mic, body.has-bar .rd-test { display: none; }

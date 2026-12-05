@@ -50,6 +50,10 @@
 
   // ---------- helpers ----------
   function ar(n) { return String(n).replace(/\d/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[d]; }); }
+  // C17: Arabic count + noun agreement. f = [singular, dual, plural, accusative singular]: 1 -> the singular alone, 2 -> the dual,
+  // 3-10 -> digits + plural, 11+ -> digits + accusative singular. «منذ » + arCount(n, ["يوم", "يومين", "أيام", "يومًا"]) -> منذ يومين / منذ ٣ أيام / منذ ١٥ يومًا
+  function arCount(n, f) { return n === 1 ? f[0] : n === 2 ? f[1] : n <= 10 ? ar(n) + " " + f[2] : ar(n) + " " + f[3]; }
+  window.arCount = arCount;   // QA
   function en(s) { return s.replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); }); }
   function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   // Stroke icons (Lucide-style, 24px grid).
@@ -1411,7 +1415,7 @@
       // have loaded; a near one scrolls smoothly
       function go(smooth) { if (!bx.isConnected) return; var r = bx.getBoundingClientRect(), y = r.top + r.height * b[2] / 1000; if (y < 80 || y > innerHeight * 0.7) window.scrollBy({ top: y - innerHeight * 0.3, behavior: smooth ? "smooth" : "auto" }); }
       if (bx) { var far = Math.abs(bx.getBoundingClientRect().top) > innerHeight * 2; go(!far); if (far) { setTimeout(go, 400); setTimeout(go, 1200); } setCur(+bx.dataset.p); history.replaceState(null, "", "#/p/" + bx.dataset.p + "?a=" + s + ":" + a); } }, box: boxOf, turn: null };
-    function mark(s, a) {
+    function mark(s, a, quiet) {   // quiet (C17): see the single-page mark
       list.querySelectorAll(".ayah-box").forEach(function (x) { x.remove(); });
       hl0 = s ? { s: s, a: a } : null;
       if (!s) { ayahBar(null); history.replaceState(null, "", "#/p/" + vCur); return; }
@@ -1422,7 +1426,8 @@
         d.style.cssText = "left:" + b[1] / 10 + "%;top:" + b[2] / 10 + "%;width:" + (b[3] - b[1]) / 10 + "%;height:" + (b[4] - b[2]) / 10 + "%";
         bx.appendChild(d);
       });
-      ayahBar(s, a, function () { mark(null); }, function () { location.hash = "#/s/" + s + "/" + a; });
+      if (quiet) ayahBar(null);
+      else ayahBar(s, a, function () { mark(null); }, function () { location.hash = "#/s/" + s + "/" + a; });
     }
     pageWordPress(list);
     list.addEventListener("click", function (e) {
@@ -1444,7 +1449,8 @@
     vCur = 0;
     var start = boxOf(n) || boxOf(Q.first);
     setCur(n);
-    if (hl) mark(hl.s, hl.a);
+    var jumpV = hzJumpOn();
+    if (hl) mark(hl.s, hl.a, jumpV);
     hmHlDraw(boxOf);
     // Right after the app opens the first scroll can be ignored, which used to reopen the vertical reading at page 1.
     // Keep placing the page until it holds, and let the scroll watcher wait meanwhile.
@@ -1454,7 +1460,7 @@
       if (g !== vGen) return;   // a newer render owns the hold
       if (!document.body.contains(start)) { vHold = false; return; }
       // An ayah opened from search or a link goes to the top of the screen, just under the bar.
-      var f = (hl || hmR) && list.querySelector(".ayah-box, .hm-hl"), y = (f || start).getBoundingClientRect().top + window.scrollY - document.querySelector(".bar").offsetHeight - (f ? 8 : 0);
+      var f = (hl || hmR) && list.querySelector(".ayah-box, .hm-hl"), y = (f || start).getBoundingClientRect().top + window.scrollY - document.querySelector(".bar").offsetHeight - (f ? 8 + hzBarH() + (jumpV && hl && hl.a === 1 && f.parentNode ? f.parentNode.getBoundingClientRect().height * 0.1 : 0) : 0);
       window.scrollTo(0, y);
       // The browser may also put the scroll back to the top when the app finishes loading, so hold on until then.
       if ((Math.abs(window.scrollY - y) > 2 || document.readyState !== "complete" || k < 3) && k < 600) return requestAnimationFrame(function () { place(k + 1); });
@@ -1476,10 +1482,15 @@
   }, { passive: true });
 
   // Scrolls so that el's top edge sits just under the sticky bar (not in full screen, where the bar is gone).
-  function scrollUnderBar(el) {
+  // above (C17): px over el that must stay in view too, the surah title over an ayah 1 the programme jumps to
+  function scrollUnderBar(el, above) {
     var bar = document.querySelector(".bar"), h = bar && !document.body.classList.contains("fs") ? bar.offsetHeight : 0;
-    window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - h - 8));
+    window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - h - hzBarH() - (above || 0) - 8));
   }
+  // C17: the programme's fixed session bar (#hzPgBar, 54 px; the header sits under it, body.has-hzpg .bar) is not drawn yet when the page first scrolls
+  function hzBarH() { return HZPG ? (document.getElementById("hzPgBar") || { offsetHeight: 54 }).offsetHeight : 0; }
+  // C17: the programme's talqin station sends the reader to «?a=s:a» (hzPgOpen): that is a jump to read from, not a pick, so no ayah menu opens
+  function hzJumpOn() { return !!HZPG && HZPG.k === "tq"; }
   // ---------- auto scroll (text view and vertical pages) at a chosen speed ----------
   var SPEEDS = [8, 14, 22, 34, 50, 75, 110];   // px a second
   var auto = { on: false, speed: Math.min(SPEEDS.length - 1, load("autoSpeed", 2)), t: 0, acc: 0 };
@@ -1696,7 +1707,7 @@
     rdPage = { pages: pages, mark: function (s, a) { mark(s, a); ayahBar(null); }, box: boxOf, turn: function () { if (n + (sp ? 2 : 1) < Q.count) turn(1); }, turnBy: turn };
     // reading by voice went on to this page (turned with the page effect): light the ayah being read
     if (rd.on && rd.s && ((Q.r[rd.s - 1] && Q.r[rd.s - 1][rd.a - 1]) || []).some(function (b) { return pages.indexOf(b[0]) >= 0; })) setTimeout(function () { if (rdPage && rdPage.pages === pages) { rdPage.mark(rd.s, rd.a); rdPaint(); } }, 0);
-    function mark(s, a, q) {
+    function mark(s, a, q, quiet) {   // quiet (C17): the programme's jump highlights the ayah but opens no ayah menu
       view.querySelectorAll(".ayah-box:not(.play), .srch-w").forEach(function (x) { x.remove(); });
       hl = s ? { s: s, a: a, q: q || "" } : null;
       qs = hl ? "?a=" + s + ":" + a + (hl.q ? "&h=" + encodeURIComponent(hl.q) : "") : "";
@@ -1709,7 +1720,8 @@
         bx.appendChild(d);
       });
       if (q) srchWords(s, a, q, boxOf);
-      ayahBar(s, a, function () { mark(null); }, function () { location.hash = "#/s/" + s + "/" + a + (hl && hl.q ? "?h=" + encodeURIComponent(hl.q) : ""); });
+      if (quiet) ayahBar(null);
+      else ayahBar(s, a, function () { mark(null); }, function () { location.hash = "#/s/" + s + "/" + a + (hl && hl.q ? "?h=" + encodeURIComponent(hl.q) : ""); });
     }
     // W6b: the searched words drawn over their measured boxes (.srch-w); nothing when there are no boxes / no match / an error
     function srchWords(s, a, q, boxOf, again) {
@@ -1738,10 +1750,12 @@
       } catch (e) {}
     }
     window.scrollTo(0, 0);
-    if (hl) mark(hl.s, hl.a, hl.q); else ayahBar(null);
+    var jump = hzJumpOn();
+    if (hl) mark(hl.s, hl.a, hl.q, jump); else ayahBar(null);
     hmHlDraw(boxOf);
     var first = view.querySelector(".ayah-box, .hm-hl");
-    if (first) scrollUnderBar(first);   // an ayah opened from search / a link goes to the top of the screen, under the bar
+    // a jump to ayah 1 also shows the surah title and basmala over it (about a tenth of the page)
+    if (first) scrollUnderBar(first, jump && hl && hl.a === 1 && first.parentNode ? first.parentNode.getBoundingClientRect().height * 0.1 : 0);   // an ayah opened from search / a link goes to the top of the screen, under the bar
     if (hmR) hmKeep(function () { return view.querySelector(".hm-hl"); });   // 5.26 #48
     save(edKey("lastPage"), n);
     trackPage(pages[0]);
@@ -4129,7 +4143,7 @@
   }
   function khatmaCard() {
     var P = plan(), m = marks().length, sub;
-    if (!P) sub = "ابدأ خطة ختمة" + (m ? " · " + ar(m) + " علامة" : " واحفظ علاماتك");
+    if (!P) sub = hzEn() && m ? "Start a khatma plan · " + m + (m === 1 ? " bookmark" : " bookmarks") : "ابدأ خطة ختمة" + (m ? " · " + arCount(m, ["علامة واحدة", "علامتان", "علامات", "علامة"]) : " واحفظ علاماتك");
     else if (P.finished) sub = "تمت الختمة، ما شاء الله";
     else if (!P.left) sub = "أنهيت ورد اليوم ✓ · " + ar(Math.round(P.read / P.total * 100)) + "٪ من الختمة";
     else sub = "ورد اليوم: " + ar(P.left) + " صفحة، من صفحة " + ar(P.k.done + 1) + " إلى " + ar(P.dueEnd);
@@ -4843,7 +4857,7 @@
     if (c.q > parts.length) c.q = 1;
     var R = hzRange(c), nW = hzWrong(R).length;
     var LT = load("lastTest", null);
-    var html = hzNav("#/hifzlog") + (LT ? '<div class="tc-last"><div><b>آخر اختبار: ' + ltRange(LT) + " · " + ar(LT.sc) + "٪</b><small>" + ltDay(LT.d) +
+    var html = hzNav("#/hifzlog") + (LT ? '<div class="tc-last"><div><b>' + ltLastLine(LT) + "</b><small>" + ltDay(LT.d) +
       (LT.miss && LT.miss.length ? " · " + ar(LT.miss.length) + " آية نسيتها" : "") + '</small></div><button class="continue" id="tcSend">' + ic("share") + " أرسل للمحفّظ</button></div>" : "") +
       '<section class="hz-card" id="hzCard"><h3>' + ic("eyeoff") + "اختبرني</h3>" +
       '<div class="hz-row">' + sel("hzK", "المدى", HZ_K, c.k) +
@@ -4867,14 +4881,14 @@
         '<button class="continue hz-wgo" id="hzWardGo">' + ic("book") + " اختبرني في ورد اليوم</button>" + due.slice().sort(function (u, v) { return u.u.st - v.u.st; }).map(function (x) {
       // one line per due unit (in mushaf order): a short surah = «سورة X»; a rub' = its place in the hizb, where it starts, then how long since the last review, the gap, and the last score if it failed
       var nm = Q.s[x.s - 1][0], t = x.kind === "s" ? "سورة " + nm : "الربع " + ar(x.k % 4 + 1) + " من الحزب " + ar(Math.floor(x.k / 4) + 1);
-      return '<div class="hl-due"><div><b>' + t + "</b><small>" + (x.kind === "s" ? "" : "سورة " + nm + " · من آية " + ar(x.a) + " · ") + "آخر مراجعة من " + ar(x.age) + " يوم · كل " + ar(x.iv) + " يوم" + (x.sc != null && x.sc < HZ_PASS ? " · آخر نتيجة " + ar(x.sc) + "٪" : "") +
+      return '<div class="hl-due"><div><b>' + t + "</b><small>" + (x.kind === "s" ? "" : (hzEn() ? "Surah " + hzSn(x.s) + " · from ayah " + x.a : "سورة " + nm + " · من آية " + ar(x.a)) + " · ") + hzAgeText(x.age) + " · " + hzEveryText(x.iv) + (x.sc != null && x.sc < HZ_PASS ? " · " + (hzEn() ? "last score " + x.sc + "%" : "آخر نتيجة " + ar(x.sc) + "٪") : "") +
         '</small></div><button data-test="' + x.id + '">اختبرني</button></div>';
     }).join("") : '<p class="hint">لا توجد مراجعة مستحقة اليوم. لكل ربع موعد: ' + [1, 3, 7, 14, 30].map(ar).join(" ثم ") + " يوم. " + ar(90) + "٪ أو أكثر تُطيل الفاصل، وأقل من " + ar(HZ_PASS) + "٪ تعيدها إليك في اليوم التالي.</p>") + "</section>";
     html += '<section><details class="hl-fold" id="hlFold"' + (hzFoldOpen ? " open" : "") + '><summary class="continue hl-sbtn">' + ic("check") + ' السور المراجعة</summary><p class="hint">تدخل السورة هذه القائمة عندما تحصل على ٨٠٪ أو أكثر في اختبار عليها من هنا («المراجعة»)، بالسرد أو عشوائي. وإذا حصلت على أقل من ٨٠٪ تبقى فيها وتعود إليك في المراجعة غدًا.</p><ul class="hl-list">';
     for (var s = 1; s <= 114; s++) {
       var e = L[s], pc = hifzPct(s, HA);
       html += '<li data-s="' + s + '" class="' + (e ? "on" : "") + '"><span class="hl-n">' + ar(s) + "</span><b>" + Q.s[s - 1][0] + "</b>" +
-        "<small>" + (pc.any ? ar(pc.p) + "٪" : ar(Q.s[s - 1][3]) + " آية") + (e ? " · آخر مراجعة من " + ar(today - parseDay(e.r || e.m)) + " يوم" : "") + '</small><i class="hl-chk">' + (e ? "✓" : "") + "</i></li>";
+        "<small>" + (pc.any ? hzPct(pc.p) : hzEn() ? Q.s[s - 1][3] + " verses" : ar(Q.s[s - 1][3]) + " آية") + (e ? " · " + hzAgeText(today - parseDay(e.r || e.m)) : "") + '</small><i class="hl-chk">' + (e ? "✓" : "") + "</i></li>";
     }
     view.innerHTML = '<div class="hl">' + html + "</ul></details></section></div>";
     document.getElementById("hlFold").ontoggle = function () { hzFoldOpen = this.open; };
@@ -5594,7 +5608,7 @@
   // the status line of a unit (juz list row and card): last review / gap, «مستحقة» when due, or «لسه»
   function hzUnitInfo(u) {
     var e = hzSchedData()[u.id], today = dayNum(new Date()); if (!e) return "لم يبدأ بعد";
-    return "آخر مراجعة من " + ar(today - parseDay(e.r)) + " يوم · كل " + ar(e.iv || 1) + " يوم" + (today - parseDay(e.r) >= (e.iv || 1) ? " · مستحقة" : "");
+    return hzAgeText(today - parseDay(e.r)) + " · " + hzEveryText(e.iv || 1) + (today - parseDay(e.r) >= (e.iv || 1) ? " · " + (hzEn() ? "due" : "مستحقة") : "");
   }
   function hzCardLines(u) { var t = hzUnitTip(u); return u.kind === "s" ? [t[0]] : [t[1], t[2]]; }
   var hzTipEl = null, hzTipY = 0;
@@ -5753,6 +5767,11 @@
   function ltRange(r) {
     var a = r.r[0].split(":"), b = r.r[1].split(":");
     return a[0] === b[0] ? "سورة " + Q.s[a[0] - 1][0] + (a[1] === "1" && +b[1] === Q.s[b[0] - 1][3] ? "" : " " + ar(+a[1]) + "–" + ar(+b[1])) : akName(r.r[0]) + " – " + akName(r.r[1]);
+  }
+  function ltLastLine(r) {   // C17: the hifzlog's «آخر اختبار» line; the English one is built here (the Arabic ltRange also feeds the teacher's text)
+    if (!hzEn()) return "آخر اختبار: " + ltRange(r) + " · " + ar(r.sc) + "٪";
+    var a = r.r[0].split(":"), b = r.r[1].split(":"), full = a[1] === "1" && +b[1] === Q.s[b[0] - 1][3], nm = function (k) { return hzSn(+k[0]) + " " + (+k[1]); };
+    return "Last test: " + (a[0] === b[0] ? "Surah " + hzSn(+a[0]) + (full ? "" : " " + (+a[1]) + "–" + (+b[1])) : nm(a) + " – " + nm(b)) + " · " + r.sc + "%";
   }
   function ltDay(d) { return d.split("-").reverse().map(function (n) { return ar(+n); }).join("/"); }
   function teacherCode(r) { return "QK2:" + btoa(unescape(encodeURIComponent(JSON.stringify(r)))); }
@@ -6899,7 +6918,7 @@
   // then the next ayah. Each ayah's result goes to q.hifzAyat. State: q.talqin {s, a, n}.
   var tqPgRet = null, tqPgAuto = false, tqShOpen = false;   // C12c: tqPgRet = what the mushaf page handed back to the tool; tqPgAuto = the home card reopens it; tqShOpen = keep the ✎ sheet open across a re-render
   function showTalqin(s0) {
-    titleEl.textContent = "التلقين";
+    titleEl.textContent = hzEn() ? "Talqin" : "التلقين";   // C17: the dictionary's «التلقين» is the hub tile's long «Talqin (listen and repeat)», too long for the header
     btnBack.hidden = false;
     if (htv.on) { htv.on = false; Mic.stop(); }
     var st = load("talqin", { s: 1, a: 1, n: 3 }), s = s0 || st.s || 1;
@@ -6971,6 +6990,10 @@
     quarter: ["ربع واحد", "ربعان", "ربعين", "أرباع", "ربعًا", "quarter"] };
   var HZS = null, hzTipsOpen = false, hzPlanOpen = false, hzFlash = "", hzWatch = 0, HZM = null, HZK = "", hzCool = 0, hzMenuOpen = false, hzNote = "";   // hzCool: days left before the mastery level may be lowered again (C6)   // HZM: the open station (C4), HZK: the kind of today (HZP.dayPlan)
   function hzEn() { return window.LANG === "en"; }
+  var AR_DAY = ["يوم", "يومين", "أيام", "يومًا"];   // arCount forms of «day» in the genitive/accusative (after «منذ» and «كل»)
+  // C17: «آخر مراجعة منذ يومين · كل يوم»: how long ago a review was and its gap, in agreeing Arabic (arCount) or English («2 days ago», «every day»)
+  function hzAgeText(n) { return hzEn() ? "Last review " + (n === 0 ? "today" : n + (n === 1 ? " day" : " days") + " ago") : "آخر مراجعة " + (n === 0 ? "اليوم" : "منذ " + arCount(n, AR_DAY)); }
+  function hzEveryText(n) { return hzEn() ? (n === 1 ? "every day" : "every " + n + " days") : "كل " + arCount(n, AR_DAY); }
   function hzCnt(n, u, obl) {
     var f = HZ_UN[u];
     if (hzEn()) return n + " " + (n === 1 ? f[5] : f[6] || f[5] + "s");
@@ -7201,11 +7224,11 @@
       h += '<div class="hz-chips" role="group">' + [["ربع جزء", 0.25], ["نصف جزء", 0.5], ["جزء كامل", 1]].map(function (x) { return hzChip("rev", x[1], x[0], z.rev === x[1]); }).join("") + '</div><div class="hz-info">ستُراجع ما حان موعد مراجعته فقط، والباقي في موعده.</div>';
       return h + (ed ? "" : hzNavBar(4));
     }
-    if (ed) return '<div class="hz-chips" role="group">' + [["بعد الفجر بساعة", "fajr"], ["7:00", "07"], ["بلا تذكير", "none"]].map(function (x) { return hzChip("rem", x[1], x[0], z.rem === x[1]); }).join("") + "</div>";
-    h += '<span class="hz-lbl">التذكير</span><div class="hz-chips" role="group">' + [["بعد الفجر بساعة", "fajr"], ["7:00", "07"], ["بلا تذكير", "none"]].map(function (x) { return hzChip("rem", x[1], x[0], z.rem === x[1]); }).join("") + "</div>" +
-      '<span class="hz-lbl">نسبة الإتقان</span><div class="hz-chips" role="group">' + [80, 85, 90, 95].map(function (v) { return hzChip("pass", v, v + "%", z.pass === v); }).join("") + "</div>" +
-      '<div class="hz-info">' + "لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان " + z.pass + "% أو أكثر." + "</div>";
-    if (z.pass > 90) h += '<div class="hz-note warn" role="alert">التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من 90.</div>';
+    if (ed) return '<div class="hz-chips" role="group">' + [["بعد الفجر بساعة", "fajr"], [ar("7:00"), "07"], ["بلا تذكير", "none"]].map(function (x) { return hzChip("rem", x[1], x[0], z.rem === x[1]); }).join("") + "</div>";
+    h += '<span class="hz-lbl">التذكير</span><div class="hz-chips" role="group">' + [["بعد الفجر بساعة", "fajr"], [ar("7:00"), "07"], ["بلا تذكير", "none"]].map(function (x) { return hzChip("rem", x[1], x[0], z.rem === x[1]); }).join("") + "</div>" +
+      '<span class="hz-lbl">نسبة الإتقان</span><div class="hz-chips" role="group">' + [80, 85, 90, 95].map(function (v) { return hzChip("pass", v, hzPct(v), z.pass === v); }).join("") + "</div>" +
+      '<div class="hz-info">' + "لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان " + ar(z.pass) + "٪ أو أكثر." + "</div>";
+    if (z.pass > 90) h += '<div class="hz-note warn" role="alert">التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من ' + ar(90) + '.</div>';
     return h + hzNavBar(5);
   }
   // ----- C6: editing the plan (the setup widgets 2-5 again; the edit is stored as p.pend and applied from the next majlis by the engine) -----
@@ -7238,7 +7261,7 @@
       '<div class="hz-nav"><button type="button" class="hz-btn ghost" data-a="editx">رجوع</button><button type="button" class="hz-btn" data-a="editsave"' + (c.out ? " disabled" : "") + ">حفظ التعديل</button></div>";
   }
   function hzTips() {
-    return '<div class="hz-tips" role="region" aria-label="نصائح لتسميع أدق"><b>نصائح لتسميع أدق</b><ul><li>اقرأ في مكان هادئ وابتعد عن الضوضاء.</li><li>اجعل الهاتف على مسافة 30 سم تقريبًا من فمك، ولا تغطِّ الميكروفون بيدك.</li>' +
+    return '<div class="hz-tips" role="region" aria-label="نصائح لتسميع أدق"><b>نصائح لتسميع أدق</b><ul><li>اقرأ في مكان هادئ وابتعد عن الضوضاء.</li><li>اجعل الهاتف على مسافة ' + ar(30) + ' سم تقريبًا من فمك، ولا تغطِّ الميكروفون بيدك.</li>' +
       "<li>اقرأ بصوت واضح وسرعة معتدلة، ودون سكوت طويل في منتصف الآية.</li><li>إذا كان التصحيح خاطئًا في كلمة قرأتها صحيحة، فاضغط على «قرأت بشكل صحيح».</li></ul>" +
       '<div class="hz-row"><button type="button" class="hz-btn ghost sm" data-a="mic">جرّب الميكروفون</button><button type="button" class="hz-btn sm" data-a="tipsok">فهمت</button></div><p class="hz-heard" id="hzMicOut" role="status"></p></div>';
   }
@@ -8307,12 +8330,12 @@
     if (hzPlanOpen) {
       h += '<div class="hz-panel"><p class="hz-big">' + hzPlanLine(hzLabel(r.from, r.to), p.ward, p.days.length, end) + "</p>" +
         '<p class="hz-mute">' + p.days.map(function (d) { return hzEn() ? HZ_WDE[d] : HZ_WD[d]; }).join(hzEn() ? ", " : "، ") + "</p>" +
-        '<p class="hz-mute"><span>' + (p.rem === "none" ? "بلا تذكير" : p.rem === "07" ? "7:00" : "بعد الفجر بساعة") + "</span> · <span>نسبة الإتقان " + p.pass + "%</span></p>";
+        '<p class="hz-mute"><span>' + (p.rem === "none" ? "بلا تذكير" : p.rem === "07" ? ar("7:00") : "بعد الفجر بساعة") + "</span> · <span>نسبة الإتقان " + ar(p.pass) + "٪</span></p>";
       if (p.pend) {   // C6: an edit waits for the next majlis
         var pc0 = p.pend.c, pe = HZP.endDate(p, t0, pg, known, { ward: pc0.ward, days: pc0.days, next: 1 });
         h += '<div class="hz-note" role="status">تُطبَّق التعديلات من المجلس القادم.</div>' + (pe ? '<div class="hz-info">' + (hzEn() ? "Expected completion after the edit: " : "الختم المتوقع بعد التعديل: ") + hzFmt(pe) + "</div>" : "");
       }
-      h += '<div class="hz-chips" role="group" aria-label="نسبة الإتقان">' + [80, 85, 90, 95].map(function (v) { return hzChip("spass", v, v + "%", p.pass === v); }).join("") + "</div>";
+      h += '<div class="hz-chips" role="group" aria-label="نسبة الإتقان">' + [80, 85, 90, 95].map(function (v) { return hzChip("spass", v, hzPct(v), p.pass === v); }).join("") + "</div>";
       if (hzCool) h += '<div class="hz-note warn hz-sheikh" role="alert">' + (hzEn() ? "The mastery level can be lowered once every seven days. " + hzCnt(hzCool, "day") + " left." : "يمكن خفض النسبة مرة كل سبعة أيام. بقي " + hzCnt(hzCool, "day") + ".") + "</div>";
       if (p.st === "on") h += '<span class="hz-lbl" id="hzPause">إجازة</span><div class="hz-chips" role="group">' + [3, 7, 14, 30].map(function (n) { return hzChip("pause", n, hzCnt(n, "day"), false); }).join("") + '</div><button type="button" class="hz-btn ghost block" data-a="editplan">تعديل الخطة</button><button type="button" class="hz-btn ghost block" data-a="amt">تعديل المقدار</button>';
       h += '<button type="button" class="hz-btn warn block" data-a="end">إنهاء الخطة</button></div>';

@@ -510,7 +510,7 @@
     put("يتوفر إصدار جديد", "A new version is available");
     put("أكمل القراءة · صفحة #", "Continue reading · page #"); put("أكمل القراءة · سورة @", "Continue reading · Surah @");
     // #32 the memorisation programme (screens in app.js "#32 برنامج الحفظ"; the lines with counts and dates are written in both languages there)
-    put("وضع التلقين", "Talqin mode"); put("التلقين البسيط", "Simple talqin"); put("برنامج الحفظ", "Memorisation programme"); put("المجلس", "The circle");
+    put("وضع التلقين", "Talqin mode"); put("التلقين البسيط", "Simple talqin"); put("برنامج الحفظ", "Memorisation programme"); put("المجلس", "Session");
     put("تعذّر تحميل البرنامج، تحقّق من الاتصال وحاول مرة أخرى.", "The programme could not be loaded. Check the connection and try again.");
     put("السلام عليكم ورحمة الله وبركاته، كيف حالك؟", "Peace be upon you, and God's mercy and blessings. How are you?"); put("بخير، والحمد لله", "Well, praise be to God");
     put("بارك الله فيك، سأطرح عليك خمسة أسئلة لنضع خطة حفظك.", "May God bless you. I will ask you five questions to set your memorisation plan."); put("ملخص خطتك", "Your plan");
@@ -528,10 +528,10 @@
     put("الورد الناتج أقل من ربع وجه، وهو دون الحدّ الأدنى. غيّر المدة.", "The resulting portion is below a quarter of a page, the minimum. Change the length.");
     put("ربع جزء", "A quarter juz'"); put("نصف جزء", "Half a juz'"); put("جزء كامل", "A full juz'"); put("ستُراجع ما حان موعد مراجعته فقط، والباقي في موعده.", "You will review only what is due; the rest stays on its schedule.");
     put("التذكير", "Reminder"); put("بعد الفجر بساعة", "One hour after Fajr"); put("بلا تذكير", "No reminder"); put("نسبة الإتقان", "Mastery level");
-    put("لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان #% أو أكثر.", "You will not move to the next portion until you recite this one at #% or more.");
+    put("لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان #٪ أو أكثر.", "You will not move to the next portion until you recite this one at #% or more.");
     put("التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من #.", "The marking is automatic and may err, so we do not recommend more than #.");
     put("نصائح لتسميع أدق", "Tips for more accurate recitation"); put("اقرأ في مكان هادئ وابتعد عن الضوضاء.", "Recite in a quiet place and keep away from noise.");
-    put("اجعل الهاتف على مسافة 30 سم تقريبًا من فمك، ولا تغطِّ الميكروفون بيدك.", "Keep the phone about 30 cm from your mouth, and do not cover the microphone with your hand.");
+    put("اجعل الهاتف على مسافة ٣٠ سم تقريبًا من فمك، ولا تغطِّ الميكروفون بيدك.", "Keep the phone about 30 cm from your mouth, and do not cover the microphone with your hand.");   // the digits stay literal in this key: the line has 3 vowel marks, so only an exact match translates it
     put("اقرأ بصوت واضح وسرعة معتدلة، ودون سكوت طويل في منتصف الآية.", "Recite clearly at a moderate pace, without long pauses in the middle of a verse.");
     put("إذا كان التصحيح خاطئًا في كلمة قرأتها صحيحة، فاضغط على «قرأت بشكل صحيح».", "If the correction is wrong for a word you read correctly, tap “I read it correctly”.");
     put("جرّب الميكروفون", "Test the microphone"); put("فهمت", "Got it");
@@ -541,11 +541,11 @@
     put("ختمتَ المقدار كله. بارك الله لك فيه.", "You have completed the whole amount. May God bless it for you."); put("الورد # من # · الختم المتوقع", "Portion # of # · Expected completion");
     put("الخطة موقوفة حاليًا.", "The plan is paused."); put("الورد الجديد: تلقين", "New portion: talqin"); put("تسميع الورد", "Recite the portion");
     put("تُفتح بعد المحطة السابقة", "Opens after the previous step"); put("الخطة", "Plan"); put("نصائح الميكروفون", "Microphone tips");
-    put("نسبة الإتقان #%", "Mastery level #%"); put("إنهاء الخطة", "End the plan");
+    put("نسبة الإتقان #٪", "Mastery level #%"); put("إنهاء الخطة", "End the plan");
     put("إنهاء الخطة؟ ستبقى نتائجك في خريطة الحفظ والمراجعة.", "End the plan? Your results stay in the memorisation map and reviews.");
     // #32 C4: the stations
     put("ابدأ التلقين", "Start the talqin"); put("سمّع الورد", "Recite the portion"); put("اقرأ الورد نظرًا", "Read the portion by sight"); put("قرأته", "I have read it");
-    put("العودة إلى المجلس", "Back to the circle"); put("أُغلق لليوم", "Closed for today"); put("الجزء التالي", "Next part"); put("أتممت التلقين", "I have finished the talqin");
+    put("العودة إلى المجلس", "Back to the session"); put("أُغلق لليوم", "Closed for today"); put("الجزء التالي", "Next part"); put("أتممت التلقين", "I have finished the talqin");
     put("اقرأ الورد من المصحف أولًا، ثم تُفتح المحاولة التالية.", "Read the portion from the mushaf first; then the next attempt opens.");
     put("حمّل نموذج التسميع أولًا.", "Download the recitation model first."); put("الجزء # من #", "Part # of #"); put("محاولة # من #", "Attempt # of #");
     put("تم: #٪", "Done: #%"); put("الاعتراضات المتبقية: #", "Objections left: #");

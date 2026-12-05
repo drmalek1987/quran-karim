@@ -1074,7 +1074,8 @@
      "openForReading",
      "today",
      "dayPages",
-     "cheer"
+     "cheer",
+     "arCount"
     ],
     "keys": [
      "q.khatma",
@@ -1344,7 +1345,11 @@
      "dayNum",
      "todayStr",
      "hzReviewed",
-     "hzRevData"
+     "hzRevData",
+     "hzAgeText",
+     "hzEveryText",
+     "ltLastLine",
+     "hzUnitInfo"
     ],
     "keys": [
      "q.hzRev",
@@ -1655,7 +1660,10 @@
      "hzWeekText",
      "hzWeekCard",
      "hzPgRemLbl",
-     "hzPgWant"
+     "hzPgWant",
+     "arCount",
+     "hzBarH",
+     "hzJumpOn"
     ],
     "keys": [
      "q.hzProg",

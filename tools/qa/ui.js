@@ -984,7 +984,7 @@ async function fresh(ctx, vp) {
     const a = await ev(() => [!!document.getElementById('hzDaily'), (document.querySelector('.hz-wsum') || {}).textContent, (document.querySelector('.hz-due .hl-due small') || {}).textContent]);
     await p.click('#hzWardGo'); await wait(1200); const t = await ev(() => [!!document.getElementById('hifzBar'), location.hash]);
     await ev(() => document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove())); await hzBack(k); await go('#/', 300);
-    return assert(a[0] && /٢ ربع/.test(a[1]) && /كل ٧ يوم/.test(a[2]) && t[0] && /^#\/p\/\d+/.test(t[1]), JSON.stringify([a, t])); });
+    return assert(a[0] && /٢ ربع/.test(a[1]) && /كل ٧ أيام/.test(a[2]) && t[0] && /^#\/p\/\d+/.test(t[1]), JSON.stringify([a, t])); });
   await check(G515, 'S1: الخريطة: ربع فترته ٣٠ يوم وراجعته من ٢٠ يوم أخضر، وبفترة ٧ أيام أصفر (الأصفر = في الورد)', async () => { const k = await hzKeep();
     const col = async iv => { await ev(([a, iv]) => { localStorage.removeItem('q.hifzAyat'); localStorage.setItem('q.hifzScores', '{}'); localStorage.setItem('q.hifzLog', JSON.stringify({ 112: { m: a } })); localStorage.setItem('q.hzRev', '{}'); localStorage.setItem('q.hzSched', JSON.stringify({ s112: { r: a, iv: iv } })); }, [dAgo(20), iv]);   // 5.31: a short surah is its own unit (was rub' 239)
       await go('#/', 150); await go('#/hifzmap', 700); return ev(() => (document.querySelector('.hm-c[data-s="112"]') || {}).className || ''); };
@@ -1766,7 +1766,7 @@ async function fresh(ctx, vp) {
     await tap('.hm-c[data-u="3"]'); await ev(() => document.getElementById('hmOpen').click()); await wait(400); const op = await ev(() => location.hash);
     await go('#/hifzmap', 600); await ev(() => document.querySelector('.hm-jc[data-j="1"] .hm-jh').click()); await wait(300); const jl = await ev(() => location.hash);
     await hzBack(k); await go('#/', 200);
-    assert(a && a.lines.join('|') === 'سورة الإخلاص' && a.btns.join('|') === 'افتح في المصحف|اختبرني' && ha === h0 && a.st && /آخر مراجعة من .+ يوم · كل .+ يوم · مستحقة/.test(a.st) && a.minH >= 40 && b && b.st === 'لم يبدأ بعد' && b.lines.length === 2 && b.lines[0].split(' ').length === 4 && /^سورة .+ آية /.test(b.lines[1]) && !b.lines.some(l => /الربع/.test(l)) && hb === h0
+    assert(a && a.lines.join('|') === 'سورة الإخلاص' && a.btns.join('|') === 'افتح في المصحف|اختبرني' && ha === h0 && a.st && /آخر مراجعة (منذ .+|اليوم) · كل .+ · مستحقة/.test(a.st) && a.minH >= 40 && b && b.st === 'لم يبدأ بعد' && b.lines.length === 2 && b.lines[0].split(' ').length === 4 && /^سورة .+ آية /.test(b.lines[1]) && !b.lines.some(l => /الربع/.test(l)) && hb === h0
       && out1 === null && ho1 === h0 && open2 && out2 === null && ho2 === h0 && keep && !lp[0] && lp[1] === 1 && lp[2] === h0 && op.startsWith('#/p/') && /\?r=\d+:\d+-\d+$/.test(op) && jl === '#/hifzmap?j=1', JSON.stringify([a, b, out1, ho1, out2, ho2, keep, lp, op, jl])); return JSON.stringify([a, b, keep, lp, op, jl]); });
   await check(G530, 'T14: كل سور الجزء ٣٠ القصيرة مستحقة + ١٠ أرباع مستحقة، hzDaily=0 ← القايمة بالوزن (مجموع w <= الميزانية) والمتأخر صح', async () => { const k = await hzKeep();
     const r = await ev(a => { localStorage.setItem('q.hzRev', '{}'); localStorage.setItem('q.hzDaily', '0'); const S = {}, U = hzUnits(), sh = U.filter(u => u.kind === 's' && u.juz === 30), rb = U.filter(u => u.kind === 'r').slice(0, 10);
@@ -2790,7 +2790,7 @@ async function fresh(ctx, vp) {
   await check(GH, 'س٥: نسبة الإتقان فوق ٩٠ بيظهر تحذير الشيخ، و«لن تنتقل…» بالنسبة المختارة', async () => {
     const { c } = await hzOpen('#/talqin/p'); for (const s of ['hello2', 'q1', 'q2', 'q3', 'q4', 'q5']) await hzClick('go', s);
     const a = await hzTxt('.hz-info'); const w0 = await ev(() => !!document.querySelector('.hz-note.warn')); await hzClick('pass', 95); const w1 = await hzTxt('.hz-note.warn'); const a2 = await hzTxt('.hz-info');
-    await c.close(); return assert(/إتقان 85% أو أكثر/.test(a) && !w0 && /لا ننصح بأكثر من 90/.test(w1) && /إتقان 95% أو أكثر/.test(a2), JSON.stringify([a, w0, w1, a2])); });
+    await c.close(); return assert(/إتقان ٨٥٪ أو أكثر/.test(a) && !w0 && /لا ننصح بأكثر من ٩٠/.test(w1) && /إتقان ٩٥٪ أو أكثر/.test(a2), JSON.stringify([a, w0, w1, a2])); });
   await check(GH, 'بالإنجليزي: كل النصوص مترجمة (مفيش عربي)، والاتجاه LTR، والبطاقة معكوسة', async () => {
     const { c } = await hzOpen('#/talqin/p', { pre: { lang: 'en' } });
     const sc = async () => ev(() => { const q = document.querySelector('.hz-qcard').getBoundingClientRect(), s = document.querySelector('.hz-scene').getBoundingClientRect(); return [Math.round(q.left - s.left), Math.round(s.right - q.right)]; });
@@ -3710,6 +3710,75 @@ async function fresh(ctx, vp) {
     const { c } = await hzPlan({}); const r = await ev(() => { const pr = JSON.parse(localStorage.getItem('q.hzProg')); hzSumWrite(pr); const on = pr.sumM, est = HZP.estMinutes(pr); pr.st = 'pause'; hzSumWrite(pr); const ps = pr.sumM; pr.st = 'on'; hzSumWrite(pr); localStorage.setItem('q.hzProg', JSON.stringify(pr)); return [on, Math.round(est), ps, pr.sumM, typeof pr.sum]; });
     await go('#/', 600); await p.reload(); await wait(800); const t = await hcTxt(); await c.close();
     return assert(r[0] > 0 && r[0] === r[1] && r[2] === 0 && r[3] === r[0] && r[4] === 'string' && t && t.t.length === 3 && /^المجلس نحو /.test(t.t[2]), JSON.stringify([r, t])); });
+  // ================= C17 (#32): دَين التنفيذ في برنامج الحفظ: أهداف اللمس ٤٤px، تباين المحطة المقفولة، الأرقام الهندية، عدّ المعدود، قفزة ?a= ، شريط الآية والميكروفون =================
+  const GC17 = 'برنامج الحفظ (C17)';
+  // the contrast of an element's text against the nearest opaque background, with the opacity of the whole ancestor chain (WCAG 2.x ratio)
+  const crSrc = (function (el) {
+    const rgb = s => { const m = s.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }; };
+    const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c.r) + .7152 * f(c.g) + .0722 * f(c.b); };
+    let op = 1, bg = null;
+    for (let n = el; n; n = n.parentElement) { op *= +getComputedStyle(n).opacity; if (!bg) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.a > .99) bg = c; } }
+    bg = bg || { r: 255, g: 255, b: 255 };
+    const fg = rgb(getComputedStyle(el).color), a = fg.a * op, mix = { r: fg.r * a + bg.r * (1 - a), g: fg.g * a + bg.g * (1 - a), b: fg.b * a + bg.b * (1 - a) };
+    const l1 = lum(mix), l2 = lum(bg);
+    return { ratio: (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05), opacity: op };
+  }).toString();
+  const crOf = sel => ev(([src, sel]) => { const f = eval('(' + src + ')'); const el = document.querySelector(sel); return el ? f(el) : null; }, [crSrc, sel]);
+  const heights = sel => ev(sel => [...document.querySelectorAll(sel)].map(e => Math.round(e.getBoundingClientRect().height * 10) / 10), sel);
+  await check(GC17, 'C17: كل أهداف اللمس في المجلس والتلقين ≥ ٤٤px: .hz-btn.sm، رقائق عدد التكرار، ✕ التلميح، وزر «على صفحة المصحف»', async () => {
+    const A = await hzPlan({ tq: 1 }); const sm = await heights('.hz-btn.sm'); await A.c.close();
+    const B = await hzOpen('#/talqin/112'); const rep = await heights('.tq-n button'), x = await heights('#tqTipX');
+    await p.click('#tqSkip'); await p.click('#tqHide'); await wait(200); const pg = await heights('#tqPgBtn'); await B.c.close();
+    return assert(sm.length >= 2 && sm.every(h => h >= 43.9) && rep.length === 4 && rep.every(h => h >= 43.9) && x.length === 1 && x[0] >= 43.9 && pg.length === 1 && pg[0] >= 43.9, JSON.stringify([sm, rep, x, pg])); });
+  for (const th of ['light', 'dark']) await check(GC17, 'C17: المحطة المقفولة (' + th + '): سطر السبب وسطر «لماذا؟» بلون muted كامل بلا opacity على أي أب، وتباينه ≥ ٤٫٥', async () => {
+    const { c } = await hzPlan({ pre: { theme: th } });
+    await ev(() => { const li = document.querySelector('.hz-st.locked'); li.insertAdjacentHTML('beforeend', '<span class="hz-why" id="c17why"><b>لماذا؟</b> سبب</span>'); });
+    const tag = await crOf('.hz-st.locked .hz-tag'), why = await crOf('#c17why'); await c.close();
+    return assert(tag && why && tag.opacity === 1 && why.opacity === 1 && tag.ratio >= 4.5 && why.ratio >= 4.5, JSON.stringify([th, tag, why])); });
+  await check(GC17, 'C17: التلقين في الداكن: لوحة النص مش بيضا (من --card)، وخطوة «سمّع» المختارة بتباين ≥ ٤٫٥', async () => {
+    const { c } = await hzOpen('#/talqin/112', { pre: { theme: 'dark' } });
+    const r = await ev(() => { const t = document.getElementById('tqText'), m = getComputedStyle(t).backgroundColor.match(/\d+/g).map(Number); return { bg: m.join(), light: m[0] + m[1] + m[2] > 600 }; });
+    const on = await crOf('.tq-steps li.on'); await c.close();
+    return assert(!r.light && on && on.ratio >= 4.5, JSON.stringify([r, on])); });
+  await check(GC17, 'C17: العناوين الصغيرة muted (الفاتح) تباينها ≥ ٤٫٥ على --bg و --soft و --card', async () => {
+    const { c } = await hzOpen('#/talqin/p'); const r = await ev(() => { const s = getComputedStyle(document.documentElement), m = s.getPropertyValue('--muted').trim(), hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+      const L = a => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(a[0]) + .7152 * f(a[1]) + .0722 * f(a[2]); };
+      return ['--bg', '--soft', '--card', '--gold-soft'].map(k => { const l1 = L(hx(m)), l2 = L(hx(s.getPropertyValue(k).trim())); return +((Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05)).toFixed(2); }); });
+    await c.close(); return assert(r.every(x => x >= 4.5), JSON.stringify(r)); });
+  const latin = t => /[0-9]/.test(t.replace(/\s/g, ''));
+  await check(GC17, 'C17: السؤال ٥ والملخص وعرض الخطة بالأرقام الهندية و«٪» في العربي (٧:٠٠، ٨٥٪، ٣٠ سم)، وبالإنجليزي أرقام لاتينية و%', async () => {
+    const run = async lang => { const { c } = await hzOpen('#/talqin/p', { pre: { lang } }); for (const s of ['hello2', 'q1', 'q2', 'q3', 'q4', 'q5']) await hzClick('go', s);
+      await hzClick('pass', 90); const q5 = await hzTxt('.hz'); await hzClick('go', 'sum'); const sum = await hzTxt('.hz'); await hzClick('start'); await wait(300);
+      await ev(() => document.querySelector('[data-a=plan]').click()); await wait(200); const plan = await hzTxt('.hz-panel'); await c.close(); return { q5, sum, plan }; };
+    const a = await run('ar'), e = await run('en');
+    return assert(/٧:٠٠/.test(a.q5) && /٩٠٪/.test(a.q5) && /٨٥٪/.test(a.q5) && !latin(a.q5) && !latin(a.sum) && !latin(a.plan) && /٩٠٪/.test(a.plan) && /7:00/.test(e.q5) && /90%/.test(e.q5) && !/[٠-٩]/.test(e.q5 + e.sum + e.plan), JSON.stringify([a.q5.slice(0, 400), a.plan.slice(0, 300), e.q5.slice(0, 300)])); });
+  await check(GC17, 'C17: عدّ المعدود (arCount): يوم / يومين / ٣ أيام / ١٥ يومًا، وعلامة / علامتان / ٧ علامات / ١١ علامة، وسطر المراجعة «منذ يومين · كل يوم»', async () => {
+    const { c } = await hzOpen('#/hifzlog', { pre: { hzSched: { s112: { r: dS(2), iv: 1, lp: 0 }, s113: { r: dS(15), iv: 3, lp: 0 } } } });
+    const f = await ev(() => { const D = ['يوم', 'يومين', 'أيام', 'يومًا']; return [1, 2, 3, 10, 11, 15, 100].map(n => 'منذ ' + arCount(n, D)).concat([1, 2, 7, 11].map(n => arCount(n, ['علامة واحدة', 'علامتان', 'علامات', 'علامة']))); });
+    const rows = await ev(() => [...document.querySelectorAll('.hl-due small')].map(s => s.innerText.replace(/\s+/g, ' '))); await c.close();
+    const E = await hzOpen('#/hifzlog', { pre: { lang: 'en', hzSched: { s112: { r: dS(2), iv: 1, lp: 0 }, s113: { r: dS(1), iv: 1, lp: 0 } } } }); const er = await ev(() => [...document.querySelectorAll('.hl-due small')].map(s => s.innerText.replace(/\s+/g, ' '))); await E.c.close();
+    return assert(f.join('|') === 'منذ يوم|منذ يومين|منذ ٣ أيام|منذ ١٠ أيام|منذ ١١ يومًا|منذ ١٥ يومًا|منذ ١٠٠ يومًا|علامة واحدة|علامتان|٧ علامات|١١ علامة'
+      && rows.some(r => /آخر مراجعة منذ يومين · كل يوم/.test(r)) && rows.some(r => /آخر مراجعة منذ ١٥ يومًا · كل ٣ أيام/.test(r)) && !rows.some(r => /من [٠-٩]+ يوم/.test(r))
+      && er.some(r => /Last review 2 days ago · every day/.test(r)) && er.some(r => /Last review 1 day ago · every day/.test(r)) && !er.some(r => /[؀-ۿ]/.test(r)), JSON.stringify([f, rows, er])); });
+  await check(GC17, 'C17: بطاقة الختمة وسطر «آخر اختبار» مترجمين للإنجليزي (مفيش عربي)', async () => {
+    const { c } = await hzOpen('#/', { pre: { lang: 'en', marks: [{ s: 2, a: 1, n: 'x' }, { s: 2, a: 5, n: 'y' }], lastTest: { n: 't', r: ['5:12', '82:19'], d: '2026-12-01', k: 'm', sc: 82, ay: 10, miss: [] } } });
+    const k = await ev(() => (document.querySelector('#kCard small') || {}).innerText || ''); await go('#/hifzlog', 700); const lt = await hzTxt('.tc-last b'); await c.close();
+    return assert(/^Start a khatma plan · 2 bookmarks$/.test(k) && /^Last test: Al-Ma'idah 12 – Al-Infitar 19 · 82%$/.test(lt), JSON.stringify([k, lt])); });
+  await check(GC17, 'C17: عنوان التلقين بالإنجليزي «Talqin» ومش مقطوع، و«المجلس» = Session مش «The circle»', async () => {
+    const { c } = await hzOpen('#/talqin/112', { pre: { lang: 'en' } }); const t = await ev(() => { const e = document.getElementById('title'); return [e.innerText.trim(), e.scrollWidth <= e.clientWidth + 1]; });
+    await go('#/talqin/p', 700); const h2 = await ev(() => document.getElementById('title').innerText.trim()); await c.close();
+    return assert(t[0] === 'Talqin' && t[1] && h2 === 'Session', JSON.stringify([t, h2])); });
+  await check(GC17, 'C17: قفزة البرنامج ?a=4:1 للتلقين على المصحف: ما تفتحش قائمة الآية، والآية (وعنوان السورة) تحت الهيدر وشريط المجلس ٥٤px', async () => {
+    const { c } = await hzPlan({ from: '4:1', top: { on: 'p' } }); await hzGoSt('tq'); await wait(1500);
+    const r = await ev(() => { const ab = document.querySelector('.ayah-box'), bar = document.querySelector('.bar'), hb = document.getElementById('hzPgBar'), pb = ab && ab.parentNode.getBoundingClientRect();
+      return { h: location.hash, menu: !!document.getElementById('ayahBar'), hb: hb && hb.getBoundingClientRect().height, under: bar.getBoundingClientRect().bottom, top: ab && ab.getBoundingClientRect().top, boxTop: pb && pb.top, boxH: pb && pb.height }; });
+    await c.close();
+    return assert(/^#\/p\/77\?a=4:1$/.test(r.h) && !r.menu && r.hb === 54 && r.top >= r.under + r.boxH * 0.1 - 1, JSON.stringify(r)); });
+  await check(GC17, 'C17: قائمة الآية العادية (?a= من بحث) لسه بتفتح، وزر الميكروفون العايم بيختفي وهي مفتوحة', async () => {
+    const { c } = await hzOpen('#/p/77?a=4:1'); await wait(800);
+    const r = await ev(() => ({ menu: !!document.getElementById('ayahBar'), mic: getComputedStyle(document.getElementById('rdMic')).display })); await ev(() => document.querySelector('#ayahBar [data-c=x]').click()); await wait(200);
+    const r2 = await ev(() => ({ menu: !!document.getElementById('ayahBar'), mic: getComputedStyle(document.getElementById('rdMic')).display })); await c.close();
+    return assert(r.menu && r.mic === 'none' && !r2.menu && r2.mic !== 'none', JSON.stringify([r, r2])); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات', () => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));
