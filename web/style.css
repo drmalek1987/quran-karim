@@ -1585,18 +1585,19 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 :root { --st-gate: #b4531f; --st-tq: #1b6a8a; --st-rec: #5b3f9a; --st-rev: #1f7a4d; --st-mut: #9a3a63; --st-ink: #ffffff; }
 :root[data-theme="dark"] { --st-gate: #e8995f; --st-tq: #5ec0e0; --st-rec: #b79cf0; --st-rev: #6fcf9a; --st-mut: #ef8fb5; --st-ink: #0b0f17; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --st-gate: #e8995f; --st-tq: #5ec0e0; --st-rec: #b79cf0; --st-rev: #6fcf9a; --st-mut: #ef8fb5; --st-ink: #0b0f17; } }
-.hz-st { --tc: var(--accent); min-height: 56px; padding: 12px 14px; border-radius: 18px; border-inline-start: 6px solid var(--tc); }
+.hz-st { --tc: var(--accent); position: relative; overflow: hidden; min-height: 56px; padding: 12px 14px; padding-inline-start: 20px; border-radius: 18px; }
+.hz-st::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 6px; background: var(--tc); }   /* the type band, on the start edge (right in RTL), clipped by the rounded corners */
 .hz-st.t-gate { --tc: var(--st-gate); } .hz-st.t-tq { --tc: var(--st-tq); } .hz-st.t-rec { --tc: var(--st-rec); } .hz-st.t-rev { --tc: var(--st-rev); } .hz-st.t-mut { --tc: var(--st-mut); }
 .hz-st .hz-ico { inline-size: 34px; block-size: 34px; background: var(--tc); color: var(--st-ink); }
 .hz-st .hz-ico svg { inline-size: 18px; block-size: 18px; }
 .hz-st .hz-tag, .hz-st .hz-why { padding-inline-start: 44px; }
 .hz-st .hz-go { margin-inline-start: 44px; }
-.hz-st.locked { border-inline-start-color: var(--line); }
+.hz-st.locked::before { background: var(--line); }
 .hz-st.locked .hz-ico { background: var(--soft); color: var(--muted); }
 .hz-st.done { border-color: var(--tc); }
 .hz-st.done .hz-ico { background: var(--tc); color: var(--st-ink); }
 .hz-st.skipped, .hz-st.skipped .hz-ico { --tc: var(--muted); }
-.hz-st.cur { background: var(--pattern), var(--grad); color: var(--accent-ink); border-color: transparent; border-inline-start: 6px solid var(--tc); box-shadow: 0 8px 22px rgba(30, 58, 95, .3); }
+.hz-st.cur { background: var(--pattern), var(--grad); color: var(--accent-ink); border-color: transparent; box-shadow: 0 8px 22px rgba(30, 58, 95, .3); }
 .hz-st.cur .hz-ico { background: #fff; color: #122540; }
 .hz-st.cur .hz-tag, .hz-st.cur .hz-why, .hz-st.cur .hz-why b { color: var(--accent-ink); }
 .hz-st.cur .hz-go { background: #fff; color: #122540; }

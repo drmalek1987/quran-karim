@@ -6749,7 +6749,7 @@
       '<div class="ht-ibs tq-btns" id="tqBtns"></div>' +
       '<button class="continue" id="htFix" hidden>' + ic("check") + " قرأت بشكل صحيح</button>" +
       '<p class="ht-res" id="tqRes"></p>');
-    var T = document.getElementById("tqText"), B = document.getElementById("tqBtns"), H = document.getElementById("tqHint"), missed = 0, done = false;
+    var T = document.getElementById("tqText"), B = document.getElementById("tqBtns"), H = document.getElementById("tqHint"), missed = 0, done = false, heardN = 0;
     var ws = [].slice.call(T.querySelectorAll(".ht-w"));
     function listen() { player.playRange(s, a, b, N, function () { if (document.body.contains(T) && step === 1) go(2); }); }
     function go(k) {
@@ -6863,6 +6863,7 @@
     function finish() {
       if (done) return; done = true; htvOff();
       if (strict) return finishStrict();
+      heardN = ws.filter(function (e) { return e.classList.contains("shown") && e.classList.contains("ok"); }).length;   // C19b: heard by the voice before «انتهيت»; the rest is auto-filled below
       ws.forEach(function (b) { if (!b.classList.contains("shown")) b.classList.add("shown", "ok"); });
       showRes(ws.length, function (z) { return !T.querySelector('.ht-w.miss[data-a="' + z + '"]'); });
     }
@@ -6879,7 +6880,7 @@
       var ad = document.getElementById("tqAdd");
       if (ad) ad.onclick = function () { opt.add(marks, sc); ad.outerHTML = '<p class="hint tq-added" role="status">' + (window.LANG === "en" ? "These ayahs have been added to your review; they will come up when due." : "أُضيفت هذه الآيات إلى مراجعتك، وستأتيك في موعدها.") + "</p>"; };
       if (opt.onResult) opt.onResult(sc, document.getElementById("tqRes"));
-      if (opt.onFinish) opt.onFinish({ score: sc, missed: missed, n: n, right: n - missed, s: s, a: a, b: b, marks: marks });
+      if (opt.onFinish) opt.onFinish({ score: sc, missed: missed, n: n, right: n - missed, heard: heardN, s: s, a: a, b: b, marks: marks });
     }
     function htvOff() { if (!htv.on) return; htv.on = false; Mic.stop(); var m = document.getElementById("tqMic"); if (m) { m.classList.remove("rec"); m.innerHTML = ic("mic") + " سمّع بالصوت"; } }
     // the hifz test's voice path (window.onRecite › htv): the same matcher, verdict colours, «أنا قريت صح» and donation
@@ -6909,7 +6910,7 @@
     // fix = {r, st} what «قرأت بشكل صحيح» changes (null: no objection). It goes the same way as the voice's verdict: opt.onFinish(r, fx), then opt.onObject(fix.r).
     function ext(r, fix, st) {
       if (!strict) {   // C12c: the simple tool's piece was recited on the page: the same result block finish() builds (the words 1 right, 0 forgotten)
-        go(3); done = true; missed = r.missed;
+        go(3); done = true; missed = r.missed; heardN = r.right;   // recited on the page: by voice
         if (st && st.length === ws.length) ws.forEach(function (e, i) { e.classList.add("shown", st[i] ? "ok" : "miss"); });
         ws.forEach(function (e) { if (!e.classList.contains("shown")) e.classList.add("shown", "ok"); });
         return showRes(r.n, function (z) { return !!r.marks[s + ":" + z]; });
@@ -7777,6 +7778,10 @@
     z.tres = z.tres || []; z.tres[z.pi] = r;
     for (i = 0; i < z.pc.length; i++) if (!z.tres[i]) return;   // the other pieces come first; one score for the whole portion
     A = hzAcc(z.tres);
+    // C19b: only the words the voice heard count towards closing the recitation (auto-filled by «انتهيت» and hint-revealed words do not), and only with the mic + model ready
+    var hn = 0, nn = 0; z.tres.forEach(function (x) { hn += x.heard || 0; nn += x.n; });
+    if (hzVoice() !== null) return;
+    A.p = nn ? Math.round(hn * 100 / nn) : 0;
     o = HZP.talqinPass(p0, hzTodayN(), A.p);
     if (o.events.indexOf("pass") < 0) return;
     save("hzProg", o.prog); hzPendSet("rec", A, hzRecMs()); hzPendFlush();
@@ -8290,7 +8295,7 @@
   }
   var HZ_STY = { "البوابة": "t-gate", "الورد الجديد: تلقين": "t-tq", "تسميع الورد": "t-rec", "المراجعة": "t-rev", "المتشابهات": "t-mut" };   // C19 (Q9): the tile colour per station type
   function hzDayLine(p, rg, t0) {   // C19 (Q8): «اليوم ١٢ · ٤٠٪», the one progress line under the title; it opens the plan panel
-    var d = Math.max(1, t0 - HZP.toDay(p.start) + 1), t = hzEn() ? "Day " + d + " · " + rg.pct + "%" : "اليوم " + ar(d) + " · " + ar(rg.pct) + "٪";
+    var d = Math.max(1, t0 - HZP.toDay(p.start) + 1), t = hzEn() ? "Day " + d + " — " + rg.pct + "% done" : "اليوم " + ar(d) + " — أنجزتَ " + ar(rg.pct) + "٪";   // no «·» next to a digit: the Arabic-Indic zero is a dot itself
     return '<button type="button" class="hz-prog" data-a="plan" aria-expanded="' + hzPlanOpen + '">' + t + "</button>";
   }
   function hzHome(p) {
