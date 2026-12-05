@@ -1585,7 +1585,7 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - Resume: new session from plans/hifz-resume-phase4.md; 5.45 push / builds release / AAB still on the owner's explicit OK.
 - 2026-12-05 owner OK: pushed chore/backlog-cleanup 88c11d7..b519707. APK upload to drmalek1987/quran-karim-builds stopped mid-way (owner had to shut the laptop): release v5.45 exists WITHOUT the asset.
 - 2026-12-05 APK uploaded: v5.45 on drmalek1987/quran-karim-builds published (was a draft), asset 70233667 bytes, md5 72152b48…, signer 7d8b31d2.
-- Resume: phase 4 (5.46) in a new session from plans/hifz-resume-phase4.md (start at C17). Play AAB of 5.45 still needs the owner OK.
+- Resume: phase 4 (5.46) in a new session from plans/hifz-resume-phase4.md (start at C17). Owner 2026-12-05: no Play AAB for 5.45; the next Play upload is 5.46.
 
 ## 2026-12-05 Phase 4 (5.46) — session from plans/hifz-resume-phase4.md
 - APK asset upload for v5.45 blocked by the permission classifier in this session; waits for the owner's OK in chat.
