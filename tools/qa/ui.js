@@ -2972,7 +2972,7 @@ async function fresh(ctx, vp) {
     // a day later: the saved day is yesterday's
     await ev(() => { const pr = JSON.parse(localStorage.getItem('q.hzProg')), y = HZP.fromDay(HZP.toDay(pr.day.d) - 1); pr.day.d = y; pr.w.d = y; pr.att = y; localStorage.setItem('q.hzProg', JSON.stringify(pr)); });
     await p.reload(); await wait(900); const n3 = await hzMet(); const pr3 = await hzProg(); await c.close();
-    return assert(d0 === 1 && /^٠ من [٠-٩٫]+ وجهًا · الختم/.test(n0) && /^٠ من [٠-٩٫]+ وجهًا/.test(n1) && /^٠٫٢ من [٠-٩٫]+ وجهًا/.test(n2) && /^٠٫٢ من [٠-٩٫]+ وجهًا/.test(n3) && pr3.nPass === 1, JSON.stringify([n0, n1, n2, n3])); });
+    return assert(d0 === 1 && /^٠ من [٠-٩٫]+ وجهًا$/.test(n0) && /^٠ من [٠-٩٫]+ وجهًا/.test(n1) && /^٠٫٢ من [٠-٩٫]+ وجهًا/.test(n2) && /^٠٫٢ من [٠-٩٫]+ وجهًا/.test(n3) && pr3.nPass === 1, JSON.stringify([n0, n1, n2, n3])); });
   await check(GH, 'C5: الاعتراض على جزء مش الأخير في «تسميع الورد»: بيتحسب من الحد ٢ (hzProg.fix)، ونتيجة الجزء بتتبدّل، والزر بيختفي لما يخلص', async () => {
     const { c } = await hzPlan({ tq: 1, from: '113:1', ward: 1, top: { pass: 95 } }); await p.click('.hz-go[data-v=rec]'); await wait(300);
     const w1 = await hzWords(113, 1, 5), w2 = await hzWords(114, 1, 6), bad = (w, ...i) => w.map((x, k) => i.includes(k) ? 'زززز' : x);
@@ -3232,7 +3232,7 @@ async function fresh(ctx, vp) {
     await hzClick('fast', 1); const f1 = await ev(() => document.querySelector('[data-a=fast]').getAttribute('aria-pressed')); const pr = await hzProg(); await A.c.close();
     const B = await hzPlan({ ward: 1, from: '112:1', top: { nMaj: 1 } }); await hzClick('menu'); await hzClick('editplan'); const f2 = await ev(() => !document.querySelector('[data-a=fast]')); const dbt = await ev(() => !document.querySelector('.hz-debt')); await B.c.close();
     const C = await hzPlan({ ward: 1, from: '108:1', pre: { hzSched: OVER } }); await hzClick('menu'); await hzClick('editplan'); const f3 = await ev(() => !document.querySelector('[data-a=fast]')); await C.c.close();   // no majlis held yet: the engine refuses it
-    return assert(/^٠ من [٠-٩٫]+ وجهًا · الختم /.test(met) && old && debt === 'دَين المراجعة ٧' && /^المجلس نحو [٠-٩]+ /.test(mins) && /^لماذا؟ أتقن مراجعة اليوم فيُفتح لك ربع وجه جديد\./.test(why) && ex0 === 'false' && items === 'إيقاف البرنامج مؤقتًا|تعديل الخطة|تعديل المقدار|إنهاء الخطة' && pz
+    return assert(/^٠ من [٠-٩٫]+ وجهًا$/.test(met) && old && debt === 'دَين المراجعة ٧' && /^المجلس نحو [٠-٩]+ /.test(mins) && /^لماذا؟ أتقن مراجعة اليوم فيُفتح لك ربع وجه جديد\./.test(why) && ex0 === 'false' && items === 'إيقاف البرنامج مؤقتًا|تعديل الخطة|تعديل المقدار|إنهاء الخطة' && pz
       && /تعديل الخطة/.test(qc) && f0 === 'أسرع: ضاعِف المراجعة حتى يُسدَّد:false' && f1 === 'true' && pr.fast === 1 && f2 && dbt && f3, JSON.stringify([hd, met, debt, mins, why, ex0, items, pz, qc, f0, f1, pr.fast, f2, dbt, f3])); });
   await check(GH, 'C12ب: «الجديد يتنفس»: سطر التصغير مع «لماذا؟» وتاريخ الختم الجديد، «أكمل» بيشيله، والصعود بسطره، ونهاية مجلس فيه رسوب مراجعة بتكتبه', async () => {
     const A = await hzPlan({ ward: 0.5, from: '112:1', top: { stp: 1, sn: { k: 'd', r: 'o' } } }); const a = await hzTxt('.hz-step'); await hzClick('sndone'); const p1 = await hzProg(); const gone = await ev(() => !document.querySelector('.hz-step')); await A.c.close();
@@ -3309,7 +3309,7 @@ async function fresh(ctx, vp) {
     const B = await hzPlan({ ward: 1, from: '108:1', pre: { hzSched: OVER, lang: 'en' }, top: { nMaj: 1, stp: 1, sn: { k: 'd', r: 'f' } }, w: 360, h: 760 }); await seen('inst'); const mt = await hzMet(); await hzClick('menu'); await seen('menu'); const ht = await hzTxt('.hz-hdr'); await hzClick('editplan'); await seen('edit'); await B.c.close();
     const G = await hzPlan({ ward: 1, from: '78:1', top: ABS(2), pre: { lang: 'en' }, w: 360, h: 760 }); await seen('gate'); const gt = await hzTxtAll(); await hzGoSt('gate'); await seen('gate-st'); await p.click('#tqRemind'); await seen('gate-remind'); const rq = await hzTxt('.hz-req'); await G.c.close();
     const R = await hzPlan({ tq: 1, ward: 1, from: '113:1', pre: { lang: 'en' }, w: 360, h: 760 }); await hzGoSt('rec'); for (let i = 0; i < 3; i++) { await p.click('#tqRemind'); await wait(150); } await wait(400); await seen('rec-end'); const rm = await hzTxt('#hzMsg'); await R.c.close();
-    return assert(!bad.length && sw.every(x => x <= 0) && /You have earlier memorisation in the app: 3 ajza'\./.test(at) && /Shall we review it together in your sessions\?/.test(at) && /^[\d.]+ of [\d.]+ pages · Completion/.test(mt) && /Review backlog 7/.test(ht)
+    return assert(!bad.length && sw.every(x => x <= 0) && /You have earlier memorisation in the app: 3 ajza'\./.test(at) && /Shall we review it together in your sessions\?/.test(at) && /^[\d.]+ of [\d.]+ pages$/.test(mt) && /Review backlog 7/.test(ht)
       && /Before new memorisation, recite three passages you have memorised\. 85% opens today's portion\./.test(gt) && /I had an excuse/.test(gt) && /^Surah .+/.test(rq) && /Page \d+/.test(rq) && /Read the portion again\./.test(rm) && /Read the portion/.test(rm), JSON.stringify([bad, sw, at.slice(0, 120), ht, rq, rm])); });
   // ================= برنامج الحفظ #32 (C12b): المحطات على صفحة المصحف (المفتاح، الشريط الثابت، الرجوع، «أكمل المقطع»، وصول النتيجة للمحطة) =================
   const pgBar = () => hzTxt('#hzPgBar');
@@ -3553,9 +3553,9 @@ async function fresh(ctx, vp) {
     return assert(rv === H1 && gt === H1 && /^سمّع الورد من حفظك بالميكروفون/.test(rc), JSON.stringify([rv, gt, rc])); });
   await check(GH, 'C7: الإجازة: البيت يعرض سطر الإجازة بدل «الختم المتوقع»، وعند الرجوع من الإجازة يرجع تاريخ الختم', async () => {
     const { c } = await hzPlan({ top: { st: 'pause', pause: { from: dS(1), to: dS(-6), gate: 0, reason: 'manual', len: 7 } } }); const a = await hzTxt('.hz-t');
-    const D0 = await hzPlan({}); const b = await hzMet(); await D0.c.close(); await c.close();
+    const D0 = await hzPlan({}); await hzMet(); const b = await hzTxt('#hzPlan .hz-big'); await D0.c.close(); await c.close();
     const Q2 = await hzPlan({ top: ABS(9) }); const ap = await hzTxt('.hz-t'); await Q2.c.close();
-    return assert(/في إجازة حتى/.test(a) && !/الختم المتوقع/.test(a) && /الختم /.test(b) && /الخطة موقوفة حاليًا/.test(ap) && !/الختم المتوقع/.test(ap), JSON.stringify([a, b, ap])); });
+    return assert(/في إجازة حتى/.test(a) && !/الختم المتوقع/.test(a) && /الختم المتوقع /.test(b) && /الخطة موقوفة حاليًا/.test(ap) && !/الختم المتوقع/.test(ap), JSON.stringify([a, b, ap])); });
   await check(GH, 'C7: بالإنجليزي وعرض ٣٦٠px: مجلس منتهي (جملة + حلقة + وسام) وشاشة الاكتمال وتعديل المقدار من غير عربي ومن غير تمرير أفقي', async () => {
     const bad = [], sw = [], seen = async n => { const t = await ev(() => [...document.querySelectorAll('.hz *, .reward-pop *')].filter(e => !e.closest('.tq-text') && !e.closest('.ay-text') && !e.children.length).map(e => e.innerText).join(' | ')); const m = t.match(/[؀-ۿ][^\n]*/g); if (m) bad.push(n + ': ' + m.join(' | ')); sw.push([n, await ev(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)]); };
     const A = await hzPlan({ tq: 1, wd: WOK, s: [0, 0, 1, 0], pre: { lang: 'en', rewards: { days: {}, khatmas: 0, got: [] } }, w: 360, h: 760 }); await hzGoSt('mut'); await wait(200); await seen('badge'); const pop = await hzPop(); await p.click('[data-a=stback]'); await wait(500); await seen('done'); await hzMet(); const t1 = await hzTxtAll(); await A.c.close();
@@ -3939,12 +3939,12 @@ async function fresh(ctx, vp) {
         return { t: t && t.textContent, fs: cs && cs.fontSize, fw: cs && cs.fontWeight, mHdr: !!document.querySelector('.hz-hdr .hz-metric'), mAny: !!document.querySelector('.hz-metric'), ctl: pr.getAttribute('aria-controls'), chev: !!pr.querySelector('svg.hz-chev'), pct: bar && Math.round(bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width * 100), bh: bar && bar.parentElement.getBoundingClientRect().height, ta: getComputedStyle(pr.querySelector('.hz-pt')).textAlign, tx: pr.innerText.trim() }; });
       await hzClick('plan');
       const b = await ev(() => { const pr = document.querySelector('.hz-prog'), pn = document.getElementById('hzPlan'), m = pn && pn.querySelector('.hz-metric'), r1 = pr.getBoundingClientRect(), r2 = pn && pn.getBoundingClientRect(), ch = pr.querySelector('.hz-chev');
-        return { id: !!pn, inSide: !!pn && !!pn.closest('.hz-side'), gap: r2 && Math.round(r2.top - r1.bottom), m: m && m.textContent, first: pn && pn.firstElementChild === m, rot: getComputedStyle(ch).transform, sw: document.documentElement.scrollWidth <= innerWidth }; });
+        return { id: !!pn, inSide: !!pn && !!pn.closest('.hz-side'), gap: r2 && Math.round(r2.top - r1.bottom), m: m && m.textContent, pt: pn && pn.innerText, first: pn && pn.firstElementChild === m, rot: getComputedStyle(ch).transform, sw: document.documentElement.scrollWidth <= innerWidth }; });
       out.push([lang, a, b]); await A.c.close();
     }
     const [ar, en] = out; const okM = o => o[2].m && o[2].first && o[2].id && o[2].inSide && o[2].gap >= 0 && o[2].gap <= 120 && o[2].sw && o[2].rot !== 'none';
     const okA = o => o[1].t && o[1].fs === '18px' && +o[1].fw >= 700 && !o[1].mHdr && o[1].ctl === 'hzPlan' && o[1].chev && o[1].bh === 3 && o[1].ta === 'start' && Math.abs(o[1].pct - +(o[1].tx.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+/g) || [0]).slice(-1)[0]) <= 2;
-    return assert(okM(ar) && okM(en) && okA(ar) && okA(en) && /الختم/.test(ar[2].m) && /Completion/.test(en[2].m) && /\d/.test(en[1].t) === false, JSON.stringify(out)); });
+    return assert(okM(ar) && okM(en) && okA(ar) && okA(en) && !/الختم/.test(ar[2].m) && !/Completion/i.test(en[2].m) && (ar[2].pt.match(/الختم/g) || []).length === 1 && (en[2].pt.match(/completion/gi) || []).length === 1 && /\d/.test(en[1].t) === false, JSON.stringify(out)); });
   await check(GC19, 'C19c: لوحة الخطة تبقى في العمود الجانبي تحت سطر التقدّم على ٧٦٨px وما فوق (على بُعد ≤ ١٢٠px)', async () => {
     const A = await hzPlan({ w: 1024, h: 800 }); await hzClick('plan');
     const r = await ev(() => { const pr = document.querySelector('.hz-prog').getBoundingClientRect(), pn = document.getElementById('hzPlan').getBoundingClientRect(), sd = document.querySelector('.hz-side').getBoundingClientRect(), mn = document.querySelector('.hz-main').getBoundingClientRect(); return { gap: Math.round(pn.top - pr.bottom), inside: pn.left >= sd.left - 1 && pn.right <= sd.right + 1, notMain: pn.right <= mn.left + 1 || pn.left >= mn.right - 1 }; }); await A.c.close();

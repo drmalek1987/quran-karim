@@ -8344,7 +8344,7 @@
     if (gk) { s1 = st("locked", HZ_IC.lock, "الورد الجديد: تلقين", gl); s2 = st("locked", HZ_IC.lock, "تسميع الورد", gl); }
     var rg = hzRing(p, known), hzTl = hzTail(D, today, W, live, stb, st, mins), pnl = "";
     if (hzPlanOpen) {
-      pnl += '<div class="hz-panel" id="hzPlan">' + (p.cur && p.st === "on" ? '<p class="hz-metric">' + hzMetric(rg) + (hzEn() ? " · Completion " : " · الختم ") + hzFmt(end) + "</p>" : "") + '<p class="hz-big">' + hzPlanLine(hzLabel(r.from, r.to), p.ward, p.days.length, end) + "</p>" +
+      pnl += '<div class="hz-panel" id="hzPlan">' + (p.cur && p.st === "on" ? '<p class="hz-metric">' + hzMetric(rg) + "</p>" : "") + '<p class="hz-big">' + hzPlanLine(hzLabel(r.from, r.to), p.ward, p.days.length, end) + "</p>" +
         '<p class="hz-mute">' + p.days.map(function (d) { return hzEn() ? HZ_WDE[d] : HZ_WD[d]; }).join(hzEn() ? ", " : "، ") + "</p>" +
         '<p class="hz-mute"><span>' + (p.rem === "none" ? "بلا تذكير" : p.rem === "07" ? ar("7:00") : "بعد الفجر بساعة") + "</span> · <span>نسبة الإتقان " + ar(p.pass) + "٪</span></p>";
       if (p.pend) {   // C6: an edit waits for the next majlis
