@@ -1661,3 +1661,5 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - 5.46 installed on bee81250 by adb install -r (call state idle, no taps): versionCode 94 / 5.46.
 - Backup for the next session: plans/session-prompt-547.md («اقرا plans/session-prompt-547.md ونفّذه»).
 - Resume (NEW SESSION): plans/session-prompt-547.md — phone test 5.46, merge release/5.46 into chore, then the 5.47 plan (round 7) for the owner's OK.
+- 2026-12-06 (session 547): rules restated; release/5.46 merged into chore/backlog-cleanup (685e1e6, QA files regenerated, registry OK, not pushed). Goal check: plan serves hifz retention for the near-complete app. 5.47 plan written: plans/plan-547.md + doc section; 3 owner questions (mastery level, diagnostic sample size, default sard before diagnostic). Phone test of 5.46 still needs the owner to unlock bee81250.
+- Resume: owner approves plan-547 in the doc (answers 3 questions) -> C24 (sard engine in hzprog.js with tests), reasoning result in doc first. No code before OK.
