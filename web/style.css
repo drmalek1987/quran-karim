@@ -29,6 +29,7 @@
   --hl: #f3ecc8;
   --grad: linear-gradient(135deg, #122540 0%, #1e3a5f 55%, #2b5283 100%);
   --shadow: 0 1px 2px rgba(15, 45, 35, .05), 0 6px 20px rgba(15, 45, 35, .07);
+  --lift-rgb: 30 58 95; --bar-rgb: 8 50 38;   /* colour of the lifted buttons' and the top bar's shadow; dark mode makes it neutral */
   --shadow-lg: 0 10px 40px rgba(10, 40, 30, .22);
   --quran-size: 28px;
   /* 8-point star lattice drawn faintly over the green surfaces */
@@ -40,6 +41,7 @@
   --accent: #6b9bd8; --soft: #16233a; --gold: #d6b15e; --gold-soft: #2c2716; --hl: #3a3420;
   --grad: linear-gradient(135deg, #0f1e35 0%, #1e3a5f 60%, #2b5283 100%);
   --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .3);
+  --lift-rgb: 0 0 0; --bar-rgb: 0 0 0;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -48,6 +50,7 @@
     --accent: #6b9bd8; --soft: #16233a; --gold: #d6b15e; --gold-soft: #2c2716; --hl: #3a3420;
     --grad: linear-gradient(135deg, #0f1e35 0%, #1e3a5f 60%, #2b5283 100%);
     --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .3);
+    --lift-rgb: 0 0 0; --bar-rgb: 0 0 0;
   }
 }
 
@@ -69,7 +72,7 @@ button:active { transform: scale(.97); }
   display: flex; align-items: center; gap: 0;
   padding: 0 6px; padding-top: env(safe-area-inset-top, 0px);   /* B3: slimmer bar (48px); the 48px buttons fill its height */
   background: var(--pattern), var(--grad); color: var(--accent-ink);
-  box-shadow: 0 4px 18px rgba(8, 50, 38, .18);
+  box-shadow: 0 4px 18px rgb(var(--bar-rgb) / .18);
 }
 .bar h1 { flex: 1; min-width: 0; margin: 0 6px; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icon-btn {
@@ -90,7 +93,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 16px 48px; }
 .tabs button {
   flex: 1; padding: 9px; border-radius: 12px; border: 0; background: none; cursor: pointer; font-weight: 600; color: var(--muted);
 }
-.tabs button.on { background: var(--grad); color: var(--accent-ink); box-shadow: 0 4px 12px rgba(30, 58, 95, .3); }
+.tabs button.on { background: var(--grad); color: var(--accent-ink); box-shadow: 0 4px 12px rgb(var(--lift-rgb) / .3); }
 
 .input {
   width: 100%; padding: 13px 16px; font-size: 16px; font-family: inherit; border-radius: 16px;
@@ -193,7 +196,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 16px 48px; }
 .row input[type=range] { flex: 1; accent-color: var(--accent); }
 .seg { display: flex; gap: 2px; padding: 3px; background: var(--bg); border-radius: 12px; }
 .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted); }
-.seg button.on { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 8px rgba(30, 58, 95, .3); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 8px rgb(var(--lift-rgb) / .3); }
 /* The reading choices (three editions and text) take their own line under the label, wrapping on narrow phones. */
 /* Each big settings section opens with a tinted band, so the groups stand apart. */
 .set-group { font-size: 15px; font-weight: 700; color: var(--accent); margin: 22px 0 10px; padding: 9px 14px; border-radius: 12px;
@@ -204,7 +207,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 16px 48px; }
 .seg-wrap button { flex: 1 1 auto; }
 .about { color: var(--muted); font-size: 12.5px; line-height: 1.8; margin: 14px 4px; }
 .primary { width: 100%; padding: 14px; border: 0; border-radius: 16px; background: var(--grad); color: var(--accent-ink); cursor: pointer;
-  font-weight: 700; font-size: 16px; box-shadow: 0 8px 20px rgba(30, 58, 95, .3); }
+  font-weight: 700; font-size: 16px; box-shadow: 0 8px 20px rgb(var(--lift-rgb) / .3); }
 
 /* mushaf page view */
 /* full-bleed: the page may be wider than main on tablets */
@@ -256,7 +259,7 @@ mark { background: #ffe14d; color: #1d1a14; border-radius: 4px; padding: 0 1px; 
   border: 0; background: var(--card); box-shadow: var(--shadow); cursor: pointer; font-size: 14px; font-weight: 600; line-height: 1.4; }
 .tile-ic { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; color: #fff; }
 .tile-ic.sun { background: linear-gradient(135deg, #ffcf6b, #f39b2e); box-shadow: 0 6px 14px rgba(243, 155, 46, .35); }
-.tile-ic.qib { background: linear-gradient(135deg, #5b8fd6, #1e3a5f); box-shadow: 0 6px 14px rgba(30, 58, 95, .35); }
+.tile-ic.qib { background: linear-gradient(135deg, #5b8fd6, #1e3a5f); box-shadow: 0 6px 14px rgb(var(--lift-rgb) / .35); }
 
 /* azkar */
 .zikr { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 16px 16px 12px; margin: 0 0 12px;
@@ -274,7 +277,7 @@ mark { background: #ffe14d; color: #1d1a14; border-radius: 4px; padding: 0 1px; 
   color: var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; cursor: pointer; }
 .z-count b { font-size: 20px; }
 .z-count small { font-size: 11px; }
-.zikr.done .z-count { background: var(--grad); color: var(--accent-ink); box-shadow: 0 6px 14px rgba(30, 58, 95, .3); }
+.zikr.done .z-count { background: var(--grad); color: var(--accent-ink); box-shadow: 0 6px 14px rgb(var(--lift-rgb) / .3); }
 .z-progress { text-align: center; }
 .z-reset { text-align: center; margin-top: 6px; }
 
@@ -319,7 +322,7 @@ mark { background: #ffe14d; color: #1d1a14; border-radius: 4px; padding: 0 1px; 
 .ab-btns button[data-c="x"] { flex: none; width: 44px; background: var(--bg); color: var(--muted); }
 .ab-btns button[data-c="b"].on { background: var(--gold-soft, #f4e6c4); color: var(--gold); }   /* 5.43: this ayah is bookmarked */
 .ab-btns button[data-c="b"].on .ic { fill: currentColor; }
-.ab-btns button[data-c="f"] { flex-basis: 100%; background: var(--grad); color: #fff; font-size: 15px; box-shadow: 0 6px 16px rgba(30, 58, 95, .3); }
+.ab-btns button[data-c="f"] { flex-basis: 100%; background: var(--grad); color: #fff; font-size: 15px; box-shadow: 0 6px 16px rgb(var(--lift-rgb) / .3); }
 .ab-btns .ic { width: 17px; height: 17px; }
 body.has-bar main { padding-bottom: 190px; }
 .page-box { cursor: pointer; }
@@ -504,7 +507,7 @@ body.reading .quran, body.reading .basmala, body.reading .page-info { color: var
 .pl-btns { display: flex; align-items: center; gap: 4px; flex: none; }
 .pl-btns button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--soft); color: var(--accent); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .pl-btns button .ic { width: 17px; height: 17px; }
-.pl-btns .pl-main { width: 46px; height: 46px; background: var(--grad); color: #fff; box-shadow: 0 6px 16px rgba(30, 58, 95, .3); }
+.pl-btns .pl-main { width: 46px; height: 46px; background: var(--grad); color: #fff; box-shadow: 0 6px 16px rgb(var(--lift-rgb) / .3); }
 .pl-btns .pl-main .ic { width: 21px; height: 21px; }
 body.has-player main { padding-bottom: 96px; }
 body.has-player.has-bar .player { display: none; }
@@ -556,7 +559,7 @@ html.nospine .page-box.pg-r::after, html.nospine .page-box.pg-l::after { content
 .kh-own { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
 .kh-own .input { width: 90px; margin: 0; }
 .kh-main { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 13px; border: 0; border-radius: 16px;
-  background: var(--grad); color: #fff; font: inherit; font-size: 15.5px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px rgba(30, 58, 95, .3); }
+  background: var(--grad); color: #fff; font: inherit; font-size: 15.5px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px rgb(var(--lift-rgb) / .3); }
 .kh-main .ic { width: 19px; height: 19px; }
 .kh-card { background: var(--soft); border-radius: 16px; padding: 12px 14px; }
 .kh-card.done { display: flex; flex-direction: column; gap: 4px; text-align: center; }
@@ -738,7 +741,7 @@ html.en body { font-family: "Cairo", system-ui, sans-serif; }
 .ay-tr-btn.on { border-style: solid; }
 /* Listen to all the azkar. */
 .z-all { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 10px; padding: 12px; border: 0; border-radius: 16px;
-  background: var(--grad); color: #fff; font: 700 15px/1.4 inherit; cursor: pointer; box-shadow: 0 6px 16px rgba(30, 58, 95, .25); }
+  background: var(--grad); color: #fff; font: 700 15px/1.4 inherit; cursor: pointer; box-shadow: 0 6px 16px rgb(var(--lift-rgb) / .25); }
 .z-all .ic { width: 18px; height: 18px; }
 .z-all.on { background: var(--soft); color: var(--accent); box-shadow: none; }
 /* While listening, the stop button stays in view under the top bar. */
@@ -767,7 +770,7 @@ body.has-hifz.has-player .vbar { bottom: calc(var(--hzbar, 66px) + max(10px, env
 .tsb-ph button.on { background: var(--grad); color: var(--accent-ink); border-color: transparent; }
 .tsb-goal { justify-content: center; }
 .tsb-btn { position: relative; width: min(300px, 78vw); aspect-ratio: 1; border-radius: 50%; border: 0; background: var(--card); color: var(--accent);
-  box-shadow: 0 14px 34px rgba(30, 58, 95, .18); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  box-shadow: 0 14px 34px rgb(var(--lift-rgb) / .18); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
 .tsb-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .tsb-ring circle { fill: none; stroke-width: 5; stroke: var(--soft); }
@@ -794,7 +797,7 @@ body.has-hifz.has-player .vbar { bottom: calc(var(--hzbar, 66px) + max(10px, env
 /* prayer times & reminders */
 .tile-sub { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
 .pr { display: grid; gap: 12px; padding-top: 4px; }
-.pr-next { background: var(--grad); color: var(--accent-ink, #fff); border-radius: 22px; padding: 18px; text-align: center; display: grid; gap: 2px; box-shadow: 0 10px 24px rgba(30, 58, 95, .25); }
+.pr-next { background: var(--grad); color: var(--accent-ink, #fff); border-radius: 22px; padding: 18px; text-align: center; display: grid; gap: 2px; box-shadow: 0 10px 24px rgb(var(--lift-rgb) / .25); }
 .pr-next small { opacity: .85; }
 .pr-next b { font-size: 30px; }
 .pr-loc { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 13px; }
@@ -1471,12 +1474,12 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--soft); padding: 4px; border-radius: 14px; margin: 0 0 12px; }
 .ht.tq > .hz-seg { margin-top: 2px; }
 .hz-seg button { min-height: 44px; border: 0; border-radius: 11px; background: transparent; cursor: pointer; font: 700 15px/1.3 inherit; color: var(--muted); }
-.hz-seg button[aria-pressed="true"] { background: var(--grad); color: var(--accent-ink); box-shadow: 0 2px 8px rgba(30, 58, 95, .3); }
+.hz-seg button[aria-pressed="true"] { background: var(--grad); color: var(--accent-ink); box-shadow: 0 2px 8px rgb(var(--lift-rgb) / .3); }
 /* C12: question 3's three-way key (not .hz-seg: tqSwitchBind binds every .hz-seg button to the talqin / programme switch) */
 .hz-opt { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--soft); padding: 4px; border-radius: 14px; margin: 0 0 12px; }
 .hz-opt.three { grid-template-columns: 1fr 1fr 1fr; }
 .hz-opt button { min-height: 44px; border: 0; border-radius: 11px; background: transparent; cursor: pointer; font: 700 14px/1.3 inherit; color: var(--muted); padding: 0 4px; }
-.hz-opt button[aria-pressed="true"] { background: var(--grad); color: var(--accent-ink); box-shadow: 0 2px 8px rgba(30, 58, 95, .3); }
+.hz-opt button[aria-pressed="true"] { background: var(--grad); color: var(--accent-ink); box-shadow: 0 2px 8px rgb(var(--lift-rgb) / .3); }
 .hz-chip small { display: block; font-size: 11px; font-weight: 600; opacity: .8; }
 /* C12 part B: the adoption card, the why lines, the request card, the opening cue, «ذكِّرني», the ⋯ menu */
 .hz-adopt { margin: 10px 0; }
@@ -1618,7 +1621,7 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-st.done .hz-ico { background: var(--card); color: var(--tc); }
 .hz-st.done .hz-stt { border-color: var(--tc); color: var(--tc); }
 .hz-st.skipped, .hz-st.skipped .hz-ico { --tc: var(--muted); --tc-soft: var(--soft); }
-.hz-st.cur { background: var(--pattern), var(--grad); color: var(--accent-ink); border-color: transparent; box-shadow: 0 8px 22px rgba(30, 58, 95, .3); }
+.hz-st.cur { background: var(--pattern), var(--grad); color: var(--accent-ink); border-color: transparent; box-shadow: 0 8px 22px rgb(var(--lift-rgb) / .3); }
 .hz-st.cur .hz-ico { background: #fff; color: #122540; }   /* the current tile keeps the white disc with a navy icon, no state badge */
 .hz-st.cur .hz-tag, .hz-st.cur .hz-why, .hz-st.cur .hz-why b { color: var(--accent-ink); }
 .hz-st.cur .hz-go { background: #fff; color: #122540; }
