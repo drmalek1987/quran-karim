@@ -4690,7 +4690,7 @@
     save("hifzAyat", H);
     // Sprint 4 #51 / 5.31: each unit the session touched (a rub' unit or a short surah) is scheduled only if it tested >= 50% of the unit's ayat
     // (3 ayat must not postpone a whole quarter); its score = right / tested
-    var cn = {}, okn = {}, sch = false;
+    var cn = {}, okn = {}, sch = false, wkR = [];
     Object.keys(marks).forEach(function (k) { var x = k.split(":"), r = hzUnitOf(+x[0], +x[1]); cn[r] = (cn[r] || 0) + 1; if (marks[k]) okn[r] = (okn[r] || 0) + 1; });
     Object.keys(cn).forEach(function (k) {
       var u = hzUnit(k); if (!u || cn[k] * 2 < u.n) return;
@@ -4698,8 +4698,14 @@
       // C22: a unit the placement test brings in has no ledger entry, and a first score below 80 gives none: it still enters, due tomorrow
       if (!nx && !S[k] && o.seed && o.seed.indexOf(k) >= 0) nx = { r: t, iv: 1, res: sc0, lp: 1 };
       if (nx) { S[k] = nx; sch = true; }
+      wkR.push([k, sc0]);
     });
     if (sch) save("hzSched", S);
+    // C25: the programme's weak queue (HZP.weakResult): one load / save per hzRecord, after the ledger above; callers reload hzProg afterwards (hzPendFlush does)
+    if (wkR.length && window.HZP) {
+      var WP = load("hzProg", null), tp = t.split("-").map(Number), tn = Math.floor(Date.UTC(tp[0], tp[1] - 1, tp[2]) / 864e5);   // todayStr() is not zero-padded: the engine takes a day number
+      if (WP && WP.st === "on") { wkR.forEach(function (x) { WP = HZP.weakResult(WP, x[0], x[1], tn).prog; }); save("hzProg", WP); }
+    }
     Object.keys(ss).forEach(function (x) {
       var s = +x, sp = o.sp && o.sp[x] != null ? o.sp[x] : p;
       if (sp >= 80) { if (o.rev) hzSetRev(s, sp); else if (o.memo && o.memo(x)) hzSetMemo(s, sp); }
@@ -7631,7 +7637,7 @@
     p = HZP.migrate(p0);
     var t0 = hzTodayN(), ds = HZP.fromDay(t0), debt = 0, o, q;
     if (p.day && p.day.d === ds && p.day.debt != null) debt = p.day.debt;
-    else { try { debt = HZP.scopeDebt(p, hzDueScope()); } catch (e) {} }
+    else { try { debt = HZP.scopeDebt(p, hzWeakDebtScope(p)); } catch (e) {} }
     o = HZP.dayPlan(p, t0, { debt: debt }); q = o.prog; HZK = o.kind;
     if (q.day.done && q.day.k) HZK = q.day.k; else q.day.k = o.kind;   // a finished day keeps its kind (the majlis count moved on)
     if (o.events.length) q.day.ev = (q.day.ev || []).concat(o.events);   // the events of the first call of the day, kept for the sheikh's line
@@ -8051,10 +8057,29 @@
   }
   function hzBackBtn() { return '<button type="button" class="hz-btn block" data-a="stback">العودة إلى المجلس</button>'; }
   function hzRevList(p) {   // the review pieces: [[s, a, b], ...] and the pages they cover
-    var W = hzWard(0, Math.max(1, Math.round(p.min ? HZP.revBudget(p) : p.rev * 20)), function (x) { return HZP.inScope(p, { u: x.id, a: x.u.s0 + ":" + x.u.a0, b: x.u.s1 + ":" + x.u.a1 }); }),
-      us = W.list.map(function (x) { return x.u; }).sort(function (x, y) { return x.st - y.st; }), pc = [], seen = {}, ad = HZP.adoptToday(p), ai = [];
-    us.forEach(function (u) {
-      var r = hzURange(u), a = gAy(r[0]), b = gAy(r[1]);
+    // C25: the review = the SARD portion (memorised ayat in scope, mushaf order, p.sdAmt pages a day) + up to 3 weak units (p.wk) + adoption + mutashabihat
+    var pc = [], seen = {}, ad = HZP.adoptToday(p), ai = [], pg = window.ED_KFGQPC.p, known = hzKnown(), mem = {}, pages = 0, wq = hzWeakQueue(p), si = [-1, -1], sp;
+    hzUnits().forEach(function (u) {
+      if (!HZP.inScope(p, { u: u.id, a: u.s0 + ":" + u.a0, b: u.s1 + ":" + u.a1 })) return;
+      hzUAyat(u).forEach(function (k) { if (known[k]) mem[k] = 1; });
+    });
+    sp = HZP.setSardAmt(p, Math.max(1, Math.round(p.min ? HZP.revBudget(p) : p.rev * 20)));
+    sp.sd = p.sd; sp.sdw = p.sdw; sp.wk = p.wk;
+    sp = HZP.sardOpen(sp, hzTodayN(), pg, mem);
+    p.sd = sp.sd; p.sdAmt = sp.sdAmt; p.sdw = sp.sdw;   // hzRev saves p
+    if (p.sdw) {
+      var ks = p.sdw.a.split(":").map(Number), ke = p.sdw.b.split(":").map(Number), lo = gIdx(ks[0], ks[1]), hi = gIdx(ke[0], ke[1]);
+      si = [lo, hi]; pages += p.sdw.pages;
+      HZP.memList(pg, mem).forEach(function (m) {
+        var x = m.k.split(":").map(Number), i = gIdx(x[0], x[1]), l = pc[pc.length - 1];
+        if (i < lo || i > hi) return;
+        if (l && l[0] === x[0] && l[2] + 1 === x[1]) l[2] = x[1]; else pc.push([x[0], x[1], x[1]]);
+      });
+    }
+    wq.slice(0, 3).forEach(function (e) {
+      var u = e.unit, r = hzURange(u), a = gAy(r[0]), b = gAy(r[1]);
+      if (r[0] >= si[0] && r[0] <= si[1]) return;   // its first ayah is already in today's sard portion
+      pages += hzUPages(u).length;
       for (var s = a[0]; s <= b[0]; s++) {
         if (u.kind === "r" && hzShortMap()[s]) continue;   // a short surah inside a quarter is a unit of its own
         var a0 = s === a[0] ? a[1] : 1, a1 = s === b[0] ? b[1] : Q.s[s - 1][3], l = pc[pc.length - 1];
@@ -8075,10 +8100,19 @@
       if (seen[k] || pc.some(function (c) { return c[0] === x[0] && x[1] >= c[1] && x[1] <= c[2]; })) return;
       seen[k] = 1; pc.push([x[0], x[1], x[1]]);
     });
-    var inL = {}, late = 0;   // revOver: in-scope due units that did not fit today's review
-    W.list.forEach(function (x) { inL[x.id] = 1; });
-    hzDueScope().forEach(function (x) { if (!inL[x.u] && HZP.inScope(p, x)) late++; });
-    return { pc: pc, pages: W.pages, late: late, ad: ad, ai: ai };
+    return { pc: pc, pages: Math.round(pages * 100) / 100, late: Math.max(0, wq.length - 3), ad: ad, ai: ai };   // late: weak units that did not fit today's 3
+  }
+  // C25: the weak queue entries that exist as units and are in the plan scope: [{u: id, g, unit}]
+  function hzWeakQueue(p) {
+    var out = [];
+    HZP.weakList(p).forEach(function (e) {
+      var u = hzUnit(e.u);
+      if (u && HZP.inScope(p, { u: u.id, a: u.s0 + ":" + u.a0, b: u.s1 + ":" + u.a1 })) out.push({ u: e.u, g: e.g, unit: u });
+    });
+    return out;
+  }
+  function hzWeakDebtScope(p) {   // the programme's debt: weak units beyond the 3 a day, as HZP.scopeDebt reads them
+    return hzWeakQueue(p).slice(3).map(function (e) { return { u: e.u, a: e.unit.s0 + ":" + e.unit.a0, b: e.unit.s1 + ":" + e.unit.a1, over: 3 }; });
   }
   function hzRev() {
     var p = load("hzProg", null), D, pc, ri, L;
@@ -8088,7 +8122,7 @@
     pc = D.rv; ri = Math.min(D.ri || 0, pc.length);
     HZM = { k: "rev", pc: pc, pi: ri, res: (D.rr || []).slice(0, ri), ai: D.ai || [] };
     hzFrame("المراجعة", true);
-    if (!pc.length) { p = HZP.reviewResult(p, hzTodayN(), true).prog; p.day.s[2] = 1; save("hzProg", p); hzOpenDay(p, true); document.getElementById("hzWork").innerHTML = '<div class="hz-note">لا مراجعة مستحقة اليوم، والباقي في موعده.</div>' + hzBackBtn(); return; }
+    if (!pc.length) { p = HZP.reviewResult(p, hzTodayN(), true).prog; p.day.s[2] = 1; if (p.sdw) p = HZP.sardDone(p, hzTodayN()).prog; save("hzProg", p); hzOpenDay(p, true); document.getElementById("hzWork").innerHTML = '<div class="hz-note">لا مراجعة مستحقة اليوم، والباقي في موعده.</div>' + hzBackBtn(); return; }
     if (ri >= pc.length) return hzRevDone();
     if (hzGate(hzVoice())) return;
     hzRevPiece();
@@ -8125,7 +8159,8 @@
     if (p.day.ad && !p.day.adr) { p.day.adr = 1; p.day.ad.forEach(function (id) { p = HZP.adoptResult(p, id).prog; }); }   // tested today (whatever the score): in the scope, the ledger schedules it
     if (p.day.revOk === 0 && p.revFail > 0) p.revFail--;   // an objection runs this again: the failed review counts once
     if (p.day.revOk !== 1) p = HZP.reviewResult(p, hzTodayN(), all).prog;
-    p.day.s[2] = 1; p.day.ri = z.pc.length; p.day.rr = z.res.slice(); save("hzProg", p);
+    p.day.s[2] = 1; p.day.ri = z.pc.length; p.day.rr = z.res.slice();
+    p = HZP.sardDone(p, hzTodayN()).prog; save("hzProg", p);   // C25: the sard pointer moves on once the review is settled (idempotent per day)
     hzPendSet("rev", A, []); if ((p.day.rfix || 0) >= 2) hzPendFlush();   // an objection replaces this pend; written once when settled
     p = hzOpenDay(load("hzProg", null), true);   // the kind of the day follows the engine: an instalment day opens its quarter page, a lifted lock opens the portion
     W = p.w && p.w.d === p.day.d ? p.w : null;

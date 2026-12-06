@@ -1667,3 +1667,6 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - Resume: C24 (sard engine in hzprog.js with tests): goal check + reasoning in doc, then qk-dev, Opus review, impact --run vs base 4642ccf, commit.
 - C24 DONE: sard engine + weak queue in hzprog.js (memList, sardOpen, sardDone, setSardAmt, weakResult, weakList; migrate defaults sd/sdAmt/sdw/sdCyc/wk). hzprog 70/0, impact 4642ccf --run ok, registry OK. Not wired into app.js yet.
 - Resume: C25 (wire sard + weak queue into the majlis review stations in app.js): goal check, reasoning (precedent revBudget hzprog.js:233, HZ_REVK app.js:8035, hzRecord feeds weakResult), qk-dev, Opus review, impact vs C24 commit.
+- C25 DONE: review station = sard portion + up to 3 weak units + adoption + mutDue (app.js hzRevList/hzWeakQueue/hzWeakDebtScope); sardDone in hzRevDone; weakResult fed from hzRecord0; debt = weak overflow beyond 3. impact 808d3c9 --run 176/0, hzprog 70/0, registry OK.
+- Open: today's just-recited portion enters the sard the same day (hzKnown) — excluding p.w broke fixtures; proposal C25b after owner view.
+- Resume: C26 (diagnostic test + mutashabihat redesign per decision 4): first review showMutashTest (app.js ~6655) for the owner rules, goal check, reasoning, qk-dev.

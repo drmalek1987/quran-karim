@@ -1577,6 +1577,8 @@
      "hzMidMsg",
      "hzBackBtn",
      "hzRevList",
+     "hzWeakQueue",
+     "hzWeakDebtScope",
      "hzRev",
      "hzRevPiece",
      "hzRevNext",
