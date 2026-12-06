@@ -623,6 +623,59 @@ test('C22 migrate adds the new fields to an old prog, and keeps them idempotent'
   assert.ok(!e.events.includes('bgUp')); assert.strictEqual(e.prog.ward, 0.5);
 });
 
+// ---- C24: sard + weak queue ----
+const M2 = Array.from({ length: 40 }, (_, i) => '2:' + (i + 1));
+const frz = (x) => JSON.parse(J(x));
+test('C24 memList: mushaf order, from array or set, weights', () => {
+  const l = H.memList(PG, ['3:2', '2:5', '1:1']);
+  assert.deepStrictEqual(l.map((x) => x.k), ['1:1', '2:5', '3:2']);
+  assert.strictEqual(l[1].w, 0.25); assert.strictEqual(l[2].page, 12);
+  assert.strictEqual(J(H.memList(PG, { '2:5': 1, '1:1': 1, '3:2': 1 })), J(l));
+});
+test('C24 sardOpen: ~5 pages, idempotent same day, inputs unmutated', () => {
+  const p0 = mk(), snap = J(p0), mem = M2.slice(), ms = J(mem);
+  const p = H.sardOpen(p0, T, PG, mem);
+  assert.strictEqual(J(p0), snap); assert.strictEqual(J(mem), ms);
+  assert.strictEqual(p.sdw.a, '2:1'); assert.strictEqual(p.sdw.b, '2:20'); assert.strictEqual(p.sdw.n, 20);
+  assert.strictEqual(p.sdw.pages, 5); assert.strictEqual(p.sdw.next, '2:21'); assert.strictEqual(p.sdw.wrap, 0);
+  assert.strictEqual(J(H.sardOpen(p, T, PG, M2.slice(0, 3))), J(p));
+});
+test('C24 sardDone advances, wraps to the first memorised, sdCyc++', () => {
+  let p = H.sardOpen(mk(), T, PG, M2), r = H.sardDone(p, T);
+  assert.deepStrictEqual(r.events, ['sard']); assert.strictEqual(r.prog.sd, '2:21'); assert.strictEqual(r.prog.sdw.done, 1);
+  assert.strictEqual(J(H.sardDone(r.prog, T).prog), J(r.prog)); assert.deepStrictEqual(H.sardDone(r.prog, T).events, []);
+  p = H.sardOpen(r.prog, T + 1, PG, M2); assert.strictEqual(p.sdw.a, '2:21'); assert.strictEqual(p.sdw.b, '2:40'); assert.strictEqual(p.sdw.wrap, 1);
+  r = H.sardDone(p, T + 1); assert.deepStrictEqual(r.events, ['sard', 'sardWrap']); assert.strictEqual(r.prog.sd, null); assert.strictEqual(r.prog.sdCyc, 1);
+  assert.strictEqual(H.sardOpen(r.prog, T + 2, PG, M2).sdw.a, '2:1');
+});
+test('C24 sard pointer survives memory edits; empty mem; setSardAmt', () => {
+  let p = mk(); p.sd = '2:10';
+  const q = H.sardOpen(p, T, PG, M2.filter((k) => k !== '2:10' && k !== '2:11'));
+  assert.strictEqual(q.sdw.a, '2:12');
+  p.sd = '3:5'; assert.strictEqual(H.sardOpen(p, T, PG, M2).sdw.a, '2:1');   // nothing after the pointer: restart
+  assert.strictEqual(H.sardOpen(mk(), T, PG, []).sdw, null);
+  assert.strictEqual(H.setSardAmt(mk(), 0.1).sdAmt, 0.25); assert.strictEqual(H.setSardAmt(mk(), 99).sdAmt, 20); assert.strictEqual(H.setSardAmt(mk(), 2.3).sdAmt, 2.25);
+  assert.strictEqual(H.sardOpen(H.setSardAmt(mk(), 1), T, PG, M2).sdw.n, 4);
+});
+test('C24 weak queue in/out rules', () => {
+  let r = H.weakResult(mk(), 'u1', 70, T); assert.deepStrictEqual(r.events, ['weakIn']); assert.strictEqual(H.weakList(r.prog).length, 1);
+  assert.deepStrictEqual(H.weakResult(r.prog, 'u1', 70, T).events, []);
+  assert.deepStrictEqual(H.weakResult(mk(), 'u2', 95, T).prog.wk, []);          // not in queue, good score: no-op
+  r = H.weakResult(r.prog, 'u1', 92, T); assert.strictEqual(r.prog.wk[0].g, 1);
+  r = H.weakResult(r.prog, 'u1', 95, T); assert.strictEqual(r.prog.wk[0].g, 1); assert.deepStrictEqual(r.events, []);   // same day
+  r = H.weakResult(r.prog, 'u1', 85, T + 1); assert.strictEqual(r.prog.wk[0].g, 1);   // 85 changes nothing
+  const lo = H.weakResult(r.prog, 'u1', 70, T + 1); assert.strictEqual(lo.prog.wk[0].g, 0); assert.deepStrictEqual(lo.events, []);
+  r = H.weakResult(r.prog, 'u1', 91, T + 2); assert.deepStrictEqual(r.events, ['weakOut']); assert.strictEqual(r.prog.wk.length, 0);
+  let w = H.weakResult(H.weakResult(mk(), 'a', 10, T).prog, 'b', 10, T).prog; assert.strictEqual(H.weakList(w, 1).length, 1); assert.strictEqual(H.weakList(w)[1].u, 'b');
+  const p0 = mk(), snap = J(p0); H.weakResult(p0, 'z', 1, T); assert.strictEqual(J(p0), snap);
+});
+test('C24 migrate adds sard defaults, idempotent', () => {
+  const old = mk(); ['sd', 'sdAmt', 'sdw', 'sdCyc', 'wk'].forEach((k) => delete old[k]);
+  const m = H.migrate(old);
+  assert.strictEqual(m.sd, null); assert.strictEqual(m.sdAmt, 5); assert.strictEqual(m.sdw, null); assert.strictEqual(m.sdCyc, 0); assert.deepStrictEqual(m.wk, []);
+  assert.strictEqual(J(H.migrate(m)), J(m));
+});
+
 let fail = 0;
 tests.forEach(([name, fn]) => { try { fn(); } catch (e) { fail++; console.log('FAIL ' + name + '\n  ' + String(e.message).split('\n').slice(0, 4).join('\n  ')); } });
 console.log('hzprog ' + (tests.length - fail) + '/' + fail);

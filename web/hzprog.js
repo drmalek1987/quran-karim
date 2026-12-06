@@ -17,7 +17,7 @@
 //
 // Return convention of the state-changing functions: { prog: <new prog>, events: [strings], ...extras }.
 // Events: pass fail closed halved needRead blocked objection objectionMax gatePass gateFail gateDone pauseEnd autopause
-// complete badge:p1|p7|p30|pq|pend; v3: fastOff fastOn revOk revFail remind remindEnd excuse stepDown stepUp calib suggestSmaller adopted; C22: bgUp (the beginner ward grew by 1/4 page).
+// complete badge:p1|p7|p30|pq|pend; v3: fastOff fastOn revOk revFail remind remindEnd excuse stepDown stepUp calib suggestSmaller adopted; C22: bgUp (the beginner ward grew by 1/4 page); C24: sard sardWrap weakIn weakOut.
 // C22 flags: nn = placement only (no new ward, cur stays set, dayPlan kind "revDay"), two = «الاثنان» (ward 1/4 until no unit waits), bg = beginner default (may grow), dj = declared juz'.
 // Data version v3 (migrate): scope/adoption, daily-time plan, review debt rules, "remind me", excuse day, calibration, weekly report.
 // v3 day rules apply only when dayPlan gets info.debt (the scope debt); with info.overdue alone the old v2 behaviour is unchanged.
@@ -125,7 +125,7 @@
   // ---- v3 data ----------------------------------------------------------------------------------------------
   // v1/v2/v3 in, v3 out; idempotent; only adds what is missing ("nMaj" is the sessions-held counter, there is no field n)
   function migrate(prog) {
-    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "", nn: 0, two: 0, bg: 0, bgAt: 0, dj: [] };
+    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "", nn: 0, two: 0, bg: 0, bgAt: 0, dj: [], sd: null, sdAmt: SARD_AMT, sdw: null, sdCyc: 0, wk: [] };
     for (var k in def) if (p[k] === undefined) p[k] = def[k];
     if (p.adopt === undefined) p.adopt = [];
     if (p.len === undefined) p.len = p.weeks ? p.weeks * 7 : null;
@@ -632,7 +632,71 @@
   // today (optional) is stored as endD: a new plan started within 7 days inherits an owed gate (create's `old`)
   function end(prog, today) { var n = clone(prog); n.st = "end"; n.endReason = "user"; if (today != null) n.endD = fromDay(toDay(today)); return n; }
 
+  // ---- C24: the SARD (sequential review of everything memorised) + the weak queue --------------------------------
+  // sard walks ONLY memorised ayahs in mushaf order, a daily portion of prog.sdAmt pages, then continues where it stopped;
+  // after the last memorised ayah it wraps to the first (a completed cycle, sdCyc++). Pure: the app decides what "memorised" is.
+  var SARD_AMT = 5, WEAK_IN = 80, WEAK_OUT = 90;
+  // ordered memorised ayahs of the whole mushaf [{k, w (pages), page}]; mem = array or {key:1}
+  function memList(pg, mem) {
+    var cnt = startCounts(pg), ks = knownSet(mem), out = [];
+    for (var s = 1; s <= pg.length; s++) for (var a = 1; a <= pg[s - 1].length; a++) {
+      var k = s + ":" + a;
+      if (ks[k]) out.push({ k: k, w: 1 / cnt[pg[s - 1][a - 1]], page: pg[s - 1][a - 1] });
+    }
+    return out;
+  }
+  // ayahs of list[i..] making ~pages pages: stops at the first ayah that reaches the amount; no 2-page cap (the amount is the user's), at least 1 ayah
+  function cutPages(list, i, pages) {
+    var acc = 0, k = i;
+    while (k < list.length) { acc += list[k].w; k++; if (acc >= pages - EPS) break; }
+    return { n: Math.max(1, k - i), pages: acc };
+  }
+  function sardOpen(prog, today, pg, mem) {
+    var p = migrate(prog), t = fromDay(toDay(today));
+    if (p.sdw && p.sdw.d === t) return p;
+    var list = memList(pg, mem);
+    if (!list.length) { p.sdw = null; return p; }
+    // the pointer survives edits: a pointer no longer memorised moves to the next memorised ayah after it (none left -> first)
+    var i = 0;
+    if (p.sd) {
+      for (i = 0; i < list.length; i++) if (cmpKey(list[i].k, p.sd) >= 0) break;
+      if (i >= list.length) i = 0;
+    }
+    var c = cutPages(list, i, p.sdAmt || SARD_AMT), nx = i + c.n < list.length ? list[i + c.n].k : null;
+    p.sdw = { d: t, a: list[i].k, b: list[i + c.n - 1].k, next: nx, pages: c.pages, n: c.n, wrap: nx ? 0 : 1 };
+    return p;
+  }
+  function sardDone(prog, today) {
+    var n = migrate(prog), w = n.sdw;
+    if (!w || w.d !== fromDay(toDay(today)) || w.done) return { prog: n, events: [] };   // twice the same day counts once
+    w.done = 1; n.sd = w.next;
+    var ev = ["sard"];
+    if (w.wrap) { n.sdCyc = (n.sdCyc || 0) + 1; ev.push("sardWrap"); }
+    return { prog: n, events: ev };
+  }
+  function setSardAmt(prog, pages) {
+    var n = migrate(prog), v = q4(+pages);
+    n.sdAmt = Math.min(20, Math.max(0.25, isNaN(v) ? SARD_AMT : v));
+    return n;
+  }
+  // weak queue: a unit enters below 80 (HZ_PASS) and leaves after >= 90 on two DIFFERENT days (g counts days, gd = last counted day,
+  // so two good tries in one sitting do not clear it); 80..89 neither resets nor counts; a fail resets the streak of good days
+  function weakResult(prog, u, score, today) {
+    var n = migrate(prog), t = fromDay(toDay(today)), q = n.wk, e = null, ev = [], i;
+    for (i = 0; i < q.length; i++) if (q[i].u === u) { e = q[i]; break; }
+    if (score < WEAK_IN) {
+      if (!e) { q.push({ u: u, g: 0, gd: null }); ev.push("weakIn"); } else e.g = 0;
+    } else if (score >= WEAK_OUT && e && e.gd !== t) {
+      e.g++; e.gd = t;
+      if (e.g >= 2) { q.splice(i, 1); ev.push("weakOut"); }
+    }
+    return { prog: n, events: ev };
+  }
+  function weakList(prog, max) { var q = (prog.wk || []).slice(); return max > 0 ? q.slice(0, max) : q; }
+
   var HZP = {
+    memList: memList, sardOpen: sardOpen, sardDone: sardDone, setSardAmt: setSardAmt, weakResult: weakResult, weakList: weakList,
+    SARD_AMT: SARD_AMT, WEAK_IN: WEAK_IN, WEAK_OUT: WEAK_OUT,
     toDay: toDay, fromDay: fromDay, dow: dow, calc: calc, create: create, nextWard: nextWard, openWard: openWard,
     endDate: endDate, openDay: openDay, dayPlan: dayPlan, reciteResult: reciteResult, talqinPass: talqinPass, readDone: readDone,
     objection: objection, pieceObjection: pieceObjection, gateResult: gateResult, endMajlis: endMajlis, touch: touch, pause: pause, endPause: endPause,
