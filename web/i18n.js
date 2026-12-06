@@ -517,13 +517,23 @@
     put("وضع التلقين", "Talqin mode"); put("التلقين البسيط", "Simple talqin"); put("برنامج الحفظ", "Memorisation programme"); put("المجلس", "Session");
     put("تعذّر تحميل البرنامج، تحقّق من الاتصال وحاول مرة أخرى.", "The programme could not be loaded. Check the connection and try again.");
     put("السلام عليكم ورحمة الله وبركاته، كيف حالك؟", "Peace be upon you, and God's mercy and blessings. How are you?"); put("بخير، والحمد لله", "Well, praise be to God");
-    put("بارك الله فيك، سأطرح عليك خمسة أسئلة لنضع خطة حفظك.", "May God bless you. I will ask you five questions to set your memorisation plan."); put("ملخص خطتك", "Your plan");
+    put("بارك الله فيك، سأطرح عليك بضعة أسئلة لنضع خطة حفظك.", "May God bless you. I will ask you a few questions to set your memorisation plan."); put("ملخص خطتك", "Your plan");
     put("كم تريد أن تحفظ؟", "How much do you want to memorise?"); put("جزء أو سورة أو مدى", "A juz', a surah, or a range");
     put("كم يومًا في الأسبوع يلزمك للحفظ؟", "How many days a week do you need for memorisation?"); put("اختر يومًا واحدًا على الأقل", "Choose at least one day");
     put("ما مقدار حفظك اليومي؟", "What is your daily memorisation portion?"); put("أو حدّد المدة وسأحسب لك الورد.", "Or set the plan length and I will work out the daily portion.");
     put("كم ستراجع في كل مجلس؟", "How much will you review each session?"); put("ستُراجع ما حان موعد مراجعته فقط، والباقي وفق جدوله الزمني.", "You will review only what is due; the rest follows its schedule.");
     put("متى أذكّرك؟ وما نسبة الإتقان؟", "When should I remind you, and what mastery level?"); put("التذكير ونسبة الإتقان", "Reminder and mastery level");
     put("السؤال # من #", "Question # of #");
+    // C22 (Q2/Q3): the goal question and the declared juz' of the placement test (composed lines are written in both languages in app.js)
+    put("ما الذي تريده من المجلس؟", "What do you want from the session?"); put("اختر ما يناسبك، ويمكنك تغييره لاحقًا.", "Choose what suits you; you can change it later.");
+    put("ما الأجزاء التي حفظتَها من قبل؟", "Which juz' did you memorise before?"); put("اختر كل جزء حفظتَه سابقًا، وسنختبر محفوظك فيها بالتدريج.", "Tick every juz' you memorised before, and I will test you on them gradually.");
+    put("أحفظ جديدًا", "I want to memorise something new"); put("أثبّت حفظًا قديمًا", "I want to consolidate what I memorised"); put("الاثنان معًا", "Both together");
+    put("تثبيت المحفوظ", "Consolidating what you memorised"); put("ابدأ الآن: اختبار التحديد", "Start now: the placement test"); put("ابدأ حفظًا جديدًا", "Start new memorisation");
+    put("أتممنا اختبار محفوظك، والحمد لله. أنبدأ الآن حفظًا جديدًا؟", "We have finished testing what you memorised, praise be to God. Shall we start new memorisation?");
+    put("اليوم: اختبار التحديد مع المراجعة، وحدتان في كل مجلس، ولا جديد حتى ننتهي.", "Today: the placement test with your review. Two units each session, and nothing new until we finish.");
+    put("ورد الحفظ الجديد ربع وجه حتى ينتهي اختبار التحديد.", "Your new portion stays at a quarter page until the placement test ends.");
+    put("حان موعد مجلس الحفظ: اختبار محفوظك ومراجعته في انتظارك.", "It is time for your memorisation session: your placement test and review are waiting.");
+    put("اختر جزءًا واحدًا على الأقل.", "Choose at least one juz'.");
     put("مدى", "Range"); put("الجزء", "Juz"); put("السورة", "Surah"); put("من السورة", "From surah"); put("من الآية", "From ayah"); put("إلى السورة", "To surah"); put("إلى الآية", "To ayah"); put("الآية #", "Ayah #");
     put("المقترح: جزء عمّ", "Suggested: Juz' 'Amma"); put("كل هذا المقدار محفوظ عندك، اختر مقدارًا آخر.", "You have memorised all of this amount; choose another one."); put("ابدأ بالمقترح", "Start with the suggested plan");
     put("يوم واحد على الأقل.", "At least one day.");

@@ -1558,6 +1558,13 @@ p.wel-err { margin: 0; } .wel-retry { display: block; margin-top: 4px; font-size
 .hz-dot { display: block; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--line); }
 .hz-dot.pass { background: var(--accent); opacity: .55; }
 .hz-dot.on { background: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+/* C22: the goal question (three big answers) and the juz' grid of the placement test */
+.hz-goals { display: grid; gap: 10px; margin: 4px 0 8px; }
+.hz-goal { min-height: 52px; background: var(--card); color: var(--text); border-color: var(--line); }
+.hz-goal[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+:root[data-theme="dark"] .hz-goal[aria-pressed="true"] { color: #0b0f17; }
+.hz-jgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.hz-jc { min-inline-size: 44px; min-block-size: 44px; padding: 0; border-radius: 12px; font-weight: 700; }
 /* the majlis home */
 .hz-home { display: grid; gap: 12px; min-width: 0; }
 .hz-hdr { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 8px 12px; box-shadow: var(--shadow); }

@@ -17,7 +17,8 @@
 //
 // Return convention of the state-changing functions: { prog: <new prog>, events: [strings], ...extras }.
 // Events: pass fail closed halved needRead blocked objection objectionMax gatePass gateFail gateDone pauseEnd autopause
-// complete badge:p1|p7|p30|pq|pend; v3: fastOff fastOn revOk revFail remind remindEnd excuse stepDown stepUp calib suggestSmaller adopted.
+// complete badge:p1|p7|p30|pq|pend; v3: fastOff fastOn revOk revFail remind remindEnd excuse stepDown stepUp calib suggestSmaller adopted; C22: bgUp (the beginner ward grew by 1/4 page).
+// C22 flags: nn = placement only (no new ward, cur stays set, dayPlan kind "revDay"), two = «الاثنان» (ward 1/4 until no unit waits), bg = beginner default (may grow), dj = declared juz'.
 // Data version v3 (migrate): scope/adoption, daily-time plan, review debt rules, "remind me", excuse day, calibration, weekly report.
 // v3 day rules apply only when dayPlan gets info.debt (the scope debt); with info.overdue alone the old v2 behaviour is unchanged.
 (function () {
@@ -124,7 +125,7 @@
   // ---- v3 data ----------------------------------------------------------------------------------------------
   // v1/v2/v3 in, v3 out; idempotent; only adds what is missing ("nMaj" is the sessions-held counter, there is no field n)
   function migrate(prog) {
-    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "" };
+    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "", nn: 0, two: 0, bg: 0, bgAt: 0, dj: [] };
     for (var k in def) if (p[k] === undefined) p[k] = def[k];
     if (p.adopt === undefined) p.adopt = [];
     if (p.len === undefined) p.len = p.weeks ? p.weeks * 7 : null;
@@ -152,7 +153,9 @@
     var start = schedDay(days, t, 1), mode = "ward", val = tp ? tp.ward : (cfg.ward || 0.5);
     if (cfg.len) { mode = "days"; val = cfg.len; } else if (cfg.weeks) { mode = "weeks"; val = cfg.weeks; }
     else if (!tp) val = cfg.ward || 0.5;
-    var c = calc({ from: cfg.from, to: cfg.to }, pg, mode, val, days, { known: cfg.known, start: fromDay(start) });
+    // C22: «أثبّت» (nn: no new ward, the range is only the scope) and «الاثنان» (two: ward fixed at 1/4 page until the placement test ends)
+    if (cfg.nn || cfg.two) { mode = "ward"; val = 0.25; }
+    var c = calc({ from: cfg.from, to: cfg.to }, pg, mode, val, days, { known: cfg.nn ? null : cfg.known, start: fromDay(start) });
     if (c.out) return { err: c.out };
     var p = {
       v: 3, st: "on", from: cfg.from, to: cfg.to, days: days, ward: c.ward, weeks: cfg.weeks || null,
@@ -160,7 +163,8 @@
       rev: tp ? tp.rev : (cfg.rev || 0.25), pass: cfg.pass || 85, passLow: null, rem: cfg.rem || null,
       start: fromDay(start), cur: c.first, w: null, day: { d: null, gate: 0, s: [0, 0, 0, 0] },
       att: fromDay(start - 1), halfLeft: 0, gateOwed: false, gateCarry: 0, pause: null, pend: null, mutDue: [], fix: 0,
-      streak: 0, nMaj: 0, nPass: 0, q95: 0, failDays: 0, badges: {}, hist: [], adopt: []
+      streak: 0, nMaj: 0, nPass: 0, q95: 0, failDays: 0, badges: {}, hist: [], adopt: [],
+      nn: cfg.nn ? 1 : 0, two: cfg.two ? 1 : 0, bg: cfg.bg && !cfg.nn && !cfg.two ? 1 : 0, bgAt: 0, dj: (cfg.dj || []).slice()
     };
     adoptInto(p, cfg.prior || []);   // already memorised inside the range: adopted, never debt
     if (old && old.endD && t - toDay(old.endD) <= 7 && old.gateOwed) {
@@ -203,6 +207,11 @@
     for (var i = 0; i < a.length && out.length < k; i++) if (a[i].st === "wait") out.push(a[i].u);
     return out;
   }
+  // C22: units still waiting for their placement test; a "no new" plan (nn) is finished with the placement when none waits
+  function waiting(prog) { var n = 0, a = prog.adopt || []; for (var i = 0; i < a.length; i++) if (a[i].st === "wait") n++; return n; }
+  function placementDone(prog) { return !!prog.nn && waiting(prog) === 0; }
+  // «الاثنان»: while any unit waits for its test the new ward stays at 1/4 page (no raise from calibration, breathing or the plan edit)
+  function wardLocked(prog) { return !!prog.two && waiting(prog) > 0; }
   // whatever the score: the ledger (hzRecord) schedules it; below 80 it is due tomorrow
   function adoptResult(prog, u) {
     var n = clone(prog), e = adoptEntry(n, u);
@@ -227,12 +236,12 @@
   // rough length of a majlis in minutes (new quarters x nw + review pages x rv, measured values or defaults)
   function estMinutes(prog) {
     var nw = (prog.cal && prog.cal.nw) || 480, rv = (prog.cal && prog.cal.rv) || 300;
-    return Math.round((effWard(prog) * 4 * nw + revBudget(prog) * rv) / 60);
+    return Math.round(((prog.nn ? 0 : effWard(prog) * 4 * nw) + revBudget(prog) * rv) / 60);
   }
   // {a, b, next (key after b or null), pages, n, half, ward} cut from prog.cur; null when the range is finished
   function nextWard(prog, pg, known, fromKey) {
     var cur = fromKey || prog.cur;
-    if (!cur) return null;
+    if (!cur || prog.nn) return null;     // a placement-only plan (nn) never offers a ward; cur stays set (cur null = plan complete)
     var list = ayahList(pg, cur, prog.to, known);
     if (!list.length) return null;
     var ward = effWard(prog), c = cutAt(list, 0, ward);
@@ -252,6 +261,7 @@
   // completion date of the plan if `over` ({ward, days}) were applied from the next majlis
   function endDate(prog, today, pg, known, over) {
     over = over || {};
+    if (prog.nn) return null;     // no new ward: no completion date
     var t = toDay(today), w = prog.w, days = over.days || prog.days, ward = over.ward || prog.ward, from = prog.cur, start = t;
     if (w && w.d === fromDay(t) && (w.ok || w.closed)) start = t + 1;
     if (w && w.d === fromDay(t) && w.ok) from = w.next;
@@ -270,6 +280,7 @@
   function applyPending(p, t) {
     if (!p.pend || toDay(p.pend.from) >= t) return;
     var c = p.pend.c;
+    if (c.ward && c.ward > p.ward && wardLocked(p)) { c = JSON.parse(JSON.stringify(c)); delete c.ward; delete c.weeksVal; delete c.lenVal; }   // C22: no raise while the placement test runs
     if (c.days) p.days = c.days.slice().sort(function (a, b) { return a - b; });
     if (c.ward) { p.ward = c.ward; p.weeks = null; p.len = null; }
     if (c.weeksVal) { p.weeks = c.weeksVal; p.ward = c.ward; p.len = c.weeksVal * 7; }
@@ -297,7 +308,7 @@
         p.st = "pause"; p.pause = { from: fromDay(att + 1), to: null, gate: 1, reason: "auto", len: t - att - 1 };
         p.streak = 0; ev.push("autopause");
       } else {
-        if (m >= 1) { sk = p.streak; miss1 = m === 1 && !p.gateOwed ? 1 : 0; p.streak = 0; p.gateOwed = true; ev.push("gateOwed"); }
+        if (m >= 1) { sk = p.streak; miss1 = m === 1 && !p.gateOwed ? 1 : 0; p.streak = 0; if (!p.nn) { p.gateOwed = true; ev.push("gateOwed"); } }   // nn: no new ward, so no gate to owe
         if (m >= 2) p.halfLeft = 2;
       }
     }
@@ -324,6 +335,8 @@
     if (p.st === "end" || !p.cur) return res("done", [], {});
     if (p.st === "pause") return res(p.pause && p.pause.reason === "auto" ? "autopause" : "pause", [], {});
     if (t < toDay(p.start) || !has(p.days, dow(t))) return res("off", [], { optionalReview: true });   // nothing is counted
+    // C22: a placement-only plan (nn) has no ward: every scheduled day is a review day (placement test + review + mutashabihat); never a gate or an instalment
+    if (p.nn) return res("revDay", mut ? ["rev", "mut"] : ["rev"], {});
     // v3: the very first majlis has no gate (nothing to test) unless one was carried over from the previous plan
     var tail = mut ? ["rev", "mut"] : ["rev"], locked = v3 && (p.revFail || 0) >= 2;
     var needGate = p.gateOwed && (p.nPass > 0 || (v3 && p.gateCarry)) && p.day.gate !== "pass";
@@ -453,7 +466,7 @@
     if (n.streak >= 7) add("p7");
     if (n.nMaj >= 30) add("p30");
     if (n.q95 >= 10) add("pq");
-    if (n.day.debt != null) breathe(n, summary, ev);
+    if (n.day.debt != null && !n.nn) breathe(n, summary, ev);
     var row = { d: ds, a: w ? w.a : null, b: w ? w.b : null, p: w ? (w.ok ? w.passP : w.last) : null, t: w ? w.tries : 0, gate: n.day.gate || 0 };
     if (summary.mut) row.m = [summary.mut.ok, summary.mut.n];
     if (w && (w.passFk || w.fk) > 0) row.fk = w.passFk || w.fk;
@@ -462,6 +475,7 @@
     n.hist.push(row);
     while (n.hist.length > 400) n.hist.shift();
     calibrate(n, ev);
+    beginnerRaise(n, ev);
     return { prog: n, events: ev, badges: got };
   }
   // v3 "new breathes": 3 majalis in a row with the due review over budget, or a failed review, lowers new by 1/4 page
@@ -473,7 +487,7 @@
       n.ovN = 0; n.stN = 0;
     } else {
       n.stN = (n.stN || 0) + 1;
-      if (n.stN >= 5 && n.stp > 0) { n.stp--; n.stN = 0; ev.push("stepUp"); }
+      if (n.stN >= 5 && n.stp > 0 && !wardLocked(n)) { n.stp--; n.stN = 0; ev.push("stepUp"); }
     }
   }
   // measured speed -> the daily-time plan follows the user: after 5 timed majalis cal = {nw: secs per new quarter, rv: secs per review page}.
@@ -491,13 +505,23 @@
     if (pr) n.cal.rv = Math.round(sr / pr);
     if (!n.min) return;
     var tp = timePlan(n.min, n.cal), ward = q4(tp.ward);
-    if (ward !== n.ward) { n.ward = ward; n.weeks = null; n.len = null; ev.push("calib"); }
+    if (ward !== n.ward && !n.nn && !(ward > n.ward && wardLocked(n))) { n.ward = ward; n.weeks = null; n.len = null; ev.push("calib"); }
     n.rev = tp.rev;
     var last = n.hist.slice(-2);
     if (last.length === 2 && last[0].ts && last[1].ts) {
       var tot = 0; last.forEach(function (r) { tot += r.ts.nw + r.ts.rv; });
       if (tot / 2 > 1.5 * n.min * 60) ev.push("suggestSmaller");
     }
+  }
+  // C22 (Q3): a beginner who got the default 1/4 page (bg, ward-based, no ledger) may grow: after 5 majalis since the last raise (and >= 5 rows),
+  // if the portion passed at the first attempt (>= 95, no reminders) in >= 4 of the last 5, the ward rises by 1/4 page, up to 1/2 page.
+  function beginnerRaise(n, ev) {
+    if (!n.bg || n.nn || n.min || wardLocked(n) || (n.stp || 0) > 0 || n.ward >= 0.5 - EPS) return;
+    if (n.hist.length < 5 || (n.nMaj || 0) - (n.bgAt || 0) < 5) return;
+    var good = 0, last = n.hist.slice(-5);
+    last.forEach(function (r) { if (r.a && r.p >= 95 && r.t <= 1 && !r.fk) good++; });
+    if (good < 4) return;
+    n.ward = q4(n.ward + 0.25); n.weeks = null; n.len = null; n.bgAt = n.nMaj; ev.push("bgUp");
   }
   // one excused miss: exactly one scheduled day missed, no gate taken today, and the last excuse >= 7 days ago.
   // Restores the streak (frozen, not counted up) and clears the owed gate.
@@ -557,6 +581,7 @@
       if (!c.weeks && !c.len && !c.ward) c.ward = tp.ward;
       if (c.rev == null) c.rev = tp.rev;
     }
+    if (c.ward && c.ward > n.ward && wardLocked(n)) return { err: "lock", prog: prog, events: [] };   // C22: «الاثنان» keeps 1/4 page until the placement test ends
     if (c.ward) over.ward = c.ward;
     if (c.days) over.days = c.days;
     over.next = 1;
@@ -594,7 +619,7 @@
     var n = clone(prog), a = parseKey(n.from), b = parseKey(newTo);
     if (b[0] < a[0] || (b[0] === a[0] && b[1] < a[1])) return { err: "range", prog: prog, events: [] };
     n.to = newTo;
-    if (n.cur) {
+    if (n.cur && !n.nn) {
       var c = parseKey(n.cur);
       if (c[0] > b[0] || (c[0] === b[0] && c[1] > b[1])) { n.cur = null; return { prog: n, events: ["complete"], end: null }; }
     }
@@ -611,7 +636,7 @@
     edit: edit, setPass: setPass, widen: widen, narrow: narrow, end: end,
     // v3
     migrate: migrate, minOk: minOk, timePlan: timePlan, effWard: effWard, stpMax: stpMax, revBudget: revBudget, estMinutes: estMinutes,
-    scopeDebt: scopeDebt, inScope: inScope, adopt: adopt, unadopt: unadopt, adoptToday: adoptToday, adoptResult: adoptResult,
+    scopeDebt: scopeDebt, inScope: inScope, adopt: adopt, unadopt: unadopt, adoptToday: adoptToday, adoptResult: adoptResult, waiting: waiting, placementDone: placementDone, wardLocked: wardLocked,
     instOpen: instOpen, reviewResult: reviewResult, setFast: setFast, remind: remind, REMIND_MAX: REMIND_MAX,
     excuse: excuse, weekDue: weekDue, weekDone: weekDone
   };

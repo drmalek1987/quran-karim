@@ -517,6 +517,102 @@ test('v3 purity: new functions never mutate their input', () => {
   assert.strictEqual(J(opened), s); assert.strictEqual(J(base), s0);
 });
 
+// ---- C22: goal question (Q2) and the 1/4-page default (Q3) -------------------------------------------------
+test('C22 declared units adopt as waiting without any ledger (create prior)', () => {
+  const p = mk({ prior: ['0', '1', 's58'], dj: [1] });
+  assert.deepStrictEqual(p.adopt, [{ u: '0', st: 'wait' }, { u: '1', st: 'wait' }, { u: 's58', st: 'wait' }]);
+  assert.strictEqual(H.waiting(p), 3); assert.deepStrictEqual(p.dj, [1]);
+  assert.deepStrictEqual(H.adoptToday(p), ['0', '1']);                       // two a majlis, with no ledger entry behind them
+  const q = H.adoptResult(p, '0').prog; assert.strictEqual(H.waiting(q), 2);
+  const n = H.adoptResult(mk(), 'zz').prog; assert.deepStrictEqual(n.adopt, [{ u: 'zz', st: 'in' }]);   // a unit never adopted before still goes in
+});
+test('C22 nn plan: ward 1/4, cur stays set, never offers a ward, never completes, no date', () => {
+  let p = mk({ nn: 1, prior: ['0', '1', '2'], known: ['2:1', '2:2'] });
+  assert.strictEqual(p.nn, 1); assert.strictEqual(p.ward, 0.25); assert.strictEqual(p.cur, '2:1');   // known is ignored: cur is never null
+  assert.strictEqual(H.nextWard(p, PG), null); assert.strictEqual(H.endDate(p, T, PG), null);
+  for (let i = 0; i < 12; i++) {
+    const pl = H.dayPlan(p, T + i, { debt: 9 });
+    assert.strictEqual(pl.kind, 'revDay'); assert.deepStrictEqual(pl.stations, ['rev', 'mut']);   // review + mutashabihat, no tq / rec, no gate or instalment
+    p = H.openWard(pl.prog, T + i, PG); assert.strictEqual(p.w, null);
+    const e = H.endMajlis(p, T + i, {}, PG); p = e.prog;
+    assert.ok(!e.events.includes('complete') && !e.events.includes('stepDown') && !e.events.includes('gateOwed'));
+  }
+  assert.strictEqual(p.cur, '2:1'); assert.strictEqual(p.st, 'on'); assert.strictEqual(p.nMaj, 12); assert.strictEqual(p.gateOwed, false);
+  assert.strictEqual(H.narrow(p, T, '2:10', true, PG).prog.cur, '2:1');   // narrowing never turns "no new" into "plan complete"
+  assert.strictEqual(H.estMinutes(p), Math.round(H.revBudget(p) * 300 / 60));   // only the review takes time
+});
+test('C22 nn plan: missed days owe no gate; a long break does not break the revDay kind', () => {
+  let p = mk({ nn: 1 }); p = H.endMajlis(H.dayPlan(p, T).prog, T, {}, PG).prog;
+  const pl = H.dayPlan(p, T + 4, { debt: 0 });          // 3 scheduled days missed
+  assert.strictEqual(pl.prog.gateOwed, false); assert.strictEqual(pl.kind, 'revDay');
+});
+test('C22 placementDone: nn plan whose units were all tested', () => {
+  let p = mk({ nn: 1, prior: ['0', '1'] });
+  assert.strictEqual(H.placementDone(p), false);
+  p = H.adoptResult(H.adoptResult(p, '0').prog, '1').prog;
+  assert.strictEqual(H.placementDone(p), true); assert.strictEqual(H.placementDone(mk({ prior: [] })), false);   // not an nn plan
+});
+test('C22 «both» (two): ward 1/4 whatever the answers, no raise while a unit waits, free after', () => {
+  let p = mk({ two: 1, ward: 2, weeks: 2, min: 30, prior: ['0', '1', '2', '3', '4', '5', '6'] });
+  assert.strictEqual(p.ward, 0.25); assert.strictEqual(p.two, 1); assert.strictEqual(H.wardLocked(p), true);
+  for (let i = 0; i < 6; i++) {           // fast timed majalis: the daily-time calibration would raise the ward (>= 1/2)
+    p = H.dayPlan(p, T + i, { debt: 0 }).prog;
+    p = H.endMajlis(p, T + i, { ts: { nw: 60, nwQ: 4, rv: 60, rvP: 4 } }, PG).prog;
+  }
+  assert.strictEqual(p.ward, 0.25);
+  for (let i = 0; i < 7; i++) p = H.adoptResult(p, String(i)).prog;
+  assert.strictEqual(H.wardLocked(p), false);
+  for (let i = 6; i < 8; i++) { p = H.dayPlan(p, T + i, { debt: 0 }).prog; p = H.endMajlis(p, T + i, { ts: { nw: 60, nwQ: 4, rv: 60, rvP: 4 } }, PG).prog; }
+  assert.ok(p.ward > 0.25);               // may rise once the placement test ended
+});
+test('C22 «both»: stepUp is blocked while waiting, allowed after', () => {
+  const base = Object.assign(mk({ two: 1, ward: 0.5, prior: ['0'] }), { stp: 0 });
+  let p = Object.assign({}, base, { ward: 0.5, stp: 1, stN: 4 });
+  p = H.dayPlan(p, T, { debt: 0 }).prog; let e = H.endMajlis(p, T, {}, PG);
+  assert.ok(!e.events.includes('stepUp')); assert.strictEqual(e.prog.stp, 1);
+  p = H.adoptResult(Object.assign({}, base, { stp: 1, stN: 4 }), '0').prog; p = H.dayPlan(p, T, { debt: 0 }).prog; e = H.endMajlis(p, T, {}, PG);
+  assert.ok(e.events.includes('stepUp')); assert.strictEqual(e.prog.stp, 0);
+});
+test('C22 «both»: edit cannot raise the ward while a unit waits (lower and days are fine)', () => {
+  const p = mk({ two: 1, prior: ['0'] });
+  assert.strictEqual(H.edit(p, T, { ward: 1 }, PG).err, 'lock');
+  assert.ok(!H.edit(p, T, { days: [1, 2] }, PG).err);
+  const done = H.adoptResult(p, '0').prog; assert.ok(!H.edit(done, T, { ward: 1 }, PG).err);
+  const q = Object.assign(H.edit(p, T, { days: [1] }, PG).prog, { pend: { from: H.fromDay(T - 1), c: { ward: 1 } } });   // a stale pending raise is dropped
+  assert.strictEqual(H.openDay(q, T + 1).prog.ward, 0.25);
+});
+test('C22 beginner default (bg): +1/4 after >= 4 of 5 first-attempt passes >= 95, once per 5 majalis, up to 1/2', () => {
+  const run = (p, from, n, tries, pc) => {
+    let ev = [];
+    for (let i = 0; i < n; i++) {
+      const d = from + i; let q = H.dayPlan(p, d, { debt: 0 }).prog; q = H.openWard(q, d, PG);
+      tries.forEach((x) => { q = H.reciteResult(q, d, x).prog; q = H.readDone(q); });
+      const e = H.endMajlis(q, d, {}, PG); p = e.prog; ev = ev.concat(e.events);
+    }
+    return { p, ev };
+  };
+  let p = mk({ ward: 0.25, bg: 1 }); assert.strictEqual(p.bg, 1);
+  let r = run(p, T, 4, [96]); assert.ok(!r.ev.includes('bgUp'));            // only 4 rows
+  r = run(r.p, T + 4, 1, [96]); assert.ok(r.ev.includes('bgUp')); assert.strictEqual(r.p.ward, 0.5); assert.strictEqual(r.p.bgAt, 5);
+  r = run(r.p, T + 5, 6, [96]); assert.ok(!r.ev.includes('bgUp')); assert.strictEqual(r.p.ward, 0.5);   // capped at 1/2 page
+  // a second raise path: 1 slip in 5 is still fine, 2 slips are not
+  let q = mk({ ward: 0.25, bg: 1 }); q = run(q, T, 3, [96]).p;
+  let a = run(q, T + 3, 1, [70, 96]); a = run(a.p, T + 4, 1, [96]);          // row 4: 2 tries, row 5 fine: 4 good of 5
+  assert.ok(a.ev.includes('bgUp')); assert.strictEqual(a.p.ward, 0.5);
+  let b = mk({ ward: 0.25, bg: 1 }); b = run(b, T, 2, [96]).p; b = run(b, T + 2, 1, [70, 96]).p; b = run(b, T + 3, 1, [70, 96]).p; b = run(b, T + 4, 1, [96]);
+  assert.ok(!b.ev.includes('bgUp')); assert.strictEqual(b.p.ward, 0.25);     // 3 good of 5
+  const nb = run(mk({ ward: 0.25 }), T, 6, [96]); assert.strictEqual(nb.p.ward, 0.25); assert.ok(!nb.ev.includes('bgUp'));   // not a beginner default
+  const tm = run(mk({ min: 20, bg: 1 }), T, 6, [96]); assert.ok(!tm.ev.includes('bgUp'));   // time-based plans are calibrated instead
+});
+test('C22 migrate adds the new fields to an old prog, and keeps them idempotent', () => {
+  const old = mk(); ['nn', 'two', 'bg', 'bgAt', 'dj'].forEach((k) => delete old[k]);
+  const m = H.migrate(old);
+  assert.strictEqual(m.nn, 0); assert.strictEqual(m.two, 0); assert.strictEqual(m.bg, 0); assert.strictEqual(m.bgAt, 0); assert.deepStrictEqual(m.dj, []);
+  assert.strictEqual(J(H.migrate(m)), J(m));
+  const e = H.endMajlis(H.dayPlan(old, T, { debt: 0 }).prog, T, {}, PG);   // an old prog plays exactly as before
+  assert.ok(!e.events.includes('bgUp')); assert.strictEqual(e.prog.ward, 0.5);
+});
+
 let fail = 0;
 tests.forEach(([name, fn]) => { try { fn(); } catch (e) { fail++; console.log('FAIL ' + name + '\n  ' + String(e.message).split('\n').slice(0, 4).join('\n  ')); } });
 console.log('hzprog ' + (tests.length - fail) + '/' + fail);
