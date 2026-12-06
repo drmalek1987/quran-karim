@@ -539,12 +539,22 @@ test('C22 nn plan: ward 1/4, cur stays set, never offers a ward, never completes
   }
   assert.strictEqual(p.cur, '2:1'); assert.strictEqual(p.st, 'on'); assert.strictEqual(p.nMaj, 12); assert.strictEqual(p.gateOwed, false);
   assert.strictEqual(H.narrow(p, T, '2:10', true, PG).prog.cur, '2:1');   // narrowing never turns "no new" into "plan complete"
-  assert.strictEqual(H.estMinutes(p), Math.round(H.revBudget(p) * 300 / 60));   // only the review takes time
+  assert.strictEqual(H.estMinutes(p), Math.round(p.rev * 20 * 300 / 60));   // only the review takes time (rev is a fraction of a juz: 20 pages each)
+  assert.strictEqual(H.estMinutes(p, 3), Math.round((p.rev * 20 + 3) * 300 / 60));   // + the pages of today's placement units
 });
 test('C22 nn plan: missed days owe no gate; a long break does not break the revDay kind', () => {
   let p = mk({ nn: 1 }); p = H.endMajlis(H.dayPlan(p, T).prog, T, {}, PG).prog;
   const pl = H.dayPlan(p, T + 4, { debt: 0 });          // 3 scheduled days missed
   assert.strictEqual(pl.prog.gateOwed, false); assert.strictEqual(pl.kind, 'revDay');
+});
+test('C22b nn scope = the declared units only (adopted in), not the span between them', () => {
+  const p = mk({ nn: 1, prior: ['0', '1'] });
+  assert.strictEqual(H.inScope(p, { u: '0', a: '2:1', b: '2:2' }), false);       // waiting
+  assert.strictEqual(H.inScope(p, { u: 'mid', a: '2:3', b: '2:4' }), false);     // inside the span but not declared
+  const q = H.adoptResult(p, '0').prog;
+  assert.strictEqual(H.inScope(q, { u: '0', a: '2:1', b: '2:2' }), true);
+  assert.strictEqual(H.scopeDebt(q, [{ u: 'mid', a: '2:3', b: '2:4', over: 9 }, { u: '0', a: '2:1', b: '2:2', over: 9 }]), 1);
+  assert.strictEqual(H.inScope(mk({ prior: [] }), { u: 'mid', a: '2:3', b: '2:4' }), true);   // a normal plan keeps the range rule
 });
 test('C22 placementDone: nn plan whose units were all tested', () => {
   let p = mk({ nn: 1, prior: ['0', '1'] });

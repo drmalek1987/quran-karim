@@ -184,6 +184,7 @@
   // x {u, a, b} is in the plan scope: overlaps [from, to] and is not waiting for adoption, or was adopted ("in")
   function inScope(prog, x) {
     var e = adoptEntry(prog, x.u);
+    if (prog.nn) return !!(e && e.st === "in");   // C22b: a placement-only plan is the declared juz' only (their units enter p.adopt), never the span between them
     if (e && e.st === "in") return true;
     if (e && e.st === "wait") return false;
     return cmpKey(x.a, prog.to) <= 0 && cmpKey(x.b, prog.from) >= 0;
@@ -234,9 +235,11 @@
     return prog.fast && debt >= 6 && prog.nMaj >= 1 ? Math.min(10, base * 2) : base;
   }
   // rough length of a majlis in minutes (new quarters x nw + review pages x rv, measured values or defaults)
-  function estMinutes(prog) {
+  // nn (C22b): no new ward; the review is prog.rev * 20 pages (a daily-time plan: its own budget) plus the pages of today's placement units (extra)
+  function estMinutes(prog, extra) {
     var nw = (prog.cal && prog.cal.nw) || 480, rv = (prog.cal && prog.cal.rv) || 300;
-    return Math.round(((prog.nn ? 0 : effWard(prog) * 4 * nw) + revBudget(prog) * rv) / 60);
+    if (prog.nn) return Math.round(((prog.min ? revBudget(prog) : (prog.rev || 0.25) * 20) + (extra || 0)) * rv / 60);
+    return Math.round((effWard(prog) * 4 * nw + revBudget(prog) * rv) / 60);
   }
   // {a, b, next (key after b or null), pages, n, half, ward} cut from prog.cur; null when the range is finished
   function nextWard(prog, pg, known, fromKey) {
