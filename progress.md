@@ -1658,3 +1658,6 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - 2026-12-06 owner OK «Relase And upload to github»: pushed chore/backlog-cleanup 785de17..4b8cb0a and new branch release/5.46 (1324874). Release v5.46 on drmalek1987/quran-karim-builds published (not draft), asset quran-karim-v5.46.apk 70233667 B, sha256 4e600edf… = local, md5 f8bf0b22…, signer 7d8b31d2. No Play AAB (owner: only when the programme is final).
 - Open: phone test of 5.46 on bee81250 (needs the owner to unlock; phone-test-safety). release/5.46 bump commits (70dd891, 1324874 cherry-picked) — 70dd891 (version bump + QA-history) is not on chore; merge release/5.46 into chore before 5.47.
 - Resume: 5.47 = round 7 redesign: write a 5.47 plan (checkpoints) from the Maestro decision — sard engine, weak-place queue, diagnostic sample test, periodic cumulative tests + reminders, rebuild C22 placement on it (keep goal step / juz' grid / ¼ default; C22c patch superseded). Owner approves the plan before code.
+- 5.46 installed on bee81250 by adb install -r (call state idle, no taps): versionCode 94 / 5.46.
+- Backup for the next session: plans/session-prompt-547.md («اقرا plans/session-prompt-547.md ونفّذه»).
+- Resume (NEW SESSION): plans/session-prompt-547.md — phone test 5.46, merge release/5.46 into chore, then the 5.47 plan (round 7) for the owner's OK.
