@@ -1347,8 +1347,9 @@
   // ---------- vertical reading: every page of the edition in one scroll ----------
   var vCur = 0, vHold = false, vHz = null, vGen = 0, vObs = null;
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  function pageRatio() { return edition === "harmain" ? 160.6 : edition === "kfgqpc" ? 143.7 : edition === "kfold" ? 143.5 : 141.4; }   // page image height as % of its width
   function showPagesV(n, hl) {
-    var ed = EDS[edition], ratio = edition === "harmain" ? 160.6 : edition === "kfgqpc" ? 143.7 : edition === "kfold" ? 143.5 : 141.4, html = '<div class="vpages">';
+    var ed = EDS[edition], ratio = pageRatio(), html = '<div class="vpages">';
     btnBack.hidden = false;
     document.body.classList.add("vread");
     for (var p = Q.min; p < Q.count; p++) {
@@ -1427,7 +1428,7 @@
       // have loaded; a near one scrolls smoothly
       function go(smooth) { if (!bx.isConnected) return; var r = bx.getBoundingClientRect(), y = r.top + r.height * b[2] / 1000; if (y < 80 || y > innerHeight * 0.7) window.scrollBy({ top: y - innerHeight * 0.3, behavior: smooth ? "smooth" : "auto" }); }
       if (bx) { var far = Math.abs(bx.getBoundingClientRect().top) > innerHeight * 2; go(!far); if (far) { setTimeout(go, 400); setTimeout(go, 1200); } setCur(+bx.dataset.p); history.replaceState(null, "", "#/p/" + bx.dataset.p + "?a=" + s + ":" + a); } }, box: boxOf, turn: null };
-    function mark(s, a, quiet) {   // quiet (C17): see the single-page mark
+    function mark(s, a) {
       list.querySelectorAll(".ayah-box").forEach(function (x) { x.remove(); });
       hl0 = s ? { s: s, a: a } : null;
       if (!s) { ayahBar(null); history.replaceState(null, "", "#/p/" + vCur); return; }
@@ -1438,8 +1439,7 @@
         d.style.cssText = "left:" + b[1] / 10 + "%;top:" + b[2] / 10 + "%;width:" + (b[3] - b[1]) / 10 + "%;height:" + (b[4] - b[2]) / 10 + "%";
         bx.appendChild(d);
       });
-      if (quiet) ayahBar(null);
-      else ayahBar(s, a, function () { mark(null); }, function () { location.hash = "#/s/" + s + "/" + a; });
+      ayahBar(s, a, function () { mark(null); }, function () { location.hash = "#/s/" + s + "/" + a; });
     }
     pageWordPress(list);
     list.addEventListener("click", function (e) {
@@ -1461,8 +1461,7 @@
     vCur = 0;
     var start = boxOf(n) || boxOf(Q.first);
     setCur(n);
-    var jumpV = hzJumpOn();
-    if (hl) mark(hl.s, hl.a, jumpV);
+    if (hl) mark(hl.s, hl.a);
     hmHlDraw(boxOf);
     // Right after the app opens the first scroll can be ignored, which used to reopen the vertical reading at page 1.
     // Keep placing the page until it holds, and let the scroll watcher wait meanwhile.
@@ -1472,7 +1471,7 @@
       if (g !== vGen) return;   // a newer render owns the hold
       if (!document.body.contains(start)) { vHold = false; return; }
       // An ayah opened from search or a link goes to the top of the screen, just under the bar.
-      var f = (hl || hmR) && list.querySelector(".ayah-box, .hm-hl"), y = (f || start).getBoundingClientRect().top + window.scrollY - document.querySelector(".bar").offsetHeight - (f ? 8 + hzBarH() + (jumpV && hl && hl.a === 1 && f.parentNode ? hzTitleAbove(f) : 0) : 0);
+      var f = (hl || hmR) && list.querySelector(".ayah-box, .hm-hl"), y = (f || start).getBoundingClientRect().top + window.scrollY - document.querySelector(".bar").offsetHeight - (f ? 8 + hzBarH() : 0);
       window.scrollTo(0, y);
       // The browser may also put the scroll back to the top when the app finishes loading, so hold on until then.
       if ((Math.abs(window.scrollY - y) > 2 || document.readyState !== "complete" || k < 3) && k < 600) return requestAnimationFrame(function () { place(k + 1); });
@@ -1494,17 +1493,12 @@
   }, { passive: true });
 
   // Scrolls so that el's top edge sits just under the sticky bar (not in full screen, where the bar is gone).
-  // above (C17): px over el that must stay in view too, the surah title over an ayah 1 the programme jumps to
-  // C17b: how much of the page must stay in view over ayah 1 so the whole surah banner (title + basmala) shows: a tenth of the page, or the ayah's own distance from the page top when the surah starts the page (the banner is then at the very top)
-  function hzTitleAbove(el) { var pr = el.parentNode.getBoundingClientRect(), off = el.getBoundingClientRect().top - pr.top; return off > 0 && off < pr.height * 0.3 ? Math.max(off, pr.height * 0.1) : pr.height * 0.1; }
-  function scrollUnderBar(el, above) {
+  function scrollUnderBar(el) {
     var bar = document.querySelector(".bar"), h = bar && !document.body.classList.contains("fs") ? bar.offsetHeight : 0;
-    window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - h - hzBarH() - (above || 0) - 8));
+    window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - h - hzBarH() - 8));
   }
   // C17: the programme's fixed session bar (#hzPgBar, 58 px since C17b: 44 px buttons; the header sits under it, body.has-hzpg .bar) is not drawn yet when the page first scrolls
   function hzBarH() { return HZPG ? (document.getElementById("hzPgBar") || { offsetHeight: 58 }).offsetHeight : 0; }
-  // C17: the programme's talqin station sends the reader to «?a=s:a» (hzPgOpen): that is a jump to read from, not a pick, so no ayah menu opens
-  function hzJumpOn() { return !!HZPG && HZPG.k === "tq"; }
   // ---------- auto scroll (text view and vertical pages) at a chosen speed ----------
   var SPEEDS = [8, 14, 22, 34, 50, 75, 110];   // px a second
   var auto = { on: false, speed: Math.min(SPEEDS.length - 1, load("autoSpeed", 2)), t: 0, acc: 0 };
@@ -1721,7 +1715,7 @@
     rdPage = { pages: pages, mark: function (s, a) { mark(s, a); ayahBar(null); }, box: boxOf, turn: function () { if (n + (sp ? 2 : 1) < Q.count) turn(1); }, turnBy: turn };
     // reading by voice went on to this page (turned with the page effect): light the ayah being read
     if (rd.on && rd.s && ((Q.r[rd.s - 1] && Q.r[rd.s - 1][rd.a - 1]) || []).some(function (b) { return pages.indexOf(b[0]) >= 0; })) setTimeout(function () { if (rdPage && rdPage.pages === pages) { rdPage.mark(rd.s, rd.a); rdPaint(); } }, 0);
-    function mark(s, a, q, quiet) {   // quiet (C17): the programme's jump highlights the ayah but opens no ayah menu
+    function mark(s, a, q) {
       view.querySelectorAll(".ayah-box:not(.play), .srch-w").forEach(function (x) { x.remove(); });
       hl = s ? { s: s, a: a, q: q || "" } : null;
       qs = hl ? "?a=" + s + ":" + a + (hl.q ? "&h=" + encodeURIComponent(hl.q) : "") : "";
@@ -1734,8 +1728,7 @@
         bx.appendChild(d);
       });
       if (q) srchWords(s, a, q, boxOf);
-      if (quiet) ayahBar(null);
-      else ayahBar(s, a, function () { mark(null); }, function () { location.hash = "#/s/" + s + "/" + a + (hl && hl.q ? "?h=" + encodeURIComponent(hl.q) : ""); });
+      ayahBar(s, a, function () { mark(null); }, function () { location.hash = "#/s/" + s + "/" + a + (hl && hl.q ? "?h=" + encodeURIComponent(hl.q) : ""); });
     }
     // W6b: the searched words drawn over their measured boxes (.srch-w); nothing when there are no boxes / no match / an error
     function srchWords(s, a, q, boxOf, again) {
@@ -1764,12 +1757,11 @@
       } catch (e) {}
     }
     window.scrollTo(0, 0);
-    var jump = hzJumpOn();
-    if (hl) mark(hl.s, hl.a, hl.q, jump); else ayahBar(null);
+    if (hl) mark(hl.s, hl.a, hl.q); else ayahBar(null);
     hmHlDraw(boxOf);
     var first = view.querySelector(".ayah-box, .hm-hl");
     // a jump to ayah 1 also shows the surah title and basmala over it (about a tenth of the page)
-    if (first) scrollUnderBar(first, jump && hl && hl.a === 1 && first.parentNode ? hzTitleAbove(first) : 0);   // an ayah opened from search / a link goes to the top of the screen, under the bar
+    if (first) scrollUnderBar(first);   // an ayah opened from search / a link goes to the top of the screen, under the bar
     if (hmR) hmKeep(function () { return view.querySelector(".hm-hl"); });   // 5.26 #48
     save(edKey("lastPage"), n);
     trackPage(pages[0]);
@@ -2462,6 +2454,15 @@
         if (+m[1] !== s) { if (follow) { history.replaceState(null, "", "#/s/" + s + "/" + a); route(); } return; }
         var e = document.getElementById("a" + a);
         if (e && cur.step === "a") { e.classList.add("playing"); if (follow) scrollInto(e.getBoundingClientRect().top + window.scrollY); }
+      } else if (cur.step !== "b") {   // C21: the talqin's cropped page(s): the same highlight as on the mushaf
+        document.querySelectorAll(".tq-crops .page-box").forEach(function (box) {
+          ((Q.r && Q.r[s - 1] && Q.r[s - 1][a - 1]) || []).forEach(function (b) {
+            if (b[0] !== +box.dataset.p) return;
+            var d = document.createElement("div"); d.className = "ayah-box play";
+            d.style.cssText = "left:" + b[1] / 10 + "%;top:" + b[2] / 10 + "%;width:" + (b[3] - b[1]) / 10 + "%;height:" + (b[4] - b[2]) / 10 + "%";
+            box.appendChild(d);
+          });
+        });
       }
     }
     function scrollInto(top) {
@@ -6744,6 +6745,67 @@
   // opt.strict (the programme's «تسميع الورد», #32): starts at step 3, the words cannot be tapped open, «انتهيت» counts every word not
   // recognised as a mistake, the verdict goes to opt.onFinish({score, missed, n, right, s, a, b, marks}) (no hifzMark, no result line:
   // the caller records it) and a «قرأت بشكل صحيح» correction goes to opt.onObject(result, left); opt.objLeft() = corrections still allowed.
+  // ---------- C21 (Q1): the talqin shows the mushaf page cropped to the portion ----------
+  // One crop per page the portion touches, in page order. Same technique as showPagesV: the outer .vp-c shows the visible part (padding-top = its ratio),
+  // the inner .page-box keeps the WHOLE image's size and offset in %, so ayah boxes, word masks and the playing highlight (all in per-mille of the page) stay aligned.
+  // Vertically it shows the ayahs' line boxes (+ a little padding); horizontally the edition's own crop. Null (the text is shown) when the edition is not
+  // downloaded yet or an ayah has no boxes.
+  var TQ_PAD = 12;
+  function tqCropPlan(s, a, b) {
+    var by = {}, out = [], y, rs;
+    if (!edReady(edition) || !Q.r || !Q.r[s - 1]) return null;
+    for (y = a; y <= b; y++) {
+      rs = Q.r[s - 1][y - 1]; if (!rs || !rs.length) return null;
+      rs.forEach(function (r) {
+        var e = by[r[0]]; if (!e) { e = by[r[0]] = { p: r[0], y0: 1e9, y1: -1e9, a: y }; out.push(e); }
+        e.y0 = Math.min(e.y0, r[2]); e.y1 = Math.max(e.y1, r[4]); e.b = y;
+      });
+    }
+    return out.sort(function (x, z) { return x.p - z.p; });
+  }
+  function tqCropHtml(e) {
+    var ed = EDS[edition], vc = ed.crop && e.p >= (ed.cropFrom || 0) ? ed.crop : null, one = e.a === e.b;
+    var odd = ed.mirror && e.p % 2, x0 = vc ? (odd ? vc[1] : vc[3]) * 10 : 0, x1 = 1000 - (vc ? (odd ? vc[3] : vc[1]) * 10 : 0);
+    var y0 = Math.max(e.y0 - TQ_PAD, vc ? vc[0] * 10 : 0), y1 = Math.min(e.y1 + TQ_PAD, 1000 - (vc ? vc[2] * 10 : 0)), cw = (x1 - x0) / 1000, ch = (y1 - y0) / 1000;
+    var alt = hzEn() ? "Mushaf page " + e.p + ", " + (one ? "ayah " + e.a : "ayat " + e.a + "–" + e.b) : "صفحة " + ar(e.p) + " من المصحف، " + (one ? "الآية " + ar(e.a) : "الآيات " + ar(e.a) + "–" + ar(e.b));
+    return '<div class="vp-c" style="padding-top:' + pageRatio() * ch / cw + '%"><div class="page-box vp" data-p="' + e.p + '" style="width:' + 100 / cw + "%;height:" + 100 / ch + "%;left:" + (-x0 / 10 / cw) + "%;top:" + (-y0 / 10 / ch) +
+      '%"><img alt="' + alt + '" src="' + EDS[edition].dir + pad(e.p) + '.avif">' + tjLayer(e.p) + "</div></div>";
+  }
+  // Mounts the crops before the (now visually hidden) text T, which stays the ONLY state: sync() mirrors each word's class onto its box on the page after every
+  // change (a MutationObserver on T), as the memorisation mode looks: hidden = grey mask, forgotten / wrong = red, «مش متأكد» = amber, revealed or right = bare.
+  // A tap on a mask reveals that word like a tap on the text did. Returns { el(word) } or null.
+  function tqCropMount(T, ws, s, a, b) {
+    var plan = tqCropPlan(s, a, b), host, boxes = {}, obs;
+    if (!plan) return null;
+    T.insertAdjacentHTML("beforebegin", '<div class="tq-crops" id="tqCrops">' + plan.map(tqCropHtml).join("") + "</div>");
+    host = document.getElementById("tqCrops"); T.classList.add("tq-vh");
+    function key(e) { return e.dataset.a + ":" + e.dataset.w; }
+    function sync() {
+      ws.forEach(function (e) {
+        var c = e.classList, cls = c.contains("miss") ? "rc-badw" : c.contains("uns") ? "rc-unsw" : c.contains("shown") || c.contains("ok") ? "" : "hifz-mask";
+        (boxes[key(e)] || []).forEach(function (d) { d.className = "tq-wb " + cls; });
+      });
+    }
+    function draw() {
+      var y, words;
+      if (!host.isConnected) return;
+      for (y = a; y <= b; y++) {
+        words = Q.t[s - 1][y - 1].split(" ");
+        words.forEach(function (w, k) { if (/[ء-يٱ]/.test(w)) wordBoxes(s, y, words, k, function (p) { return host.querySelector('.page-box[data-p="' + p + '"]'); }, "tq-wb", y + ":" + k); });
+      }
+      host.querySelectorAll(".tq-wb").forEach(function (d) { (boxes[d.dataset.k] = boxes[d.dataset.k] || []).push(d); });
+      sync();
+    }
+    // the measured word boxes of the pages first (wordBoxes asks for a missing page and draws nothing)
+    if (EDS[edition].w) { var left = plan.length; plan.forEach(function (e) { wbNeed(e.p, function () { if (--left === 0) draw(); }); }); } else draw();
+    obs = new MutationObserver(function () { if (!T.isConnected) return obs.disconnect(); sync(); });
+    obs.observe(T, { subtree: true, attributes: true, attributeFilter: ["class"] });
+    host.onclick = function (ev) {
+      var m = ev.target.closest(".hifz-mask"), w = m && ws.filter(function (e) { return key(e) === m.dataset.k; })[0];
+      if (w) w.click();
+    };
+    return { el: function (e) { return (boxes[key(e)] || [])[0] || e; } };
+  }
   function tqSteps(root, s, a, b, N, opt) {
     opt = opt || {};
     var strict = !!opt.strict, step = strict ? 3 : opt.step || 1, started = !!opt.started;   // C12c: started = «ابدأ» of the simple tool was pressed (the first screen then offers «اسمع» again)
@@ -6760,6 +6822,7 @@
       '<p class="ht-res" id="tqRes"></p>');
     var T = document.getElementById("tqText"), B = document.getElementById("tqBtns"), H = document.getElementById("tqHint"), missed = 0, done = false, heardN = 0;
     var ws = [].slice.call(T.querySelectorAll(".ht-w"));
+    var crop = strict ? null : tqCropMount(T, ws, s, a, b);   // C21: the simple tool and the talqin station show the page; the recitation stations keep the text
     function listen() { player.playRange(s, a, b, N, function () { if (document.body.contains(T) && step === 1) go(2); }); }
     function go(k) {
       step = k; htvOff();
@@ -6772,7 +6835,7 @@
       ws.forEach(function (e) { delete e.dataset.cue; e.classList.remove("cue"); });
       if (k === 3 && strict && opt.cue && ws.length >= 8) ws.slice(0, 4).forEach(function (e) { e.dataset.cue = 1; e.classList.add("shown", "cue"); });
       if (k === 1) {
-        H.textContent = (a === b ? "استمع إلى القارئ وهو يقرأ الآية " : "استمع إلى القارئ وهو يقرأ الآيات ") + ar(N) + (N === 1 ? " مرة" : " مرات") + (a === b ? "، والآية مخفية." : "، والآيات مخفية.");
+        H.textContent = (a === b ? "استمع إلى القارئ وهو يقرأ الآية " : "استمع إلى القارئ وهو يقرأ الآيات ") + ar(N) + (N === 1 ? " مرة" : " مرات") + (crop ? "، وتابعها على الصفحة." : a === b ? "، والآية مخفية." : "، والآيات مخفية.");
         B.innerHTML = (opt.start && !started ? "" : '<button class="continue" id="tqPlay">' + ic("aplay") + "<span>اسمع</span></button>") + "<button class=\"continue\" id=\"tqSkip\">" + ic("anext") + "<span>اقرأها</span></button>";
         if (document.getElementById("tqPlay")) document.getElementById("tqPlay").onclick = listen;
         document.getElementById("tqSkip").onclick = function () { player.stop(); go(2); };
@@ -6910,7 +6973,7 @@
         btn: btn, s: s, fix: document.getElementById("htFix"), done: finish,
         follow: function (at) {   // a long group: the next word to say stays in view
           var e = ws[Math.min(ws.length - 1, at)]; if (!e) return;
-          var r = e.getBoundingClientRect(), top = (document.querySelector(".bar") || { offsetHeight: 0 }).offsetHeight + 8;
+          var r = (crop ? crop.el(e) : e).getBoundingClientRect(), top = (document.querySelector(".bar") || { offsetHeight: 0 }).offsetHeight + 8;
           if (r.top < top || r.bottom > innerHeight * 0.7) window.scrollBy({ top: r.top - Math.max(top, innerHeight * 0.3), behavior: "smooth" });
         } };
       htv.fix.hidden = true;
@@ -7565,7 +7628,7 @@
     l.push(hzPortionRange({ a: c[0] + ":" + c[1], b: c[0] + ":" + c[2] }));
     document.getElementById("hzLbl").textContent = l.join(hzEn() ? ", " : "، ");
     hzReqCard(z, c);
-    document.getElementById("hzPgt").innerHTML = hzPgToggle();
+    document.getElementById("hzPgt").innerHTML = z.k === "tq" ? "" : hzPgToggle();   // Q1/C21: the talqin station is always in the majlis (its page is the crop inside tqSteps)
   }
   // C12: the request card (design 2.11): what is asked now, in a 2px frame in the accent colour, the surah name 1.25x, and the line
   // «سورة · من آية إلى آية · المقطع n من N · صفحة p» (the passage part only when there are several)
@@ -7597,7 +7660,7 @@
     };
   }
   // ----- C12b: the programme's pieces on the mushaf page (design 2.11) -----
-  // The toggle «في المجلس | على صفحة المصحف» sits at the top of every recitation station and of the talqin (q.hzProg.on = "m" | "p", saved, never asked again).
+  // The toggle «في المجلس | على صفحة المصحف» sits at the top of every recitation station (not the talqin since C21: it shows the cropped page itself) (q.hzProg.on = "m" | "p", saved, never asked again).
   // In page mode the piece opens in the reader's edition in the memorisation mode (hifz.test.hz marks it: no hzRecord / hifzMark / lastTest / summary there), only
   // its own ayat masked. Three guards: a fixed bar «مجلس الحفظ · المقطع n من N» with «رجوع» (1), the device back returns to the station (2), q.hzProg.day.mp
   // brings the piece back from the home card (3). The piece ends by giving the station's callbacks (hzOnPiece / hzRevOnPiece / hzGtOnPiece, hzOn*Object)
@@ -7611,7 +7674,7 @@
   function hzPgWant(z) { var f = hzPgAuto; hzPgAuto = false; return f || (hzPgOn() === "p" && !z.noAuto); }   // the piece opens on the page by itself: the saved choice, or the home card
   function hzPgSwitch(v) {
     var z = HZM, p = load("hzProg", null);
-    if (!z || !p || (v !== "m" && v !== "p")) return;
+    if (!z || !p || z.k === "tq" || (v !== "m" && v !== "p")) return;
     p.on = v; save("hzProg", p);
     document.getElementById("hzPgt").innerHTML = hzPgToggle();
     if (v === "p" && !(z.tq && z.tq.isDone && z.tq.isDone())) { z.noAuto = 0; hzPgOpen(); }   // a piece already finished here only changes the choice for the next one
@@ -7624,12 +7687,11 @@
   function hzPgOpen() {
     var z = HZM, c = z && z.pc[z.pi], k = z && z.k, ks = [], y, H, T, i;
     if (!c) return;
-    if (k !== "tq" && hzGate(hzVoice())) return;   // the mic / model gate is the majlis's
+    if (hzGate(hzVoice())) return;   // the mic / model gate is the majlis's
     player.stop(); testMicOff();
     for (y = c[1]; y <= c[2]; y++) rWords(c[0] + ":" + y).forEach(function (w, j) { ks.push(c[0] + ":" + y + ":" + j); });
     H = HZPG = { k: k, z: z, c: c, ks: ks, cue: (k === "rev" || k === "gate") && ks.length >= 8 ? 4 : 0, n: k === "gate" ? z.pn[z.pi] + 1 : z.pi + 1, N: k === "gate" ? z.np : z.pc.length, rm: 0 };
     hzPgMp({ k: k, pi: z.pi, n: k === "rec" ? 1 : H.n, N: H.N, d: todayStr() });   // the portion's recitation restarts from its first piece when it comes back
-    if (k === "tq") return hzGo(mode === "pages" ? "#/p/" + pageOf(c[0], c[1]) + "?a=" + c[0] + ":" + c[1] : "#/s/" + c[0] + "/" + c[1]);   // plain reading: no mask, no hifz mode
     H.rm = hzRemind(k).used();
     var keep = load("hzResume", null);   // hifzTestPages clears the resume of the reader's own test: a programme piece must not drop it
     hifzTestPages(c[0], c[1], true);
@@ -7643,13 +7705,13 @@
     document.body.classList.toggle("has-hzpg", !!H);
     if (!H) { if (bar) bar.remove(); document.body.style.removeProperty("--hzpgh"); return; }
     h = "<b>" + (H.k === "tp" ? (en ? "Talqin" : "التلقين") : H.N > 1 ? (en ? "Memorisation session · Passage " + H.n + " of " + H.N : "مجلس الحفظ · المقطع " + ar(H.n) + " من " + ar(H.N)) : en ? "Memorisation session" : "مجلس الحفظ") + '</b><span class="hz-pgb"><button type="button" data-c="back">رجوع</button>' +
-      (H.k === "tq" ? '<button type="button" class="pri" data-c="next">' + (H.z.pi >= H.z.pc.length - 1 ? "أتممت التلقين" : "الجزء التالي") + "</button>" : '<button type="button" class="pri" data-c="done">انتهيت</button>') + "</span>";
+      '<button type="button" class="pri" data-c="done">انتهيت</button>' + "</span>";
     if (H.cue) nt += "<span>المطلع لا يدخل في النتيجة</span>";
     if (H.rm) nt += "<span>الكلمة المكشوفة محسوبة خطأً ولا رجوع فيها.</span>";
     if (nt) h += "<small>" + nt + "</small>";
     if (!bar) {
       bar = document.createElement("div"); bar.id = "hzPgBar"; bar.className = "hz-pgbar"; bar.setAttribute("role", "region"); document.body.appendChild(bar);
-      bar.onclick = function (e) { var b = e.target.closest("button"), c = b && b.dataset.c; if (c === "back") hzPgAbandon(); else if (c === "done") hzPgDone(); else if (c === "next") hzPgTqNext(); };
+      bar.onclick = function (e) { var b = e.target.closest("button"), c = b && b.dataset.c; if (c === "back") hzPgAbandon(); else if (c === "done") hzPgDone(); };
     }
     bar.setAttribute("aria-label", en ? "Memorisation session" : "مجلس الحفظ");
     bar.innerHTML = h;
@@ -7682,7 +7744,7 @@
   }
   function hzPgDone() {   // «انتهيت», the last ayah recited, or the 3rd «ذكِّرني»
     var H = HZPG, was = recite.on, t0 = Date.now();
-    if (!H || H.fin || H.k === "tq") return; H.fin = 1;
+    if (!H || H.fin) return; H.fin = 1;
     if (was) reciteStop();
     (function w() { if (was && recite.stopAt && Date.now() - t0 < 1200) return setTimeout(w, 100); hzPgFinish(H); })();   // the last words of the mic are judged first
   }
@@ -7698,11 +7760,9 @@
     hzGo("#/talqin/p");
   }
   function hzPgAbandon() { var H = HZPG; if (!H) return; H.fin = 1; if (H.k === "tp") return tqPgLeave(null); hzPgLeave({ z: H.z }); }   // «رجوع» / the device back: nothing is recorded
-  function hzPgTqNext() { var H = HZPG; if (!H || H.k !== "tq") return; hzPgLeave({ z: H.z, next: 1 }); }
   function hzPgBack(q) {   // the station again, the way the majlis shows it, with the page's result when there is one
     var z = HZM = q.z, k = z.k, rk = z.rkEnd, ev = z.rkEv;
-    hzFrame(k === "tq" ? "الورد الجديد: تلقين" : k === "rev" ? "المراجعة" : k === "gate" ? "البوابة" : "تسميع الورد", k !== "tq");
-    if (q.next) return hzNextPiece();
+    hzFrame(k === "rev" ? "المراجعة" : k === "gate" ? "البوابة" : "تسميع الورد", true);
     if (q.r && k !== "gate") hzLap(k === "rev" ? "rv" : "nw");   // the minutes on the page count
     z.noAuto = 1;   // back or done: the station stays here (the toggle can be switched); the next piece opens on the page again
     if (k === "rev") hzRevPiece(); else if (k === "gate") hzGtPiece(); else hzPiece();
@@ -7749,7 +7809,7 @@
   }
   function hzPgCard() {   // the home / programme card «أكمل المقطع n من N»
     var p = load("hzProg", null), m = p && p.st === "on" && p.day && p.day.mp, en = hzEn();
-    if (!m || m.d !== todayStr()) return "";
+    if (!m || m.d !== todayStr() || m.k === "tq") return "";   // (an old talqin-on-the-page note is ignored)
     return '<button type="button" class="continue hz-resume" id="hzPgRes" data-a="pgres">' + ic("book") + '<span class="hzr-t"><span>' + (en ? "Memorisation session" : "مجلس الحفظ") + "</span><b>" +
       (m.N > 1 ? (en ? "Continue passage " + m.n + " of " + m.N : "أكمل المقطع " + ar(m.n) + " من " + ar(m.N)) : en ? "Continue the passage" : "أكمل المقطع") + "</b></span></button>";
   }
@@ -7786,7 +7846,7 @@
       z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, remind: hzRemind("rec"), onFinish: hzOnPiece, onObject: hzOnObject, objLeft: function () { var q = load("hzProg", null); return q.w.ok ? 0 : 2 - (q.fix || 0); } });
       z.tq.go(3);
     }
-    if (hzPgWant(z)) hzPgOpen();   // C12b: the choice «على صفحة المصحف» opens the piece on the page
+    if (z.k !== "tq" && hzPgWant(z)) hzPgOpen();   // C12b (not the talqin, Q1/C21): the choice «على صفحة المصحف» opens the piece on the page
   }
   function hzNextPiece() {
     var z = HZM, p; player.stop(); z.pi++; z.noAuto = 0;

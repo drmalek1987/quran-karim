@@ -264,6 +264,7 @@
     "js": [
      "showPage",
      "showPagesV",
+     "pageRatio",
      "pageOf",
      "surahOfPage",
      "juzOfPage",
@@ -1476,6 +1477,9 @@
     "js": [
      "showTalqin",
      "tqSteps",
+     "tqCropPlan",
+     "tqCropHtml",
+     "tqCropMount",
      "tqPgOpen",
      "tqPgFinish",
      "tqPgLeave",
@@ -1660,7 +1664,6 @@
      "hzPgBack",
      "hzPgCard",
      "hzPgResume",
-     "hzPgTqNext",
      "hzPgMp",
      "hzResumeM",
      "hzWeekData",
@@ -1672,7 +1675,6 @@
      "hzPgWant",
      "arCount",
      "hzBarH",
-     "hzJumpOn",
      "hzTqPiece",
      "hzDayLine"
     ],
