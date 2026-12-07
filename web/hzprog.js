@@ -202,17 +202,19 @@
     n.adopt = (n.adopt || []).filter(function (e) { return !has(units, e.u); });
     return { prog: n, events: [] };
   }
-  // the next ids to re-learn today: 2, or 4 while the fast catch-up is on
-  function adoptToday(prog) {
-    var out = [], k = prog.fast ? 4 : 2, a = prog.adopt || [];
-    for (var i = 0; i < a.length && out.length < k; i++) if (a[i].st === "wait") out.push(a[i].u);
-    return out;
-  }
+  // C29: no per-majlis placement any more: the one-time diagnostic (diagPlan/diagResult) is the placement, so nothing is "re-learned today"
+  function adoptToday(prog) { return []; }
   // C22: units still waiting for their placement test; a "no new" plan (nn) is finished with the placement when none waits
   function waiting(prog) { var n = 0, a = prog.adopt || []; for (var i = 0; i < a.length; i++) if (a[i].st === "wait") n++; return n; }
   function placementDone(prog) { return !!prog.nn && waiting(prog) === 0; }
   // «الاثنان»: while any unit waits for its test the new ward stays at 1/4 page (no raise from calibration, breathing or the plan edit)
   function wardLocked(prog) { return !!prog.two && waiting(prog) > 0; }
+  // C29: the diagnostic ended: every unit still waiting is adopted ("in"); waiting -> 0 (wardLocked false, placementDone true). Pure, idempotent.
+  function adoptAll(prog) {
+    var n = clone(prog), a = n.adopt || [], i, k = 0;
+    for (i = 0; i < a.length; i++) if (a[i].st === "wait") { a[i].st = "in"; k++; }
+    return { prog: n, events: k ? ["adopted"] : [] };
+  }
   // whatever the score: the ledger (hzRecord) schedules it; below 80 it is due tomorrow
   function adoptResult(prog, u) {
     var n = clone(prog), e = adoptEntry(n, u);
@@ -845,7 +847,7 @@
     edit: edit, setPass: setPass, widen: widen, narrow: narrow, end: end,
     // v3
     migrate: migrate, minOk: minOk, timePlan: timePlan, effWard: effWard, stpMax: stpMax, revBudget: revBudget, estMinutes: estMinutes,
-    scopeDebt: scopeDebt, inScope: inScope, adopt: adopt, unadopt: unadopt, adoptToday: adoptToday, adoptResult: adoptResult, waiting: waiting, placementDone: placementDone, wardLocked: wardLocked,
+    scopeDebt: scopeDebt, inScope: inScope, adopt: adopt, unadopt: unadopt, adoptToday: adoptToday, adoptAll: adoptAll, adoptResult: adoptResult, waiting: waiting, placementDone: placementDone, wardLocked: wardLocked,
     instOpen: instOpen, reviewResult: reviewResult, setFast: setFast, remind: remind, REMIND_MAX: REMIND_MAX,
     excuse: excuse, weekDue: weekDue, weekDone: weekDone
   };

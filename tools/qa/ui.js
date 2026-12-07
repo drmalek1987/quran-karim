@@ -3224,17 +3224,17 @@ async function fresh(ctx, vp) {
     await hzClick('ad', 'pick'); await p.click('[data-a=start]'); await wait(700); const pk = await hzProg(); await B.c.close();
     const C = await toSum({ pre: { hzSched: LED() } }); await p.click('[data-a=start]'); await wait(700); const pn = await hzProg(); await C.c.close();
     const D = await toSum({ pre: { hzSched: LED() } }); await hzClick('ad', 'all'); await p.click('[data-a=start]'); await wait(700); const pa = await hzProg(); await D.c.close();
-    return assert(none && /لديك حفظ سابق في التطبيق: ٣ أجزاء\./.test(t0) && /أتريد أن نراجعه معًا في مجالسك؟/.test(t0) && /سنختبر ربعين في كل مجلس، فنمرّ عليه كله في نحو/.test(t0) && /ولن أحاسبك على شيء لم نختبره\./.test(t0)
-      && pr0 === 'لا الآن، أبدأ بداية جديدة:true|اختر أجزاء:false|نعم، كله:false' && chips === 'الجزء ١:false|الجزء ٢:false|الجزء ٣:false' && picked === 'true' && /نحو/.test(tall)
+    return assert(none && /لديك حفظ سابق في التطبيق: ٣ أجزاء\./.test(t0) && /أتريد أن نراجعه معًا في مجالسك؟/.test(t0) && /نبدأ باختبار تشخيص قصير \(مجلس أو مجلسان\) يقيس حفظك/.test(t0) && /ولن أحاسبك على شيء لم نختبره\./.test(t0)
+      && pr0 === 'لا الآن، أبدأ بداية جديدة:true|اختر أجزاء:false|نعم، كله:false' && chips === 'الجزء ١:false|الجزء ٢:false|الجزء ٣:false' && picked === 'true' && /تشخيص/.test(tall)
       && pk.adopt.map(e => e.u + ':' + e.st).join() === '0:wait,1:wait' && pn.adopt.length === 0 && pa.adopt.map(e => e.u).join() === '0,1,8,16', JSON.stringify([none, t0, pr0, chips, picked, tall, pk.adopt, pn.adopt, pa.adopt])); });
-  await check(GH, 'C12ب: المضموم «قيد التثبيت»: وحدتين في المراجعة، المستحق خارج النطاق ما بيدخلش، وبعد الاختبار بيبقى «داخل»', async () => {
+  await check(GH, 'C12ب (C29): المضموم ينتظر التشخيص: ما فيش وحدات «قيد التثبيت»، والمنتظر بيدخل السرد (ربع لحد التشخيص)، والمستحق خارج النطاق ما بيدخلش، والمضمومة تفضل «تنتظر» بعد المراجعة', async () => {
     const fresh = () => ({ r: TODAYS(), iv: 30, lp: 0 });
     const { c } = await hzPlan({ tq: 1, wd: WOKX, from: '112:1', top: { adopt: [{ u: 's108', st: 'wait' }, { u: 's109', st: 'wait' }, { u: 's110', st: 'wait' }] }, pre: { hzRev: MEMR, hzSched: { ...DUE, s108: fresh(), s109: fresh(), s110: fresh(), s111: { r: '2020-1-1', iv: 1, lp: 0 } } } });
     await hzGoSt('rev'); const d = await hzDay(), lbl = await hzTxt('#hzLbl'); const ks = d.rv.map(x => x[0]);
     for (let i = 0; i < d.rv.length; i++) { const [s, a, b2] = d.rv[i]; await hzSay(await hzWords(s, a, b2)); if (i < d.rv.length - 1) { await p.click('[data-a=nextrv]'); await wait(300); } }
     const p1 = await hzProg(); await c.close();
-    return assert(d.ad.join() === 's108,s109' && d.ai.length === 2 && ks.includes(108) && ks.includes(109) && !ks.includes(110) && !ks.includes(111) && ks.includes(112) && /\(قيد التثبيت\)/.test(lbl || '') === (d.ai.includes(0))
-      && p1.adopt.map(e => e.u + ':' + e.st).join() === 's108:in,s109:in,s110:wait', JSON.stringify([d.ad, d.ai, ks, lbl, p1.adopt])); });
+    return assert((d.ad || []).length === 0 && d.ai.length === 0 && ks.includes(108) && ks.includes(109) && ks.includes(110) && !ks.includes(111) && ks.includes(112) && !/\(قيد التثبيت\)/.test(lbl || '')
+      && p1.adopt.map(e => e.u + ':' + e.st).join() === 's108:wait,s109:wait,s110:wait', JSON.stringify([d.ad, d.ai, ks, lbl, p1.adopt])); });
   await check(GH, 'C12ب: رأس المجلس: مقياس واحد «x من y وجهًا»، سطر الدقائق، شريحة الدين، وقائمة ⋯ (إيقاف مؤقت / تعديل الخطة) ومفتاح المضاعفة بس لما الدين ≥ ٦', async () => {
     const A = await hzPlan({ ward: 1, wk10: 1, from: '100:1', pre: { hzRev: MEMR, hzSched: OVER }, top: { nMaj: 1 } });
     const hd = await hzTxt('.hz-hdr'), met = await hzMet(), debt = await hzTxt('.hz-debt'), mins = await hzTxt('.hz-mins'); const old = await ev(() => !/الورد [٠-٩]+ من|المجتاز/.test(document.querySelector('.hz-hdr').innerText));
@@ -4092,7 +4092,7 @@ async function fresh(ctx, vp) {
     const A = await c22Open(); const r = await ev(() => ({ card: document.querySelector('.hz-qcard').innerText.replace(/\s+/g, ' '), b: [...document.querySelectorAll('.hz-goal')].map(e => [e.innerText.trim(), Math.round(e.getBoundingClientRect().height)]), q1: !!document.querySelector('[data-v=q1]'), sw: document.documentElement.scrollWidth <= innerWidth }));
     await A.c.close();
     return assert(/ما الذي تريده من المجلس؟/.test(r.card) && /السؤال ١ من ٦/.test(r.card) && r.b.map(x => x[0]).join('|') === 'أحفظ جديدًا|أثبّت حفظًا قديمًا|الاثنان معًا' && r.b.every(x => x[1] >= 44) && !r.q1 && r.sw, JSON.stringify(r)); });
-  await check(GC22, 'C22 Q2: «أثبّت»/«الاثنان» بيفتحوا شبكة ٣٠ جزءًا (≥ ٤٤px، أرقام هندية، «التالي» معطّل لحد ما تختار) وسطر اختبار التحديد بيتحسب', async () => {
+  await check(GC22, 'C22 Q2: «أثبّت»/«الاثنان» بيفتحوا شبكة ٣٠ جزءًا (≥ ٤٤px، أرقام هندية، «التالي» معطّل لحد ما تختار) وسطر اختبار التشخيص (عدد الأسئلة) بيتحسب', async () => {
     const out = [];
     for (const g of ['keep', 'both']) {
       const A = await c22Open(g, { w: 360, h: 780 });
@@ -4101,7 +4101,7 @@ async function fresh(ctx, vp) {
       await c22Juz([2]); const r2 = await ev(() => document.querySelectorAll('.hz-jc[aria-pressed=true]').length); await A.c.close(); out.push([g, r0, r1, r2]);
     }
     return assert(out.every(([g, r0, r1, r2]) => r0.chips.length === 30 && r0.chips[0][0] === '١' && r0.chips[29][0] === '٣٠' && r0.chips.every(x => x[1] >= 44 && x[2] >= 44) && r0.dis && r0.sw && /ما الأجزاء التي حفظتَها من قبل؟/.test(r0.card) && /السؤال ٢ من/.test(r0.card)
-      && !r1.dis && r1.on === 2 && /اخترت جزءين/.test(r1.info) && /اختبار التحديد \(الأجزاء ١ و٢\): ١٦ ربعًا، ربعان في كل مجلس، نحو أسبوع ونصف/.test(r1.info) && r2 === 1), JSON.stringify(out)); });
+      && !r1.dis && r1.on === 2 && /اخترت جزءين/.test(r1.info) && /اختبار التشخيص \(الأجزاء ١ و٢\): نحو ١٤ سؤالًا في مجلس أو مجلسين/.test(r1.info) && r2 === 1), JSON.stringify(out)); });
   await check(GC22, 'C22 Q2: التنقّل أمامًا وخلفًا متّسق لكل هدف: جديد ٦ أسئلة، أثبّت ٥ (بلا س١ وبلا مقدار الورد)، الاثنان ٦ (الورد ثابت ربع فلا س٣)', async () => {
     const R = {};
     const A = await c22Open('new'); R.newF = await c22Fwd(); R.newB = await c22Back(); await A.c.close();
@@ -4114,31 +4114,28 @@ async function fresh(ctx, vp) {
     const A = await c22Open('keep', { pre: C22P() }); await c22Juz([1, 2, 3, 4, 5, 6]); await c22Fwd();
     const s = await ev(() => ({ big: document.querySelector('.hz-big').innerText.replace(/\s+/g, ' '), note: document.querySelector('.hz-sheikh').innerText.replace(/\s+/g, ' '), mins: document.querySelector('.hz-mins').innerText, st: document.querySelector('[data-a=start]').innerText }));
     const pr = await c22Prog(); const led = await ev(() => localStorage.getItem('q.hzSched')); await A.c.close();
-    return assert(!/الختم|وجه في كل مجلس/.test(s.big) && /اختبار محفوظك ومراجعته/.test(s.big) && /اختبار التحديد \(الأجزاء ١–٦\): ٤٨ ربعًا، ربعان في كل مجلس، نحو ٥ أسابيع/.test(s.note) && /اختبار التحديد/.test(s.st)
-      && pr.nn === 1 && pr.two === 0 && pr.ward === 0.25 && !!pr.cur && pr.adopt.length === 48 && pr.adopt.every(e => e.st === 'wait') && pr.dj.join() === '1,2,3,4,5,6' && /اختبار التحديد/.test(pr.sum) && /مراجعة/.test(pr.sum) && (!led || led === '{}'), JSON.stringify([s, pr.adopt.length, pr.sum, led])); });
-  await check(GC22, 'C22 Q2: «الاثنان»: الملخص ورد ربع وجه وسطر اختبار التحديد وجملة الورد الثابت؛ وبدء الخطة two=1 والورد ربع والوحدات المعلنة تنتظر', async () => {
+    return assert(!/الختم|وجه في كل مجلس/.test(s.big) && /اختبار محفوظك ومراجعته/.test(s.big) && /اختبار التشخيص \(الأجزاء ١–٦\): نحو ٣٠ سؤالًا في مجلس أو مجلسين/.test(s.note) && /اختبار التشخيص/.test(s.st)
+      && pr.nn === 1 && pr.two === 0 && pr.ward === 0.25 && !!pr.cur && pr.adopt.length === 48 && pr.adopt.every(e => e.st === 'wait') && pr.dj.join() === '1,2,3,4,5,6' && /اختبار التشخيص/.test(pr.sum) && /مراجعة/.test(pr.sum) && (!led || led === '{}'), JSON.stringify([s, pr.adopt.length, pr.sum, led])); });
+  await check(GC22, 'C22 Q2: «الاثنان»: الملخص ورد ربع وجه وسطر اختبار التشخيص وجملة الورد الثابت؛ وبدء الخطة two=1 والورد ربع والوحدات المعلنة تنتظر', async () => {
     const A = await c22Open('both', { pre: C22P() }); await c22Juz([1, 2]); await c22Fwd();
     const s = await ev(() => ({ big: document.querySelector('.hz-big').innerText.replace(/\s+/g, ' '), note: document.querySelector('.hz-sheikh').innerText.replace(/\s+/g, ' ') }));
     const pr = await c22Prog(); await A.c.close();
-    return assert(/ربع وجه في كل مجلس/.test(s.big) && /اختبار التحديد \(الأجزاء ١ و٢\): ١٦ ربعًا، ربعان في كل مجلس/.test(s.note) && /ربع وجه حتى ينتهي الاختبار/.test(s.note) && pr.two === 1 && pr.nn === 0 && pr.ward === 0.25 && pr.adopt.length === 16 && pr.adopt.every(e => e.st === 'wait') && pr.dj.join() === '1,2' && pr.bg === 0, JSON.stringify([s, pr.ward, pr.adopt.length])); });
+    return assert(/ربع وجه في كل مجلس/.test(s.big) && /اختبار التشخيص \(الأجزاء ١ و٢\): نحو ١٤ سؤالًا في مجلس أو مجلسين/.test(s.note) && /ربع وجه حتى ينتهي اختبار التشخيص/.test(s.note) && pr.two === 1 && pr.nn === 0 && pr.ward === 0.25 && pr.adopt.length === 16 && pr.adopt.every(e => e.st === 'wait') && pr.dj.join() === '1,2' && pr.bg === 0, JSON.stringify([s, pr.ward, pr.adopt.length])); });
   await check(GC22, 'C22 Q3: «أحفظ جديدًا» وسجل فاضي = الافتراضي ربع وجه (bg=1)، وبسجل موجود الافتراضي نصف وجه (bg=0)', async () => {
     const A = await c22Open('new', { pre: C22P() }); await c22Fwd(); const s = await hzTxt('.hz-big'); const pr = await c22Prog(); await A.c.close();
     const B = await c22Open('new', { pre: { hzSched: { 0: { r: '2020-1-1', iv: 7, lp: 0 } } } }); await c22Fwd(); const s2 = await hzTxt('.hz-big'); const pr2 = await c22Prog(); await B.c.close();
     return assert(/ربع وجه في كل مجلس/.test(s) && pr.ward === 0.25 && pr.bg === 1 && pr.nn === 0 && pr.two === 0 && /نصف وجه في كل مجلس/.test(s2) && pr2.ward === 0.5 && pr2.bg === 0, JSON.stringify([s, pr.ward, pr.bg, s2, pr2.ward, pr2.bg])); });
   const NN = o => ({ top: { nn: 1, dj: [1], from: '1:1', adopt: [{ u: '0', st: 'wait' }, { u: '1', st: 'wait' }, { u: '2', st: 'wait' }], ...(o || {}) }, from: '1:1', pre: { hzSched: {} } });
-  await check(GC22, 'C22 Q2: بيت «أثبّت»: بلا محطتي الورد، فيه المراجعة والمتشابهات، وبلا «ورد/ختم» في اللوحة، والحلقة = نسبة الوحدات المختبرة، وبطاقة المركز بسطر اختبار التحديد', async () => {
+  await check(GC22, 'C22 Q2: بيت «أثبّت»: بلا محطتي الورد، فيه المراجعة والمتشابهات، وبلا «ورد/ختم» في اللوحة، والحلقة = نسبة الوحدات المختبرة، وبطاقة المركز بسطر اختبار التشخيص', async () => {
     const A = await hzPlan(NN()); const h = await ev(() => ({ st: [...document.querySelectorAll('.hz-st b')].map(e => e.innerText), title: document.querySelector('.hz-title').innerText, note: (document.querySelector('.hz-sheikh') || {}).innerText, min: document.querySelector('.hz-mins') ? document.querySelector('.hz-mins').innerText : '', pct: document.querySelector('.hz-pt').innerText }));
     await hzClick('plan'); const pl = await hzTxt('#hzPlan'); await A.c.close();
     const B = await hzPlan(NN({ adopt: [{ u: '0', st: 'in' }, { u: '1', st: 'wait' }], sn: { k: 'b' } })); const h2 = await ev(() => ({ pt: document.querySelector('.hz-pt').innerText, step: (document.querySelector('.hz-step') || {}).innerText })); await B.c.close();
-    return assert(h.st.join() === 'المراجعة,المتشابهات' && h.title === 'تثبيت المحفوظ' && /اختبار التحديد مع المراجعة/.test(h.note) && !/ورد اليوم/.test(pl) && !/الختم/.test(pl) && /اختُبر ٠ من ٣ أرباع/.test(pl) && /^اليوم [٠-٩]+ — أنجزتَ ٠٪/.test(h.pct) && /الجزء ١/.test(pl) && /اختبار محفوظك ومراجعته/.test(pl) && /٥٠٪/.test(h2.pt) && /زدتُه ربع وجه/.test(h2.step || ''), JSON.stringify([h, pl, h2])); });
-  await check(GC22, 'C22 Q2: اختبار التحديد في المجلس لوحدات بلا سجل: وحدتان في المراجعة، وتتحول «داخل» ويُكتب لها جدولة (الخطأ = غدًا، الإتقان = درجة السلّم)، والثالثة تنتظر', async () => {
+    return assert(h.st.join() === 'المراجعة,المتشابهات' && h.title === 'تثبيت المحفوظ' && /اليوم: مراجعتك/.test(h.note) && !/ورد اليوم/.test(pl) && !/الختم/.test(pl) && /التشخيص: لم يبدأ/.test(pl) && /^اليوم [٠-٩]+ — أنجزتَ ٠٪/.test(h.pct) && /الجزء ١/.test(pl) && /اختبار محفوظك ومراجعته/.test(pl) && /٥٠٪/.test(h2.pt) && /زدتُه ربع وجه/.test(h2.step || ''), JSON.stringify([h, pl, h2])); });
+  await check(GC22, 'C22 Q2 (C29): لوحدات «أثبّت» بلا سجل: المراجعة ما فيهاش وحدات «قيد التثبيت» (التشخيص هو التحديد) وتفضل كلها «تنتظر» بعد المراجعة', async () => {
     const A = await hzPlan(NN()); await hzGoSt('rev'); const d = await hzDay();
-    for (let i = 0; i < d.rv.length; i++) { const [s, a, b2] = d.rv[i]; await hzSay(await hzWords(s, a, b2)); if (i < d.rv.length - 1) { await p.click('[data-a=nextrv]'); await wait(300); } }
+    for (let i = 0; i < d.rv.length; i++) { await hzSay(['كلمة']); await p.click('#tqDone'); await wait(300); if (i < d.rv.length - 1) { await p.click('[data-a=nextrv]'); await wait(300); } }
     const p1 = await hzProg(); await ev(() => hzPendFlush()); const S1 = await ev(() => JSON.parse(localStorage.getItem('q.hzSched') || '{}')); await A.c.close();
-    const B = await hzPlan(NN({ adopt: [{ u: '0', st: 'wait' }] })); await hzGoSt('rev'); const d2 = await hzDay();
-    for (let i = 0; i < d2.rv.length; i++) { await hzSay(['كلمة']); await p.click('#tqDone'); await wait(300); if (i < d2.rv.length - 1) { await p.click('[data-a=nextrv]'); await wait(300); } }
-    const p2 = await hzProg(); await ev(() => hzPendFlush()); const S2 = await ev(() => JSON.parse(localStorage.getItem('q.hzSched') || '{}')); await B.c.close();
-    return assert(d.ad.join() === '0,1' && d.ai.length >= 2 && p1.adopt.map(e => e.u + ':' + e.st).join() === '0:in,1:in,2:wait' && S1['0'] && S1['1'] && !S1['2'] && S1['0'].iv >= 3 && p2.adopt.map(e => e.st).join() === 'in' && S2['0'] && S2['0'].iv === 1 && S2['0'].res < 80, JSON.stringify([d.ad, d.ai, p1.adopt, S1, S2])); });
+    return assert((d.ad || []).length === 0 && (d.ai || []).length === 0 && p1.adopt.map(e => e.u + ':' + e.st).join() === '0:wait,1:wait,2:wait' && !S1['0'] && !S1['1'] && !S1['2'], JSON.stringify([d.ad, d.ai, p1.adopt, S1])); });
   await check(GC22, 'C22 Q2: خطة «أثبّت» ما بتكتملش ولا بتعرض ورد: النوع «يوم مراجعة»، cur ثابت، والأيام الفايتة ما بتفرضش بوابة', async () => {
     const A = await hzPlan(NN({ adopt: [{ u: '0', st: 'in' }], att: dS(3), start: dS(10), streak: 4 })); const d = await hzDay(), pr0 = await hzProg(); await A.c.close();
     return assert(pr0.cur === '1:1' && pr0.st === 'on' && pr0.w == null && !pr0.gateOwed && d.k === 'revDay' && d.s.length === 4, JSON.stringify([pr0.cur, pr0.st, pr0.w, pr0.gateOwed, d.k])); });
@@ -4151,22 +4148,22 @@ async function fresh(ctx, vp) {
     const A = await hzPlan({ top: { two: 1, ward: 0.25, adopt: [{ u: '0', st: 'wait' }] }, pre: { hzSched: {} } }); await hzClick('menu'); await hzClick('editplan');
     await hzClick('ward', 1); const r = await ev(() => ({ w: (document.querySelector('.hz-note.warn') || {}).innerText, dis: document.querySelector('[data-a=editsave]').disabled }));
     await hzClick('ward', 0.25); const r2 = await ev(() => document.querySelector('[data-a=editsave]').disabled); await A.c.close();
-    return assert(/ربع وجه حتى ينتهي اختبار التحديد/.test(r.w) && r.dis && !r2, JSON.stringify([r, r2])); });
+    return assert(/ربع وجه حتى ينتهي اختبار التشخيص/.test(r.w) && r.dis && !r2, JSON.stringify([r, r2])); });
   await check(GC22, 'C22b: «أثبّت»: التسمية بالأجزاء المعلنة (١–٣ و٢٨) لا بالمدى، والموضع بدل الربع مع جزء ≥ ٢٨، والدقائق في الملخص = الرئيسية = بطاقة المركز في اليوم الأول، والحلقة ٠٪', async () => {
     const A = await c22Open('keep', { pre: C22P() }); await c22Juz([1, 2, 3, 28]); const j = await hzTxt('.hz-info'); await c22Fwd();
     const s = await ev(() => ({ big: document.querySelector('.hz-big').innerText.replace(/\s+/g, ' '), note: document.querySelector('.hz-sheikh').innerText.replace(/\s+/g, ' '), mins: document.querySelector('.hz-mins').innerText }));
     const pr = await c22Prog(); const home = await ev(() => ({ mins: (document.querySelector('.hz-mins') || {}).innerText, rev: [...document.querySelectorAll('.hz-st')].map(e => e.innerText.replace(/\s+/g, ' '))[0], pt: document.querySelector('.hz-pt').innerText }));
     await hzClick('plan'); const pl = await hzTxt('#hzPlan'); await A.c.close();
     const m = t => (t.match(/[٠-٩]+/) || [''])[0];
-    return assert(/الأجزاء ١–٣ و٢٨/.test(s.big) && !/التحريم|الفاتحة/.test(s.big) && /اختبار التحديد \(الأجزاء ١–٣ و٢٨\): ٣٣ موضعًا، موضعان في كل مجلس/.test(s.note) && /٣٣ موضعًا/.test(j) && m(s.mins) === m(home.mins) && /^المراجعة/.test(home.rev) && home.rev.includes(m(s.mins)) && /أنجزتَ ٠٪/.test(home.pt) && pr.sumM === +s.mins.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+/)[0]  && /الأجزاء ١–٣ و٢٨/.test(pl) && !/التحريم|الفاتحة/.test(pl), JSON.stringify([s, j, home, pr.sumM, pl])); });
+    return assert(/الأجزاء ١–٣ و٢٨/.test(s.big) && !/التحريم|الفاتحة/.test(s.big) && /اختبار التشخيص \(الأجزاء ١–٣ و٢٨\): نحو ٢٢ سؤالًا في مجلس أو مجلسين/.test(s.note) && /نحو ٢٢ سؤالًا/.test(j) && m(s.mins) === m(home.mins) && /^المراجعة/.test(home.rev) && home.rev.includes(m(s.mins)) && /أنجزتَ ٠٪/.test(home.pt) && pr.sumM === +s.mins.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+/)[0]  && /الأجزاء ١–٣ و٢٨/.test(pl) && !/التحريم|الفاتحة/.test(pl), JSON.stringify([s, j, home, pr.sumM, pl])); });
   await check(GC22, 'C22 الإنجليزي: سؤال الهدف وشبكة الأجزاء والملخص (أثبّت/الاثنان) بلا عربي، وبلا تمرير جانبي على ٣٦٠', async () => {
     const A = await c22Open(null, { pre: { lang: 'en', hzSched: {} }, w: 360, h: 780 }); const g = await ev(() => ({ all: document.querySelector('.hz').innerText.replace(/\s+/g, ' '), sw: document.documentElement.scrollWidth <= innerWidth }));
     await hzClick('goal', 'keep'); await c22Juz([1, 2]); const j = await ev(() => ({ all: document.querySelector('.hz').innerText.replace(/\s+/g, ' '), chip: document.querySelector('.hz-jc').innerText.trim(), sw: document.documentElement.scrollWidth <= innerWidth }));
     await c22Fwd(); const s = await ev(() => ({ all: document.querySelector('.hz').innerText.replace(/\s+/g, ' '), sw: document.documentElement.scrollWidth <= innerWidth })); await A.c.close();
     const B = await c22Open('both', { pre: { lang: 'en', hzSched: {} } }); await c22Juz([1]); await c22Fwd(); const s2 = await hzTxt('.hz'); await B.c.close();
     const ar = t => /[ء-ي]/.test(t);
-    return assert(!ar(g.all) && g.sw && /What do you want from the session\?/.test(g.all) && /Both together/.test(g.all) && !ar(j.all) && j.chip === '1' && /Chosen: 2 ajza'/.test(j.all) && /Placement test \(Juz' 1 and 2\): 16 quarters, two per session/.test(j.all) && j.sw
-      && !ar(s.all.replace(/\s/g, '')) && /placement test and review/.test(s.all) && /Start now: the placement test|Start: first session/.test(s.all) && s.sw && /quarter page per session/.test(s2) && /Placement test \(Juz' 1\): 8 quarters/.test(s2), JSON.stringify([g.all, j.all, s.all, s2])); });
+    return assert(!ar(g.all) && g.sw && /What do you want from the session\?/.test(g.all) && /Both together/.test(g.all) && !ar(j.all) && j.chip === '1' && /Chosen: 2 ajza'/.test(j.all) && /Diagnostic test \(Juz' 1 and 2\): about 14 questions in one or two sessions/.test(j.all) && j.sw
+      && !ar(s.all.replace(/\s/g, '')) && /placement test and review/.test(s.all) && /Start now: the diagnostic test|Start: first session/.test(s.all) && s.sw && /quarter page per session/.test(s2) && /Diagnostic test \(Juz' 1\): about 10 questions in one or two sessions/.test(s2), JSON.stringify([g.all, j.all, s.all, s2])); });
   for (const th of ['light', 'dark']) await check(GC22, 'C22 (' + th + '): تباين شبكة الأجزاء وإجابات الهدف ≥ ٤٫٥ (النص) وبلا ألوان ثابتة', async () => {
     const A = await c22Open(null, { pre: { theme: th, hzSched: {} }, w: 360, h: 780 }); const c1 = [await crOf('.hz-goal')]; await hzClick('goal', 'keep'); await c22Juz([3]); await p.click('.hz-nav .hz-btn.ghost'); await wait(150); const c1b = await crOf('.hz-goal[aria-pressed=true]'); await p.click('.hz-goal[data-v=keep]'); await wait(150); await c22Juz([4]);
     const c2 = [await crOf('.hz-jc'), await crOf('.hz-jc[aria-pressed=true]')]; await A.c.close();
@@ -4254,6 +4251,26 @@ async function fresh(ctx, vp) {
     await p.reload(); await wait(900); await openDg(); const t2 = await hzTxt('#hzWork'), e = await hzProg(), nd = await ev(() => document.querySelectorAll('.hz-sum').length); await c.close();
     return assert(/نتيجة التشخيص/.test(t1) && /الجزء ٣٠: ٨٠٪/.test(t1) && a.dg.res && a.dg.res.juz[30].avg === 80 && a.wk.some(x => x.u === '113:1') && a.mutDue.includes(kk[0]) && !a.mutDue.includes(kk[1]) && a.dg.res.sardAmt === null && chips === 4
       && typeof b.sdAmt === 'number' && b.sdAmt > 0 && chips2 === 0 && b.dg.res.sardAmt > 0 && /نتيجة التشخيص/.test(t2) && !/السؤال/.test(t2) && e.dg.done === 1 && e.dg.ans.length === 5 && nd >= 1, JSON.stringify([t1, a.dg.res, b.sdAmt, chips, chips2, t2])); });
+  // ================= برنامج الحفظ #32 (C29): التشخيص هو التحديد =================
+  const G29 = 'برنامج الحفظ (C29): التشخيص هو التحديد';
+  const dgOpen = async () => { if (!(await ev(() => !!document.querySelector('.hz-mnu')))) { await p.click('.hz-mb'); await wait(200); } await p.click('[data-a=dgstart]'); await p.waitForFunction(() => /نتيجة التشخيص|السؤال/.test((document.getElementById('hzWork') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => {}); };
+  const dgSeed = async () => { await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); delete q.min; q.dg = { plan: [[]], si: 0, qi: 0, t0: 1, done: 1, ans: [{ t: 'place', j: 30, k: '112:1', score: 95, sec: 20, pages: 0.1 }, { t: 'place', j: 30, k: '113:1', score: 85, sec: 20, pages: 0.1 }, { t: 'place', j: 30, k: '114:1', score: 75, sec: 20, pages: 0.1 }] }; localStorage.setItem('q.hzProg', JSON.stringify(q)); }); await p.reload(); await p.waitForFunction(() => !!document.querySelector('.hz-home'), null, { timeout: 15000 }).catch(() => {}); };
+  await check(G29, 'C29: خطة «أثبّت» (جزء ٣٠): بطاقة «ابدأ بالتشخيص» + زر «ابدأ التشخيص» أول الرئيسية، المراجعة مفتوحة، والمقياس «لم يبدأ»؛ وبعد نتيجة التشخيص كل الوحدات «داخل» والبطاقة تختفي وزر «ابدأ حفظًا جديدًا» يظهر', async () => {
+    const { c } = await hzPlan({ from: '108:1', top: { nn: 1, dj: [30], adopt: [{ u: 's78', st: 'wait' }, { u: 's79', st: 'wait' }, { u: 's80', st: 'wait' }] }, pre: { hzSched: {} } });
+    const h0 = await ev(() => ({ card: (document.querySelector('.hz-dgc') || {}).innerText || '', first: (document.querySelector('.hz-main').firstElementChild || {}).className, btn: (document.querySelector('.hz-main [data-a=dgstart]') || {}).innerText || '', rev: !!document.querySelector('.hz-main [data-a=stn][data-v=rev]'), nn: !!document.querySelector('[data-a=nnnew]') }));
+    await hzClick('plan'); const pl0 = await hzTxt('#hzPlan');
+    await dgSeed(); await dgOpen(); await p.waitForFunction(() => /نتيجة التشخيص/.test((document.getElementById('hzWork') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => {});
+    const a = await hzProg(); await p.click('#hzWork [data-a=stback]'); await p.waitForFunction(() => !!document.querySelector('.hz-home'), null, { timeout: 15000 }).catch(() => {});
+    const h1 = await ev(() => ({ card: !!document.querySelector('.hz-dgc'), nn: !!document.querySelector('[data-a=nnnew]') })); await hzClick('plan'); const pl1 = await hzTxt('#hzPlan'); await c.close();
+    return assert(/ابدأ بالتشخيص/.test(h0.card) && /نحو ١٠ أسئلة في مجلس أو مجلسين/.test(h0.card) && h0.btn === 'ابدأ التشخيص' && /hz-dgc/.test(h0.first) && !h0.nn && /التشخيص: لم يبدأ/.test(pl0)
+      && a.adopt.length === 3 && a.adopt.every(e => e.st === 'in') && a.dg.res && a.diag && a.diag.overall === 85 && !h1.card && h1.nn && /التشخيص: ٨٥٪/.test(pl1), JSON.stringify([h0, pl0, a.adopt, a.diag, h1, pl1])); });
+  await check(G29, 'C29: «الاثنان»: سطر «ربع وجه حتى ينتهي اختبار التشخيص» + البطاقة طول ما فيه وحدات تنتظر، وبعد التشخيص السطر والبطاقة يختفوا ووردها مش مقفول', async () => {
+    const { c } = await hzPlan({ from: '108:1', top: { two: 1, ward: 0.25, dj: [30], adopt: [{ u: 's78', st: 'wait' }, { u: 's79', st: 'wait' }] }, pre: { hzSched: {} } });
+    const c0 = await ev(() => !!document.querySelector('.hz-dgc')); await hzClick('plan'); const pl0 = await hzTxt('#hzPlan');
+    await dgSeed(); await dgOpen(); await p.waitForFunction(() => /نتيجة التشخيص/.test((document.getElementById('hzWork') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => {});
+    const a = await hzProg(); await p.click('#hzWork [data-a=stback]'); await p.waitForFunction(() => !!document.querySelector('.hz-home'), null, { timeout: 15000 }).catch(() => {});
+    const c1 = await ev(() => !!document.querySelector('.hz-dgc')); await hzClick('plan'); const pl1 = await hzTxt('#hzPlan'); await c.close();
+    return assert(c0 && /ربع وجه حتى ينتهي اختبار التشخيص/.test(pl0) && a.adopt.every(e => e.st === 'in') && a.two === 1 && a.ward === 0.25 && !c1 && !/حتى ينتهي اختبار/.test(pl1), JSON.stringify([c0, pl0, a.adopt, c1, pl1])); });
   // ================= برنامج الحفظ #32 (C27b): الاختبار الدوري في المجلس + التذكير =================
   const G27 = 'برنامج الحفظ (C27b): الاختبار الدوري';
   // from 67 (juz' 29), cur 78 (juz' 30): juz' 29 is complete and its surahs are known (hifzAyat), so ptDue = {juz, 29}

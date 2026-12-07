@@ -354,12 +354,12 @@ test('v3 scopeDebt: in-range, adopted-in, adopted-wait, out-of-range, over < 3',
   assert.strictEqual(H.scopeDebt(q, due), 3);                        // wait stops counting; adopted-in out of range counts
   assert.ok(H.inScope(q, due[0])); assert.ok(!H.inScope(q, due[3])); assert.ok(H.inScope(q, due[4])); assert.ok(!H.inScope(q, due[1]));
 });
-test('v3 adoption: adopt, order, unadopt gate rule, adoptToday 2 or 4, adoptResult, create prior', () => {
+test('v3 adoption: adopt, order, unadopt gate rule, adoptToday [] (C29), adoptResult, create prior', () => {
   let p = H.adopt(mk(), ['a', 'b', 'c']).prog; p = H.adopt(p, ['b', 'd', 'e']).prog;
   assert.deepStrictEqual(p.adopt.map((e) => e.u), ['a', 'b', 'c', 'd', 'e']);
-  assert.deepStrictEqual(H.adoptToday(p), ['a', 'b']);
-  assert.deepStrictEqual(H.adoptToday(Object.assign({}, p, { fast: 1 })), ['a', 'b', 'c', 'd']);
-  const r = H.adoptResult(p, 'a').prog; assert.strictEqual(r.adopt[0].st, 'in'); assert.deepStrictEqual(H.adoptToday(r), ['b', 'c']);
+  assert.deepStrictEqual(H.adoptToday(p), []);                                   // C29: the one-time diagnostic is the placement, no per-majlis units any more (was ['a','b'])
+  assert.deepStrictEqual(H.adoptToday(Object.assign({}, p, { fast: 1 })), []);   // (was 4 with the fast catch-up)
+  const r = H.adoptResult(p, 'a').prog; assert.strictEqual(r.adopt[0].st, 'in'); assert.deepStrictEqual(H.adoptToday(r), []);
   assert.deepStrictEqual(H.unadopt(p, ['a', 'c']).prog.adopt.map((e) => e.u), ['b', 'd', 'e']);
   assert.strictEqual(H.unadopt(Object.assign({}, p, { gateOwed: true }), ['a']).err, 'gate');
   const c = mk({ prior: ['x', 'y', 'x'] }); assert.deepStrictEqual(c.adopt, [{ u: 'x', st: 'wait' }, { u: 'y', st: 'wait' }]);
@@ -522,7 +522,7 @@ test('C22 declared units adopt as waiting without any ledger (create prior)', ()
   const p = mk({ prior: ['0', '1', 's58'], dj: [1] });
   assert.deepStrictEqual(p.adopt, [{ u: '0', st: 'wait' }, { u: '1', st: 'wait' }, { u: 's58', st: 'wait' }]);
   assert.strictEqual(H.waiting(p), 3); assert.deepStrictEqual(p.dj, [1]);
-  assert.deepStrictEqual(H.adoptToday(p), ['0', '1']);                       // two a majlis, with no ledger entry behind them
+  assert.deepStrictEqual(H.adoptToday(p), []);                               // C29: none a majlis (was two); the diagnostic places them
   const q = H.adoptResult(p, '0').prog; assert.strictEqual(H.waiting(q), 2);
   const n = H.adoptResult(mk(), 'zz').prog; assert.deepStrictEqual(n.adopt, [{ u: 'zz', st: 'in' }]);   // a unit never adopted before still goes in
 });
@@ -561,6 +561,17 @@ test('C22 placementDone: nn plan whose units were all tested', () => {
   assert.strictEqual(H.placementDone(p), false);
   p = H.adoptResult(H.adoptResult(p, '0').prog, '1').prog;
   assert.strictEqual(H.placementDone(p), true); assert.strictEqual(H.placementDone(mk({ prior: [] })), false);   // not an nn plan
+});
+test('C29 adoptAll: the diagnostic adopts every waiting unit (pure, idempotent); nn placementDone, two unlocked', () => {
+  const nn = mk({ nn: 1, prior: ['0', '1', '2'] }), two = mk({ two: 1, prior: ['0', '1', '2'] });
+  assert.strictEqual(H.waiting(nn), 3); assert.strictEqual(H.placementDone(nn), false); assert.strictEqual(H.wardLocked(two), true);
+  const a = H.adoptAll(nn); assert.deepStrictEqual(a.prog.adopt, [{ u: '0', st: 'in' }, { u: '1', st: 'in' }, { u: '2', st: 'in' }]);
+  assert.deepStrictEqual(a.events, ['adopted']); assert.strictEqual(H.waiting(nn), 3);   // the input is untouched
+  assert.strictEqual(H.waiting(a.prog), 0); assert.strictEqual(H.placementDone(a.prog), true);
+  const b = H.adoptAll(two).prog; assert.strictEqual(H.wardLocked(b), false); assert.strictEqual(b.ward, 0.25);
+  const c = H.adoptAll(a.prog); assert.deepStrictEqual(c.prog.adopt, a.prog.adopt); assert.deepStrictEqual(c.events, []);
+  assert.strictEqual(H.inScope(a.prog, { u: '1', a: '2:1', b: '2:2' }), true);
+  assert.deepStrictEqual(H.adoptAll(mk()).prog.adopt, []);
 });
 test('C22 «both» (two): ward 1/4 whatever the answers, no raise while a unit waits, free after', () => {
   let p = mk({ two: 1, ward: 2, weeks: 2, min: 30, prior: ['0', '1', '2', '3', '4', '5', '6'] });

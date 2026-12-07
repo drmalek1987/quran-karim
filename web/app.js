@@ -7111,7 +7111,7 @@
     attempt: ["محاولة واحدة", "محاولتان", "محاولتين", "محاولات", "محاولة", "attempt"], passage: ["موضع واحد", "موضعان", "موضعين", "مواضع", "موضعًا", "passage"],
     unit: ["وحدة واحدة", "وحدتان", "وحدتين", "وحدات", "وحدة", "unit"], month: ["شهر واحد", "شهران", "شهرين", "أشهر", "شهرًا", "month"],
     min: ["دقيقة واحدة", "دقيقتان", "دقيقتين", "دقائق", "دقيقة", "minute"], juz: ["جزء واحد", "جزءان", "جزءين", "أجزاء", "جزءًا", "juz'", "ajza'"],
-    quarter: ["ربع واحد", "ربعان", "ربعين", "أرباع", "ربعًا", "quarter"] };
+    quarter: ["ربع واحد", "ربعان", "ربعين", "أرباع", "ربعًا", "quarter"], question: ["سؤال واحد", "سؤالان", "سؤالين", "أسئلة", "سؤالًا", "question"] };
   var HZS = null, hzTipsOpen = false, hzPlanOpen = false, hzFlash = "", hzWatch = 0, HZM = null, HZK = "", hzCool = 0, hzMenuOpen = false, hzPauseOpen = false, hzNote = "";   // hzCool: days left before the mastery level may be lowered again (C6)   // HZM: the open station (C4), HZK: the kind of today (HZP.dayPlan)
   function hzEn() { return window.LANG === "en"; }
   var AR_DAY = ["يوم", "يومين", "أيام", "يومًا"];   // arCount forms of «day» in the genitive/accusative (after «منذ» and «كل»)
@@ -7208,7 +7208,7 @@
   function hzMins(z) {   // the rough length of one majlis in minutes (engine: new quarters x 8 min + review pages x 5 min, until it is calibrated)
     var c = hzCalc(z), tp = z.by === "time" ? HZP.timePlan(z.min, null) : null;
     var nn = z.goal === "keep";   // C22b: nn takes the review as a fraction of a juz and adds the pages of today's two placement units (the home does the same)
-    return HZP.estMinutes({ nn: nn ? 1 : 0, ward: c.ward || 0.25, min: tp ? z.min : null, rev: tp ? tp.rev : nn ? z.rev : z.rev * 20, stp: 0, halfLeft: 0, fast: 0, nMaj: 0, cal: null }, nn ? hzPlacePages(hzDjUnits(z).slice(0, 2).map(function (u) { return u.id; })) : 0);
+    return HZP.estMinutes({ nn: nn ? 1 : 0, ward: c.ward || 0.25, min: tp ? z.min : null, rev: tp ? tp.rev : nn ? z.rev : z.rev * 20, stp: 0, halfLeft: 0, fast: 0, nMaj: 0, cal: null }, 0)   // C29: no per-session placement pages;
   }
   function hzPagesAbout(x) {   // «نحو وجهين ونصف»: the review pages of a daily time
     var t = hzPortion(x); return hzEn() ? "about " + t : "نحو " + t.replace(/^وجهان/, "وجهين");
@@ -7306,7 +7306,7 @@
   var HZ_Q = [null, ["كم تريد أن تحفظ؟", "جزء أو سورة أو مدى"], ["كم يومًا في الأسبوع يلزمك للحفظ؟", "اختر يومًا واحدًا على الأقل"], ["ما مقدار حفظك اليومي؟", "أو حدّد المدة أو الوقت المخصّص وسأحسب لك الورد."],
     ["كم ستراجع في كل مجلس؟", "ستُراجع ما حان موعد مراجعته فقط، والباقي وفق جدوله الزمني."], ["متى أذكّرك؟ وما نسبة الإتقان؟", "التذكير ونسبة الإتقان"]];
   // C22 (Q2): the goal question comes first; «أثبّت» and «الاثنان» then ask which juz' were memorised before
-  var HZ_QX = { goal: ["ما الذي تريده من المجلس؟", "اختر ما يناسبك، ويمكنك تغييره لاحقًا."], juz: ["ما الأجزاء التي حفظتَها من قبل؟", "اختر كل جزء حفظتَه سابقًا، وسنختبر محفوظك فيها بالتدريج."] };
+  var HZ_QX = { goal: ["ما الذي تريده من المجلس؟", "اختر ما يناسبك، ويمكنك تغييره لاحقًا."], juz: ["ما الأجزاء التي حفظتَها من قبل؟", "اختر كل جزء حفظتَه سابقًا، وسنقيس محفوظك فيها باختبار تشخيص قصير."] };
   var HZ_GOALS = [["new", "أحفظ جديدًا", "I want to memorise something new"], ["keep", "أثبّت حفظًا قديمًا", "I want to consolidate what I memorised"], ["both", "الاثنان معًا", "Both together"]];
   function hzSeq(z) {   // the question steps of the goal in order (the greeting comes before, the summary after)
     var g = z.goal || "new", q = ["goal"];
@@ -7359,9 +7359,6 @@
     h += '<div class="hz-info" aria-live="polite">' + (z.dj.length ? (en ? "Chosen: " + hzCnt(z.dj.length, "juz") : "اخترت " + hzCnt(z.dj.length, "juz", true)) + " · " + hzPlaceLine(z) : (en ? "Tick every juz' you memorised before." : "اختر جزءًا واحدًا على الأقل.")) + "</div>";
     return h + hzNavBar(0, z.dj.length > 0, "juz");
   }
-  // juz' 1-27 are tested by quarter, juz' 28-30 by surah: say «ربعًا» only when every declared juz' is quarters, else «موضعًا» (a quarter or a surah)
-  function hzPlaceU(dj) { return (dj || []).some(function (j) { return j >= 28; }) ? "passage" : "quarter"; }
-  function hzPlaceUnitCnt(z, n) { return hzCnt(n, hzPlaceU(z.dj)); }
   function hzDjLabel(dj) {   // «الأجزاء ١–٣ و٢٨» / "Juz' 1–3 and 28": runs of 3 or more are compressed
     var d = (dj || []).slice().sort(function (a, b) { return a - b; }), en = hzEn(), parts = [], i = 0, j, f = function (x) { return en ? String(x) : ar(x); };
     while (i < d.length) { j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; if (j - i >= 2) parts.push(f(d[i]) + "–" + f(d[j])); else for (var k = i; k <= j; k++) parts.push(f(d[k])); i = j + 1; }
@@ -7373,10 +7370,10 @@
     ids.forEach(function (id) { var u = hzUnit(id); if (u) hzUPages(u).forEach(function (pg) { if (!seen[pg]) { seen[pg] = 1; n++; } }); });
     return n;
   }
-  function hzNnPages(p) { return p.nn ? hzPlacePages(HZP.adoptToday(p)) : 0; }   // today's placement units' pages (0 for any other plan)
-  function hzPlaceLine(z) {   // «اختبار التحديد (الأجزاء ١–٦): ٤٨ ربعًا، ربعان في كل مجلس، نحو ٦ أسابيع»
-    var n = hzDjUnits(z).length, wk = Math.ceil(n / 2) / Math.max(1, z.days.length), en = hzEn(), u = hzPlaceU(z.dj), lb = " (" + hzDjLabel(z.dj) + ")";
-    return en ? "Placement test" + lb + ": " + hzPlaceUnitCnt(z, n) + ", two per session, about " + hzWeeks(wk) : "اختبار التحديد" + lb + ": " + hzPlaceUnitCnt(z, n) + "، " + hzCnt(2, u) + " في كل مجلس، نحو " + hzWeeks(wk);
+  function hzNnPages(p) { return p.nn ? hzPlacePages(HZP.adoptToday(p)) : 0; }   // C29: adoptToday is always [] (the one-time diagnostic is the placement), so no placement pages enter the session time
+  function hzPlaceLine(z) {   // «اختبار التشخيص (الأجزاء ١–٦): نحو ٣٠ سؤالًا في مجلس أو مجلسين»
+    var n = Math.min(HZP.DIAG_MAX, HZP.DIAG_PER * (z.dj || []).length + 6), en = hzEn(), lb = " (" + hzDjLabel(z.dj) + ")";
+    return en ? "Diagnostic test" + lb + ": about " + hzCnt(n, "question") + " in one or two sessions" : "اختبار التشخيص" + lb + ": نحو " + hzCnt(n, "question") + " في مجلس أو مجلسين";
   }
   function hzQ(n, ed) {   // ed (C6): the edit screen reuses the widgets 2-5 without the navigation bar
     var z = HZS, c, h = "";
@@ -7426,7 +7423,7 @@
         else if (ed) h += hzEdEnd(c);
         else h += '<div class="hz-info" aria-live="polite">' + (hzEn() ? "Resulting portion: " + hzPortion(c.ward) + " per session · " + hzCnt(c.majalis, "majlis") + " · expected completion " + hzFmt(c.end) : "الورد الناتج: " + hzPortion(c.ward) + " في المجلس، " + hzCnt(c.majalis, "majlis") + "، الختم المتوقع " + hzFmt(c.end)) + "</div>";
       }
-      if (ed && c.out === "lock") h += '<div class="hz-note warn hz-sheikh" role="alert">' + (hzEn() ? "Your new portion stays at a quarter page until the placement test ends." : "ورد الحفظ الجديد ربع وجه حتى ينتهي اختبار التحديد.") + "</div>";   // C22
+      if (ed && c.out === "lock") h += '<div class="hz-note warn hz-sheikh" role="alert">' + (hzEn() ? "Your new portion stays at a quarter page until the diagnostic test ends." : "ورد الحفظ الجديد ربع وجه حتى ينتهي اختبار التشخيص.") + "</div>";   // C22
       return h + (ed ? "" : hzNavBar(3, !c.out));
     }
     if (n === 4) {
@@ -7502,8 +7499,8 @@
     n = z.ad === "pick" ? all.filter(function (u) { return z.adj.indexOf(u.juz) >= 0; }).length : all.length;
     wk = Math.ceil(n / 2) / Math.max(1, z.days.length);
     h = '<div class="hz-adopt"><p class="hz-big">' + (en ? "You have earlier memorisation in the app: " : "لديك حفظ سابق في التطبيق: ") + hzCnt(jz.length, "juz") + ".</p>" +
-      '<div class="hz-note hz-sheikh" role="status">' + (en ? "Shall we review it together in your sessions? We will test two quarters in each session, so we go through all of it in about " + hzWeeks(wk) + ". I will not hold you to anything we have not tested."
-        : "أتريد أن نراجعه معًا في مجالسك؟ سنختبر ربعين في كل مجلس، فنمرّ عليه كله في نحو " + hzWeeks(wk) + ". ولن أحاسبك على شيء لم نختبره.") + "</div>" +
+      '<div class="hz-note hz-sheikh" role="status">' + (en ? "Shall we review it together in your sessions? We start with a short diagnostic test (one or two sessions) that measures your memorisation. I will not hold you to anything we have not tested."
+        : "أتريد أن نراجعه معًا في مجالسك؟ نبدأ باختبار تشخيص قصير (مجلس أو مجلسان) يقيس حفظك. ولن أحاسبك على شيء لم نختبره.") + "</div>" +
       '<div class="hz-opt three" role="group">' + [["no", "لا الآن، أبدأ بداية جديدة"], ["pick", "اختر أجزاء"], ["all", "نعم، كله"]].map(function (m) {
         return '<button type="button" data-a="ad" data-v="' + m[0] + '" aria-pressed="' + (z.ad === m[0]) + '">' + m[1] + "</button>"; }).join("") + "</div>";
     if (z.ad === "pick") h += '<span class="hz-lbl">اختر ما تريد مراجعته من أجزائك المحفوظة.</span><div class="hz-chips" role="group">' + jz.map(function (j) {
@@ -7514,12 +7511,12 @@
     var z = HZS, c = hzCalc(z), r = hzAmount(z), v = hzVoice(), t0 = hzTodayN(), si = t0, h;
     while (z.days.indexOf(HZP.dow(si)) < 0) si++;
     h = '<p class="hz-big">' + (z.goal === "keep" ? hzPlanLineNN(hzDjLabel(z.dj), z.days.length) : hzPlanLine(hzLabel(r.from, r.to), c.ward, z.days.length, c.end)) + '</p>' +
-      (z.goal === "new" ? "" : '<div class="hz-note hz-sheikh" role="status">' + hzPlaceLine(z) + (z.goal === "both" ? (hzEn() ? ". Your new portion stays at a quarter page until the placement test ends." : ". ورد الحفظ الجديد ربع وجه حتى ينتهي الاختبار.") : "") + "</div>") + '<p class="hz-mute hz-mins">' + (hzEn() ? "The session takes about " + hzCnt(hzMins(z), "min") : "المجلس نحو " + hzCnt(hzMins(z), "min")) + "</p>" + hzAdoptCard(z) + "<h2>فحص التسميع بالصوت</h2>";
+      (z.goal === "new" ? "" : '<div class="hz-note hz-sheikh" role="status">' + hzPlaceLine(z) + (z.goal === "both" ? (hzEn() ? ". Your new portion stays at a quarter page until the diagnostic test ends." : ". ورد الحفظ الجديد ربع وجه حتى ينتهي اختبار التشخيص.") : "") + "</div>") + '<p class="hz-mute hz-mins">' + (hzEn() ? "The session takes about " + hzCnt(hzMins(z), "min") : "المجلس نحو " + hzCnt(hzMins(z), "min")) + "</p>" + hzAdoptCard(z) + "<h2>فحص التسميع بالصوت</h2>";
     if (v === "mic") h += '<div class="hz-note warn" role="alert"><b>البرنامج يحتاج إلى الميكروفون</b><br>التلقين البسيط يبقى متاحًا.</div><button type="button" class="hz-btn ghost block" data-a="simple">افتح التلقين البسيط</button>';
     else if (v === "model") h += '<div class="hz-note warn" role="alert">حمّل نموذج التسميع أولًا؛ لا تبدأ الخطة قبله.</div><button type="button" class="hz-btn block" data-a="dl">تحميل النموذج</button>';
     else h += '<div class="hz-note ok">النموذج جاهز والميكروفون متاح.</div>';
     if (v !== "mic" && (!load("hzTips", 0) || hzTipsOpen)) h += hzTips();
-    var now = si === t0, st = z.goal === "keep" ? (hzEn() ? (now ? "Start now: the placement test" : "Start: first session on " + hzWd(si)) : now ? "ابدأ الآن: اختبار التحديد" : "ابدأ: أول مجلس يوم " + hzWd(si)) :
+    var now = si === t0, st = z.goal === "keep" ? (hzEn() ? (now ? "Start now: the diagnostic test" : "Start: first session on " + hzWd(si)) : now ? "ابدأ الآن: اختبار التشخيص" : "ابدأ: أول مجلس يوم " + hzWd(si)) :
       hzEn() ? (now ? "Start now: " + hzPortion(c.ward) + " today" : "Start: first session on " + hzWd(si)) : now ? "ابدأ الآن: " + hzPortion(c.ward) + " اليوم" : "ابدأ: أول مجلس يوم " + hzWd(si);
     return h + '<div class="hz-nav"><button type="button" class="hz-btn ghost" data-a="go" data-v="' + hzStepTo(z, "sum", -1) + '">رجوع</button><button type="button" class="hz-btn" data-a="start"' + (v ? " disabled" : "") + ">" + st + "</button></div>";
   }
@@ -7710,7 +7707,7 @@
         window.LANG = i ? "en" : "ar";   // both languages are written, the hub shows the one in use
         var a = nw ? nw.a.split(":") : null, w = nw ? hzPortion(nw.pages) + (i ? " of " : " من ") + hzSn(+a[0]) : "";
         if (i && w) w = w.charAt(0).toUpperCase() + w.slice(1);
-        r[i] = w ? w + " + " + (i ? "review of " : "مراجعة ") + hzCnt(rv, "page") : p.nn && p.st === "on" ? (i ? "Placement test + review of " : "اختبار التحديد + مراجعة ") + hzCnt(rv, "page") : "";   // C22: «أثبّت» has no ward line
+        r[i] = w ? w + " + " + (i ? "review of " : "مراجعة ") + hzCnt(rv, "page") : p.nn && p.st === "on" ? (i ? "Diagnostic test + review of " : "اختبار التشخيص + مراجعة ") + hzCnt(rv, "page") : "";   // C22: «أثبّت» has no ward line
       });
     } finally { window.LANG = en0; }
     p.sum = r[0]; if (r[1] || typeof T === "function") p.sumEn = r[1];
@@ -8107,15 +8104,17 @@
   function hzRevList(p) {   // the review pieces: [[s, a, b], ...] and the pages they cover
     // C25: the review = the SARD portion (memorised ayat in scope, mushaf order, p.sdAmt pages a day) + up to 3 weak units (p.wk) + adoption + mutashabihat
     var pc = [], seen = {}, ad = HZP.adoptToday(p), ai = [], pg = window.ED_KFGQPC.p, known = hzKnown(), mem = {}, pages = 0, wq = hzWeakQueue(p), si = [-1, -1], sp;
+    var dgWait = (p.adopt || []).filter(function (e) { return e.st === "wait"; }).map(function (e) { return e.u; });   // C29: declared units waiting for the diagnostic are memorised: the sard covers them meanwhile
     hzUnits().forEach(function (u) {
-      if (!HZP.inScope(p, { u: u.id, a: u.s0 + ":" + u.a0, b: u.s1 + ":" + u.a1 })) return;
+      if (!HZP.inScope(p, { u: u.id, a: u.s0 + ":" + u.a0, b: u.s1 + ":" + u.a1 }) && dgWait.indexOf(u.id) < 0) return;
       hzUAyat(u).forEach(function (k) { if (known[k]) mem[k] = 1; });
     });
     if (p.w && p.w.d === HZP.fromDay(hzTodayN())) {   // C25b: today's new portion is not review the same day (it enters the sard tomorrow)
       var ws = String(p.w.a).split(":").map(Number), we = String(p.w.b).split(":").map(Number), wi;
       for (wi = gIdx(ws[0], ws[1]); wi <= gIdx(we[0], we[1]); wi++) { var wy = gAy(wi); delete mem[wy[0] + ":" + wy[1]]; }
     }
-    sp = HZP.setSardAmt(p, Math.max(1, Math.round(p.min ? HZP.revBudget(p) : p.rev * 20)));
+    // the sard amount: the diagnostic's (speed x daily time, C26c2), a quarter of a juz' while the diagnostic is pending (owner decision 3), else the plan's review
+    sp = HZP.setSardAmt(p, p.diag && p.diag.sardAmt ? p.diag.sardAmt : dgWait.length && !p.diag ? HZP.SARD_AMT : Math.max(1, Math.round(p.min ? HZP.revBudget(p) : p.rev * 20)));
     sp.sd = p.sd; sp.sdw = p.sdw; sp.wk = p.wk;
     sp = HZP.sardOpen(sp, hzTodayN(), pg, mem);
     p.sd = sp.sd; p.sdAmt = sp.sdAmt; p.sdw = sp.sdw;   // hzRev saves p
@@ -8651,7 +8650,7 @@
   }
   // ---- C26c2: the diagnostic results (HZP.diagResult over p.dg.ans; weak places join p.wk, wrong mutashabihat join p.mutDue) ----
   function hzDgApply(min) {   // runs the engine on the loaded plan (safe to rerun: wk is deduped, mutDue is a union) and stores p.dg.res
-    var p = load("hzProg", null), r = HZP.diagResult(p, p.dg.ans, hzTodayN(), { min: min || null }), q = r.prog;
+    var p = load("hzProg", null), r = HZP.diagResult(p, p.dg.ans, hzTodayN(), { min: min || null }), q = HZP.adoptAll(r.prog).prog;   // C29: the diagnostic is the placement: every waiting unit becomes «in»
     q.mutDue = (q.mutDue || []).slice(); r.res.mutWrong.forEach(function (k) { if (q.mutDue.indexOf(k) < 0) q.mutDue.push(k); });
     q.dg.res = r.res; q.dg.done = 1; save("hzProg", q); return q;
   }
@@ -8711,9 +8710,20 @@
   }
   function hzWhy(t) { return '<span class="hz-why"><b>لماذا؟</b> ' + t + "</span>"; }   // C12: the reason under a locked row or a reduced portion
   function hzPg(x) { x = Math.round(x * 10) / 10; return hzEn() ? String(x) : ar(String(x)).replace(".", "٫"); }
-  function hzPlaceMetric(p, rg) {   // «اختُبر ١٢ من ٤٨ ربعًا»
-    var u = hzPlaceU(p.dj);
-    return hzEn() ? "Tested " + rg.done + " of " + hzCnt(rg.total, u) : "اختُبر " + ar(rg.done) + " من " + hzCnt(rg.total, u);
+  function hzDgCount(p) { var d = p.dg, n = 0; if (d && d.plan) d.plan.forEach(function (s) { n += s.length; }); return n; }   // C29: the diagnostic's question total (0 before it starts)
+  function hzPlaceMetric(p) {   // «التشخيص: لم يبدأ» / «التشخيص: السؤال ٧ من ٣٢» / «التشخيص: ٨٥٪»
+    var en = hzEn(), d = p.dg;
+    if (p.diag && p.diag.overall != null) return (en ? "Diagnostic: " : "التشخيص: ") + hzPct(p.diag.overall);
+    if (d && !d.done && d.ans && d.ans.length) return en ? "Diagnostic: question " + Math.min(d.ans.length + 1, hzDgCount(p)) + " of " + hzDgCount(p) : "التشخيص: السؤال " + ar(Math.min(d.ans.length + 1, hzDgCount(p))) + " من " + ar(hzDgCount(p));
+    return en ? "Diagnostic: not started" : "التشخيص: لم يبدأ";
+  }
+  function hzDgCard(p) {   // C29: the plan has units waiting for the diagnostic: the first card of the home (the review and look-alike stations stay open)
+    var en = hzEn(), d = p.dg, go = d && !d.done && d.ans && d.ans.length, N = Math.min(HZP.DIAG_MAX, HZP.DIAG_PER * (p.dj || []).length + 6), t = hzDgCount(p);
+    if (p.st !== "on" || !HZP.waiting(p) || (d && d.done)) return "";
+    return '<div class="hz-note hz-dgc" role="status"><b>' + (en ? "Start with the diagnostic: " : "ابدأ بالتشخيص: ") + "</b>" +
+      (go ? (en ? "question " + Math.min(d.ans.length + 1, t) + " of " + t + "." : "السؤال " + ar(Math.min(d.ans.length + 1, t)) + " من " + ar(t) + ".")
+        : en ? "about " + hzCnt(N, "question") + " in one or two sessions; it measures your memorisation of each juz' and sets your review portion." : "نحو " + hzCnt(N, "question") + " في مجلس أو مجلسين، يقيس حفظك لكل جزء ويضبط ورد السرد.") +
+      '</div><button type="button" class="hz-btn block" data-a="dgstart">' + (go ? (en ? "Continue the diagnostic" : "تابع التشخيص") : (en ? "Start the diagnostic" : "ابدأ التشخيص")) + "</button>";
   }
   function hzMetric(rg) {   // the one number of the header: «٣٫٥ من ٣٠ وجهًا»
     var t = Math.round(rg.total * 10) / 10;
@@ -8841,8 +8851,8 @@
     }
     var rg = hzRing(p, known), hzTl = hzTail(D, today, W, live, stb, st, mins), pnl = "";
     if (hzPlanOpen) {
-      pnl += '<div class="hz-panel" id="hzPlan">' + (p.cur && p.st === "on" ? '<p class="hz-metric">' + (p.nn ? hzPlaceMetric(p, rg) : hzMetric(rg)) + "</p>" : "") + '<p class="hz-big">' + (p.nn ? hzPlanLineNN(hzDjLabel(p.dj), p.days.length) : hzPlanLine(hzLabel(r.from, r.to), p.ward, p.days.length, end)) + "</p>" +
-        (HZP.wardLocked(p) ? '<p class="hz-mute">' + (hzEn() ? "Your new portion stays at a quarter page until the placement test ends (" + hzCnt(HZP.waiting(p), "unit") + " left)." : "ورد الحفظ الجديد ربع وجه حتى ينتهي اختبار التحديد (بقي " + hzCnt(HZP.waiting(p), "unit") + ").") + "</p>" : "") +
+      pnl += '<div class="hz-panel" id="hzPlan">' + (p.cur && p.st === "on" ? '<p class="hz-metric">' + (p.nn ? hzPlaceMetric(p) : hzMetric(rg)) + "</p>" : "") + '<p class="hz-big">' + (p.nn ? hzPlanLineNN(hzDjLabel(p.dj), p.days.length) : hzPlanLine(hzLabel(r.from, r.to), p.ward, p.days.length, end)) + "</p>" +
+        (HZP.wardLocked(p) ? '<p class="hz-mute">' + (hzEn() ? "Your new portion stays at a quarter page until the diagnostic test ends." : "ورد الحفظ الجديد ربع وجه حتى ينتهي اختبار التشخيص.") + "</p>" : "") +
         '<p class="hz-mute">' + p.days.map(function (d) { return hzEn() ? HZ_WDE[d] : HZ_WD[d]; }).join(hzEn() ? ", " : "، ") + "</p>" +
         '<p class="hz-mute"><span>' + (p.rem === "none" ? "بلا تذكير" : p.rem === "07" ? ar("7:00") : "بعد الفجر بساعة") + "</span> · <span>نسبة الإتقان " + ar(p.pass) + "٪</span></p>";
       if (p.pend) {   // C6: an edit waits for the next majlis
@@ -8867,7 +8877,7 @@
         '<button type="button" role="menuitem" class="hz-btn ghost sm" data-a="dgstart">اختبار التشخيص</button>' +
         '<button type="button" role="menuitem" class="hz-btn warn sm" data-a="end">إنهاء الخطة</button></div>' : "") + "</div>" +
       (p.cur && (p.st === "on" || p.st === "pause") ? hzDayLine(p, rg, t0) + pnl : pnl) +
-      '</div><div class="hz-main">' + hzPgCard();   // C12b: «أكمل المقطع» when a piece was left on the page
+      '</div><div class="hz-main">' + hzPgCard() + hzDgCard(p);   // C12b: «أكمل المقطع» when a piece was left on the page
     if (hzNote === "excuse") { h += '<div class="hz-note ok hz-sheikh" role="status">قُبل عذرك: لا بوابة اليوم، وسلسلتك مجمّدة ولم تنقطع.</div>'; hzNote = ""; }
     if (p.sn && p.st === "on") h += hzStepCard(p, end);
     if (p.st === "pause" && p.pause) {   // C6: no stations while paused
@@ -8897,7 +8907,7 @@
       if (inst && D.revOk == null) sy += '<div class="hz-note hz-sheikh" role="status">إن لم تجتز: مجلس اليوم سيكون مراجعة فقط، وغدًا ستكون محاولة جديدة.</div>';
       if (inst && D.revOk === 0) sy += '<div class="hz-note warn hz-sheikh" role="status">' + hzWhy(hzEn() ? "Today's review is below 80%. If this repeats tomorrow, new memorisation stays locked until you master a full review." : "مراجعة اليوم أقل من ٨٠٪. وإن تكرر هذا غدًا يُقفَل الجديد حتى تُتقن مراجعة كاملة.") + "</div>";
       if (HZK === "lockNew") sy += '<div class="hz-note warn hz-sheikh" role="status">' + hzWhy(hzEn() ? "New memorisation stays locked until you master a full review." : "الجديد مقفل إلى أن تُتقن مراجعة كاملة.") + "</div>";
-      if (HZK === "revDay" && p.nn) sy += '<div class="hz-note hz-sheikh" role="status">' + (hzEn() ? "Today: the placement test with your review. Two units each session, and nothing new until we finish." : "اليوم: اختبار التحديد مع المراجعة، وحدتان في كل مجلس، ولا جديد حتى ننتهي.") + "</div>";
+      if (HZK === "revDay" && p.nn) sy += '<div class="hz-note hz-sheikh" role="status">' + (hzEn() ? "Today: your review. Nothing new until the diagnostic test is done." : "اليوم: مراجعتك. ولا جديد حتى ينتهي اختبار التشخيص.") + "</div>";
       else if (HZK === "revDay") sy += '<div class="hz-note hz-sheikh" role="status">' + hzWhy(hzEn() ? "Review day: the whole time goes to review, and tomorrow brings a new quarter page." : "يوم مراجعة: الوقت كله للمراجعة، وغدًا ربع وجه جديد.") + "</div>";
       if ((HZK === "normal" || HZK === "gate") && p.halfLeft > 0 && p.cur) sy += '<div class="hz-note hz-sheikh" role="status">' + (hzEn() ? "Today's portion is half the usual because of your absence (" + hzCnt(p.halfLeft, "majlis") + " left)." : "ورد اليوم نصف المعتاد بسبب الغياب (بقي " + hzCnt(p.halfLeft, "majlis") + ").") + "</div>";
       h += sy;

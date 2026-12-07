@@ -526,12 +526,12 @@
     put("السؤال # من #", "Question # of #");
     // C22 (Q2/Q3): the goal question and the declared juz' of the placement test (composed lines are written in both languages in app.js)
     put("ما الذي تريده من المجلس؟", "What do you want from the session?"); put("اختر ما يناسبك، ويمكنك تغييره لاحقًا.", "Choose what suits you; you can change it later.");
-    put("ما الأجزاء التي حفظتَها من قبل؟", "Which juz' did you memorise before?"); put("اختر كل جزء حفظتَه سابقًا، وسنختبر محفوظك فيها بالتدريج.", "Tick every juz' you memorised before, and I will test you on them gradually.");
+    put("ما الأجزاء التي حفظتَها من قبل؟", "Which juz' did you memorise before?"); put("اختر كل جزء حفظتَه سابقًا، وسنقيس محفوظك فيها باختبار تشخيص قصير.", "Tick every juz' you memorised before, and I will measure it with a short diagnostic test.");
     put("أحفظ جديدًا", "I want to memorise something new"); put("أثبّت حفظًا قديمًا", "I want to consolidate what I memorised"); put("الاثنان معًا", "Both together");
-    put("تثبيت المحفوظ", "Consolidating what you memorised"); put("ابدأ الآن: اختبار التحديد", "Start now: the placement test"); put("ابدأ حفظًا جديدًا", "Start new memorisation");
+    put("تثبيت المحفوظ", "Consolidating what you memorised"); put("ابدأ الآن: اختبار التشخيص", "Start now: the diagnostic test"); put("ابدأ حفظًا جديدًا", "Start new memorisation");
     put("أتممنا اختبار محفوظك، والحمد لله. أنبدأ الآن حفظًا جديدًا؟", "We have finished testing what you memorised, praise be to God. Shall we start new memorisation?");
-    put("اليوم: اختبار التحديد مع المراجعة، وحدتان في كل مجلس، ولا جديد حتى ننتهي.", "Today: the placement test with your review. Two units each session, and nothing new until we finish.");
-    put("ورد الحفظ الجديد ربع وجه حتى ينتهي اختبار التحديد.", "Your new portion stays at a quarter page until the placement test ends.");
+    put("اليوم: مراجعتك. ولا جديد حتى ينتهي اختبار التشخيص.", "Today: your review. Nothing new until the diagnostic test is done.");
+    put("ورد الحفظ الجديد ربع وجه حتى ينتهي اختبار التشخيص.", "Your new portion stays at a quarter page until the diagnostic test ends.");
     put("حان موعد مجلس الحفظ: اختبار محفوظك ومراجعته في انتظارك.", "It is time for your memorisation session: your placement test and review are waiting.");
     put("اختر جزءًا واحدًا على الأقل.", "Choose at least one juz'.");
     put("مدى", "Range"); put("الجزء", "Juz"); put("السورة", "Surah"); put("من السورة", "From surah"); put("من الآية", "From ayah"); put("إلى السورة", "To surah"); put("إلى الآية", "To ayah"); put("الآية #", "Ayah #");
