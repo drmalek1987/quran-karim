@@ -787,6 +787,26 @@ test('C27b dayPlan: ptest station first, pass -> normal, fail -> ptFail (no new)
   const g = Object.assign(mk(), { gateOwed: true, nPass: 1 }); assert.strictEqual(H.dayPlan(g, T, { debt: 0, pt: due }).kind, 'gate');
 });
 
+test('C28 failed periodic test: wait until every failed place is mastered on two days, then retest', () => {
+  const pl = (sc) => sc.map((s, i) => ({ t: 'place', j: 3, k: '2:' + (i + 1), u: 'U' + (i + 1), score: s }));
+  const st = H.ptStart(mk(), { why: 'juz', j: 3 }, T).prog;
+  const bad = H.ptResult(st, pl([100, 50, 40]), T).prog;
+  assert.deepStrictEqual(bad.pt.failU, ['U2', 'U3']); assert.strictEqual(H.ptReady(bad), false);
+  let due = H.ptDue(bad, 4, 1); assert.strictEqual(due.wait, true); assert.strictEqual(due.pending, true);
+  const w = H.dayPlan(bad, H.fromDay(H.toDay(T) + 1), { debt: 0, pt: due });
+  assert.strictEqual(w.kind, 'ptWait'); assert.ok(!w.stations.includes('tq') && !w.stations.includes('rec') && !w.stations.includes('pt') && w.stations.includes('rev'));
+  const nw = H.dayPlan(Object.assign(mk(), { nn: 1, pt: bad.pt, wk: bad.wk }), H.fromDay(H.toDay(T) + 1), { debt: 0, pt: due });
+  assert.strictEqual(nw.kind, 'ptWait'); assert.ok(!nw.stations.includes('pt'));
+  const d1 = H.fromDay(H.toDay(T) + 1), d2 = H.fromDay(H.toDay(T) + 2);
+  let p = bad;
+  ['U2', 'U3'].forEach((u) => { p = H.weakResult(p, u, 95, d1).prog; p = H.weakResult(p, u, 95, d1).prog; });
+  assert.strictEqual(H.ptReady(p), false); assert.strictEqual(H.ptDue(p, 4, 1).wait, true);   // the same day twice does not clear
+  ['U2', 'U3'].forEach((u) => { p = H.weakResult(p, u, 95, d2).prog; });
+  assert.strictEqual(H.ptReady(p), true); due = H.ptDue(p, 4, 1); assert.strictEqual(due.wait, false);
+  const rt = H.dayPlan(p, H.fromDay(H.toDay(T) + 3), { debt: 0, pt: due }); assert.strictEqual(rt.kind, 'ptest'); assert.strictEqual(rt.stations[0], 'pt');
+  assert.strictEqual(H.ptStart(p, due, H.fromDay(H.toDay(T) + 3)).prog.pt.tries, 1);
+});
+
 let fail = 0;
 tests.forEach(([name, fn]) => { try { fn(); } catch (e) { fail++; console.log('FAIL ' + name + '\n  ' + String(e.message).split('\n').slice(0, 4).join('\n  ')); } });
 console.log('hzprog ' + (tests.length - fail) + '/' + fail);

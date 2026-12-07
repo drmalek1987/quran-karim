@@ -343,6 +343,7 @@
     function ptDay(tl, withNew) {
       if (!info.pt || p.day.pt === "pass" || p.day.gate) return null;   // a gate that was owed today wins: the test waits for the next majlis
       if (p.day.pt === "fail") return res("ptFail", ["pt"].concat(tl), { ptNeeded: true });
+      if (info.pt.wait) return res("ptWait", tl, {});   // C28: failed places not yet mastered: review + those places, no test, no new
       return res("ptest", ["pt"].concat(withNew ? ["tq", "rec"] : [], tl), { ptNeeded: true });
     }
     if (p.nn) return ptDay(mut ? ["rev", "mut"] : ["rev"], false) || res("revDay", mut ? ["rev", "mut"] : ["rev"], {});
@@ -758,12 +759,18 @@
   // prog.pt = the test in progress {why:"juz"|"cyc", j|cyc, d, passed:0, tries, fail?, fd?} (null when none); prog.ptAt = the last passed test {j, cyc}.
   // Pure: the juz' table is injected by the caller; the lock on new memorisation and the alarms are the app's job (C28 / C27b).
   var PT_MAX = 20, PT_FLOOR = 60, PT_MUT = 3;
+  // ptReady (C28): a failed test is repeated only when every failed place (pt.failU = unit ids) has left the weak queue (>= WEAK_OUT on two different days)
+  function ptReady(prog) {
+    var pt = prog.pt, wk = prog.wk || [];
+    if (!pt || !pt.fd) return false;
+    return !(pt.failU || []).some(function (u) { return wk.some(function (e) { return e.u === u; }); });
+  }
   // ptDue: null | {why:"juz", j: juz' just completed} | {why:"cyc", cyc} (+ pending:true when a started test is not yet passed).
   // curJuz = the juz' of prog.cur (the next ayah to memorise); a finished plan (cur null) passes 31, so completed = curJuz - 1 (convention).
   // startJuz = the juz' of the plan's first portion: the baseline until a first test is passed (unknown -> never due, old memorisation is not "just completed").
   function ptDue(prog, curJuz, startJuz) {
     var pt = prog.pt, at = prog.ptAt;
-    if (pt && !pt.passed) { var r = { why: pt.why, pending: true }; if (pt.why === "cyc") r.cyc = pt.cyc; else r.j = pt.j; return r; }
+    if (pt && !pt.passed) { var r = { why: pt.why, pending: true }; if (pt.why === "cyc") r.cyc = pt.cyc; else r.j = pt.j; if (pt.fd) r.wait = !ptReady(prog); return r; }
     if (prog.nn) { var c = prog.sdCyc || 0; return c > ((at && at.cyc) || 0) ? { why: "cyc", cyc: c } : null; }
     var base = at && at.j != null ? at.j : (startJuz == null ? null : startJuz - 1);   // ptAt.j = last juz' tested; first portion in juz' S means S-1 is the baseline
     if (base == null || curJuz == null) return null;
@@ -806,11 +813,13 @@
       if (sc < PT_FLOOR) low = true;
       if (sc < WEAK_IN) { fail.push(a.k); var u = a.u || a.k; if (!n.wk.some(function (e) { return e.u === u; })) n.wk.push({ u: u, g: 0, gd: null }); }
     });
+    var failU = [];
+    (answers || []).forEach(function (a) { if (a.t === "place" && (Math.min(100, Math.max(0, +a.score || 0))) < WEAK_IN) { var u = a.u || a.k; if (failU.indexOf(u) < 0) failU.push(u); } });
     var score = cnt ? Math.round(sum / cnt) : null, ok = cnt > 0 && sum / cnt >= WEAK_IN && !low, ev;
     if (ok) {
       n.ptAt = { j: pt.j != null ? pt.j : (n.ptAt && n.ptAt.j), cyc: pt.cyc != null ? pt.cyc : (n.sdCyc || 0) };
       n.pt = null; ev = ["ptPass"];
-    } else { pt.passed = 0; pt.tries = (pt.tries || 0) + 1; pt.fd = t; pt.fail = fail; ev = ["ptFail"]; }
+    } else { pt.passed = 0; pt.tries = (pt.tries || 0) + 1; pt.fd = t; pt.fail = fail; pt.failU = failU; ev = ["ptFail"]; }
     return { prog: n, events: ev, res: { score: score, mutPct: mn ? Math.round(100 * mr / mn) : null, passed: ok, fail: fail } };
   }
   // ptNext: the expected date of the next test (for the reminders), or null. Non-nn: the date the ward reaches juzEndKey (last ayah of the current juz',
@@ -826,7 +835,7 @@
   }
 
   var HZP = {
-    ptDue: ptDue, ptPlan: ptPlan, ptStart: ptStart, ptResult: ptResult, ptNext: ptNext, PT_MAX: PT_MAX, PT_FLOOR: PT_FLOOR,
+    ptDue: ptDue, ptReady: ptReady, ptPlan: ptPlan, ptStart: ptStart, ptResult: ptResult, ptNext: ptNext, PT_MAX: PT_MAX, PT_FLOOR: PT_FLOOR,
     diagPlan: diagPlan, diagResult: diagResult, DIAG_MAX: DIAG_MAX, DIAG_PER: DIAG_PER, DIAG_SESSION: DIAG_SESSION,
     memList: memList, sardOpen: sardOpen, sardDone: sardDone, setSardAmt: setSardAmt, weakResult: weakResult, weakList: weakList,
     SARD_AMT: SARD_AMT, WEAK_IN: WEAK_IN, WEAK_OUT: WEAK_OUT,

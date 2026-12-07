@@ -4289,6 +4289,22 @@ async function fresh(ctx, vp) {
     const tqBtn = await ev(() => !!document.querySelector('.hz-sts [data-a=stn][data-v=tq]')), revBtn = await ev(() => !!document.querySelector('.hz-sts [data-a=stn][data-v=rev]')), t1 = await hzTxt('.hz-sts'), sy = await hzTxt('.hz-main'); await c.close();
     return assert(/لم تُجتَز: /.test(note) && /تُعاد في المراجعة/.test(note) && li >= 1 && e.day.pt === 'fail' && e.day.k === 'ptFail' && !e.ptAt && e.pt && e.pt.tries === 1 && e.pt.fail.includes(k0) && e.wk.some(x => x.u === k0)
       && !tqBtn && revBtn && /لم يُجتَز/.test(t1) && /تُفتح بعد اجتياز الاختبار الدوري/.test(t1) && /مراجعة فقط/.test(sy), JSON.stringify([note, e.day, e.pt, t1])); });
+  // ================= C28: الاختبار الدوري بعد الرسوب: انتظار إتقان المواضع ثم إعادة =================
+  const G28 = 'برنامج الحفظ (C28): إعادة الاختبار الدوري';
+  await check(G28, 'C28: بعد الرسوب والمواضع لسه في p.wk: ptWait (لا ورد جديد ولا زر اختبار) وسطر «أُتقن ٠ من ١»؛ بعد إتقانها (خروجها من p.wk) في يوم جديد يرجع ptest وزر الاختبار متاح', async () => {
+    const { c } = await ptPlanOpen();
+    const seed = async (inWk) => { await ev(inWk => { const q = JSON.parse(localStorage.getItem('q.hzProg')), u = 's67', d = new Date(); d.setDate(d.getDate() - 1);
+      q.pt = { why: 'juz', j: 29, d: '2026-1-1', fd: d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), tries: 1, passed: 0, fail: ['67:1'], failU: [u] };
+      q.wk = inWk ? [{ u, g: 0, gd: null }] : []; q.day = null; q.ptq = null; localStorage.setItem('q.hzProg', JSON.stringify(q)); }, inWk);
+      await p.reload(); await wait(900); };
+    await seed(true);
+    await p.waitForFunction(() => /الاختبار الدوري/.test((document.querySelector('.hz-sts') || {}).innerText || ''), null, { timeout: 10000 }).catch(() => {});
+    const a = await hzProg(), t0 = await hzTxt('.hz-sts'), sy0 = await hzTxt('.hz-main'), tq0 = await ev(() => !!document.querySelector('.hz-sts [data-a=stn][data-v=tq]')), pt0 = await ev(() => !!document.querySelector('.hz-sts [data-a=stn][data-v=pt]')), rv0 = await ev(() => !!document.querySelector('.hz-sts [data-a=stn][data-v=rev]'));
+    await seed(false);
+    await p.waitForFunction(() => /ابدأ الاختبار/.test((document.querySelector('.hz-sts') || {}).innerText || ''), null, { timeout: 10000 }).catch(() => {});
+    const b = await hzProg(), pt1 = await ev(() => !!document.querySelector('.hz-sts [data-a=stn][data-v=pt]')), tq1 = await ev(() => !!document.querySelector('.hz-sts [data-a=stn][data-v=tq]')); await c.close();
+    return assert(a.day.k === 'ptWait' && !tq0 && !pt0 && rv0 && /يُعاد بعد إتقان المواضع \(٠ من ١\)/.test(t0) && /لن نأخذ جديدًا حتى تُتقن مواضع الاختبار الدوري \(أُتقن ٠ من ١\)/.test(sy0)
+      && b.day.k === 'ptest' && pt1 && !tq1, JSON.stringify([a.day, t0, sy0, b.day, pt1, tq1])); });
   await check(G27, 'C27b: التذكير: الاختبار الدوري قبل أسبوع وقبل يوم من p.ptNd (٢ حدث بعنوان «الاختبار الدوري»)، وhzSumWrite يكتب ptNd و ptJ', async () => {
     const { c } = await hzPlan({ bridge: true, from: '67:1', top: { cur: '78:1', rem: '07' } });
     await ev(() => { const d = new Date(); d.setDate(d.getDate() + 8); const q = JSON.parse(localStorage.getItem('q.hzProg')); q.ptNd = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); q.ptJ = 30; localStorage.setItem('q.hzProg', JSON.stringify(q)); });

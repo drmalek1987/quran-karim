@@ -1535,6 +1535,8 @@
      "hzPt",
      "hzPtEnd",
      "hzPtDueOf",
+     "hzPtWaitN",
+     "ptReady",
      "hzStn",
      "hzPiece",
      "hzOnPiece",
