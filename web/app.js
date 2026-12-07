@@ -6598,7 +6598,13 @@
     }
     var full = function (W) { return W.map(mutX).join(" "); };
     var opts = [], have = {};
-    list.forEach(function (o) { if (opts.length >= 3 || !o.W.length) return; var f = full(o.W); if (have[f]) return; have[f] = 1; opts.push(o); });
+    // 5.47: every two choices must differ by a letter or a word inside what is shown; a choice that is only the start of another (الشعراء ٩٠ / ق ٣١,
+    // told apart by where it ends) is left out, so the question never rests on «…» alone
+    var wordsStart = function (a, b) { if (a.length > b.length) return false; for (var i = 0; i < a.length; i++) if (mutX(a[i]) !== mutX(b[i])) return false; return true; };
+    list.forEach(function (o) {
+      if (opts.length >= 3 || !o.W.length) return; var f = full(o.W); if (have[f]) return;
+      if (opts.some(function (k) { return wordsStart(o.W, k.W) || wordsStart(k.W, o.W); })) return;
+      have[f] = 1; opts.push(o); });
     if (opts.length < 2 || !opts[0].ok) return null;
     // each choice is cut to the fewest words (4 or more) that still tell them apart
     var mx = Math.max.apply(null, opts.map(function (o) { return o.W.length; })), n = Math.min(4, mx);
@@ -6608,8 +6614,6 @@
     // letter) in the same place, so a changed letter and a changed order (والصابئين والنصارى / والنصارى والصابئين) both show
     opts.forEach(function (o) {
       o.marked = o.W.slice(0, n).map(function (w, i) { var d = opts.some(function (x) { return x !== o && (!x.W[i] || i >= n || mutX(x.W[i]) !== mutX(w)); }); return d ? "<mark>" + esc(w) + "</mark>" : esc(w); }).join(" ") + (o.W.length > n ? " …" : "");
-      // a choice that is the start of a longer one (الشعراء ٩٠ / ق ٣١): where it ends is what tells it apart
-      if (o.marked.indexOf("<mark>") < 0) o.marked += ' <mark class="mt-end">(آخر الآية)</mark>';
     });
     for (var i = opts.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = opts[i]; opts[i] = opts[j]; opts[j] = x; }
     return { k: k, s: p[0], a: p[1], pre: T.slice(0, pre).join(" "), after: after, opts: opts, ctx: p[1] > 1 ? Q.t[p[0] - 1][p[1] - 2] : "" };
@@ -6640,6 +6644,22 @@
   }
   function mutPool(inS) {
     return Object.keys(MUTASH).filter(function (k) { if (!inS) return true; var p = k.split(":"); return inS(+p[0], +p[1]); });
+  }
+  // 5.47: one renderer for every mutashabihat question (the test page, the majlis station, the diagnostic and periodic tests).
+  // Nothing names a surah before the answer (the reference and each choice's source are hidden); mutReveal shows them after it,
+  // with the telling words coloured (this replaces the 5.43 «no highlighting»).
+  function mutQHtml(q) {
+    return '<div class="mt-q"><span class="mut-ref" hidden>سورة ' + Q.s[q.s - 1][0] + " · الآية " + ar(q.a) + "</span>" +
+      (q.ctx ? '<div class="ay-text mt-ctx" lang="ar">' + esc(q.ctx) + ' <span class="ayah-no">﴿' + ar(q.a - 1) + "﴾</span></div>" : "") + '<div class="ay-text mt-pre" lang="ar">' + esc(q.pre) +
+      (q.after ? ' <span class="ayah-no">﴿' + ar(q.a) + '﴾</span></div><p class="hint mt-aft">هذه الآية مكررة بنصها، فما الآية التالية هنا؟</p></div>' : " …</div></div>") + '<div class="mt-opts">' +
+      q.opts.map(function (o, i) { return '<button type="button" class="mt-ch" data-i="' + i + '"><span class="ay-text" lang="ar">' + esc(o.txt) + '</span><small class="mt-src" hidden>سورة ' + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1]) + "</small></button>"; }).join("") + "</div>";
+  }
+  function mutReveal(root, q, picked) {
+    var rf = root.querySelector(".mut-ref"); if (rf) rf.hidden = false;
+    root.querySelectorAll(".mt-ch").forEach(function (b, j) {
+      b.disabled = true; b.querySelector(".mt-src").hidden = false; b.querySelector(".ay-text").innerHTML = q.opts[j].marked;
+      if (q.opts[j].ok) b.classList.add("ok"); else if (j === picked) b.classList.add("miss");
+    });
   }
   function mutNext() {
     var inS = mutScopeFn(mutSc()), keys = mutPool(inS), HA = load("hifzAyat", {}), bad = keys.filter(function (k) { return HA[k] && HA[k].ok === 0; });
@@ -6675,8 +6695,7 @@
       '<div class="z-sort mt-scope"><button data-m="mine"' + (sc.m === "mine" ? ' class="on"' : "") + '>من محفوظي</button><button data-m="all"' + (sc.m === "all" ? ' class="on"' : "") + '>كل القرآن</button><button data-m="custom"' + (sc.m === "custom" ? ' class="on"' : "") + ">تخصيص</button></div>" + cust +
       (inS && inS.empty ? (sc.m === "mine" ? '<div class="mt-empty"><p class="hint">لا توجد سور محفوظة أو قيد المراجعة بعد، فلا أسئلة هنا. سجّل محفوظك من «خريطة الحفظ»، أو اختر «كل القرآن» أو «تخصيص».</p><div class="ht-foot"><a class="continue" href="#/hifzmap">خريطة الحفظ</a><button class="continue" id="mtAllBtn">كل القرآن</button></div></div>' : '<p class="hint mt-empty">اختر سورة أو جزءًا واحدًا على الأقل لتبدأ الأسئلة.</p>') : "") +
       (inS && inS.empty ? "" : '<p class="hint">أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت. <b class="mt-score" id="mtScore">صح ' + ar(mtq.ok) + " من " + ar(mtq.n) + "</b></p>" +
-      (q ? '<div class="mt-q"><span class="mut-ref" id="mtRef">سورة ' + Q.s[q.s - 1][0] + " · الآية " + ar(q.a) + "</span>" + (q.ctx ? '<div class="ay-text mt-ctx" lang="ar">' + esc(q.ctx) + ' <span class="ayah-no">﴿' + ar(q.a - 1) + "﴾</span></div>" : "") + '<div class="ay-text mt-pre" lang="ar">' + esc(q.pre) + (q.after ? ' <span class="ayah-no">﴿' + ar(q.a) + '﴾</span></div><p class="hint mt-aft">هذه الآية مكررة بنصها، فما الآية التالية هنا؟</p></div>' : " …</div></div>") + '<div class="mt-opts">' +
-        q.opts.map(function (o, i) { return '<button class="mt-ch" data-i="' + i + '"><span class="ay-text" lang="ar">' + esc(o.txt) + '</span><small class="mt-src" hidden>سورة ' + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1]) + "</small></button>"; }).join("") + "</div>" +
+      (q ? mutQHtml(q) +
         (window.ReciteBridge ? '<button class="continue ht-mic" id="mtMic">' + ic("mic") + " سمّع التكملة</button>" : "") +
         '<p class="ht-res" id="mtRes"></p><div class="ht-foot"><button class="continue" id="mtNext">' + ic("anext") + ' السؤال التالي</button><button class="continue" id="mtOpen" data-s="' + q.s + '" data-a="' + q.a + '">' + ic("book") + " افتح الآية</button></div>"
         : '<p class="hint">لا توجد أسئلة هنا.</p>')) + "</div>";
@@ -6695,7 +6714,7 @@
       var o = q.opts[i], ok = !!o.ok;
       mtq.n++; if (ok) mtq.ok++;
       hifzMark(q.k, ok);
-      view.querySelectorAll(".mt-ch").forEach(function (b, j) { b.disabled = true; b.querySelector(".mt-src").hidden = false; b.querySelector(".ay-text").innerHTML = q.opts[j].marked.replace(/ ?<mark class="mt-end">[^<]*<\/mark>/, "").replace(/<\/?mark>/g, "");   /* 5.43 (user): no word highlighting after the answer */ if (q.opts[j].ok) b.classList.add("ok"); else if (j === i) b.classList.add("miss"); });
+      mutReveal(view, q, i);
       document.getElementById("mtScore").textContent = "صح " + ar(mtq.ok) + " من " + ar(mtq.n);
       document.getElementById("mtRes").innerHTML = (ok ? "<b>صح</b>ما شاء الله" : "<b>خطأ</b>هذه تكملة سورة " + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1])) +
         '<span class="ay-text mt-full" lang="ar">' + esc(Q.t[q.s - 1][q.a - 1]) + ' <span class="ayah-no">﴿' + ar(q.a) + "﴾</span></span>";
@@ -8410,10 +8429,7 @@
     z.q = q; z.ans = false;
     document.getElementById("hzLbl").textContent = hzEn() ? "Question " + (n + 1) + " of 3" : "السؤال " + ar(n + 1) + " من " + ar(3);
     document.getElementById("hzMsg").innerHTML = "";
-    root.innerHTML = '<p class="hint">أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت.</p><div class="mt-q"><span class="mut-ref">سورة ' + Q.s[q.s - 1][0] + " · الآية " + ar(q.a) + "</span>" +
-      (q.ctx ? '<div class="ay-text mt-ctx" lang="ar">' + esc(q.ctx) + ' <span class="ayah-no">﴿' + ar(q.a - 1) + "﴾</span></div>" : "") + '<div class="ay-text mt-pre" lang="ar">' + esc(q.pre) +
-      (q.after ? ' <span class="ayah-no">﴿' + ar(q.a) + '﴾</span></div><p class="hint mt-aft">هذه الآية مكررة بنصها، فما الآية التالية هنا؟</p></div>' : " …</div></div>") + '<div class="mt-opts">' +
-      q.opts.map(function (o, i) { return '<button type="button" class="mt-ch" data-i="' + i + '"><span class="ay-text" lang="ar">' + esc(o.txt) + '</span><small class="mt-src" hidden>سورة ' + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1]) + "</small></button>"; }).join("") + "</div>" +
+    root.innerHTML = '<p class="hint">أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت.</p>' + mutQHtml(q) +
       (window.ReciteBridge ? '<button type="button" class="continue ht-mic" id="hzMtMic">' + ic("mic") + " سمّع التكملة</button>" : "") + '<div id="hzMtRes"></div>';
     function pick(i) {
       if (z.ans || HZM !== z) return; z.ans = true; q.done = 1; mtvOff();
@@ -8421,7 +8437,7 @@
       D2.mo = [mo[0] + (ok ? 1 : 0), mo[1] + 1]; D2.mi = n + 1; last = D2.mi >= 3;
       if (!ok) { D2.ms = D2.ms || []; if (D2.ms.indexOf(q.k) < 0) D2.ms.push(q.k); }
       save("hzProg", p2);
-      root.querySelectorAll(".mt-ch").forEach(function (b, j) { b.disabled = true; b.querySelector(".mt-src").hidden = false; b.querySelector(".ay-text").innerHTML = q.opts[j].marked.replace(/ ?<mark class="mt-end">[^<]*<\/mark>/, "").replace(/<\/?mark>/g, ""); if (q.opts[j].ok) b.classList.add("ok"); else if (j === i) b.classList.add("miss"); });
+      mutReveal(root, q, i);
       var mb = document.getElementById("hzMtMic"); if (mb) mb.hidden = true;
       document.getElementById("hzMtRes").innerHTML = '<div class="hz-note ' + (ok ? "ok" : "warn") + '">' + (ok ? "<b>صح</b>ما شاء الله" : "<b>خطأ</b>هذه تكملة سورة " + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1])) +
         '<span class="ay-text mt-full" lang="ar">' + esc(Q.t[q.s - 1][q.a - 1]) + ' <span class="ayah-no">﴿' + ar(q.a) + "﴾</span></span></div>";

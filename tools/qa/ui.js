@@ -1266,10 +1266,12 @@ async function fresh(ctx, vp) {
       const x = await ev(() => { const d = document.getElementById('mtOpen').dataset, c = document.querySelector('.mt-ctx'); return [+d.s, +d.a, c ? c.textContent : null]; });
       if (x[1] > 1 && !x[2]) return assert(false, 'no context ' + JSON.stringify(x)); if (x[1] > 1) { r = x; break; } }
     return assert(r && r[2].indexOf(String.fromCharCode(0xFD3F)) > 0, JSON.stringify(r)); });
-  await check(G517, '5.43: بعد الإجابة مفيش تظليل كلمات في التكملات (طلب المستخدم)، والنص كامل من غير وسوم', async () => {
-    await p.click('#mtNext'); await wait(150); await p.click('.mt-ch[data-i="0"]'); await wait(150);
-    const m = await ev(() => [...document.querySelectorAll('.mt-ch')].map(b => [b.querySelectorAll('mark').length, /</.test(b.querySelector('.ay-text').textContent), b.querySelector('.ay-text').textContent.trim().length > 3]));
-    return assert(m.length >= 2 && m.every(x => x[0] === 0 && !x[1] && x[2]), JSON.stringify(m)); });
+  await check(G517, '5.47: قبل الإجابة مفيش اسم سورة ظاهر (لا فوق السؤال ولا جنب الاختيارات)، وبعدها بيظهر المصدر وبيتلوّن الفرق بين التكملات', async () => {
+    await p.click('#mtNext'); await wait(150);
+    const pre = await ev(() => { const vis = e => !!e && !e.hidden && e.offsetParent !== null; return [vis(document.querySelector('.mut-ref')), [...document.querySelectorAll('.mt-src')].some(vis)]; });
+    await p.click('.mt-ch[data-i="0"]'); await wait(150);
+    const m = await ev(() => { const vis = e => !!e && !e.hidden && e.offsetParent !== null; return { ref: vis(document.querySelector('.mut-ref')), src: [...document.querySelectorAll('.mt-src')].every(vis), marks: [...document.querySelectorAll('.mt-ch')].map(b => [b.querySelectorAll('mark').length, b.querySelector('.ay-text').textContent.trim().length > 3]) }; });
+    return assert(!pre[0] && !pre[1] && m.ref && m.src && m.marks.length >= 2 && m.marks.every(x => x[0] > 0 && x[1]), JSON.stringify([pre, m])); });
   await check(G517, '5.17b: كل أسئلة المتشابهات: الاختيارات مختلفة حرف بحرف وفي كل واحدة كلمة مميزة، والآية المتكررة بنصها سؤالها «الآية اللي بعدها»', async () => {
     const r = await ev(() => { const st = { n: 0, after: 0, bad: [], letter: 0 }; const nm = w => w.replace(/[ً-ٰٟۖ-ۭـ]/g, '');
       for (const k of Object.keys(MUTASH)) { const q = QA_mut(k); if (!q) continue; st.n++; if (q.after) st.after++;
@@ -2917,7 +2919,7 @@ async function fresh(ctx, vp) {
   const hzDay = () => ev(() => JSON.parse(localStorage.getItem('q.hzProg')).day);
   const hzGoSt = async v => { await p.click('.hz-go[data-v=' + v + ']'); await wait(500); };
   // the mutashabihat question on screen: the wrong choice's index, the right one's, and the asked ayah's key (from the surah name in the reference line)
-  const mtInfo = () => ev(() => { const ref = document.querySelector('.hz-stn .mut-ref').innerText.trim(), m = /^سورة (.+) · الآية (\S+)$/.exec(ref), ar2n = t => +t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const mtInfo = () => ev(() => { const ref = document.querySelector('.hz-stn .mut-ref').textContent.trim(), m = /^سورة (.+) · الآية (\S+)$/.exec(ref), ar2n = t => +t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
     const sn = QURAN.s.findIndex(x => x[0] === m[1]) + 1, a = ar2n(m[2]), aft = !!document.querySelector('.hz-stn .mt-aft'), ok = [], bad = [];
     document.querySelectorAll('.hz-stn .mt-ch').forEach((b, i) => { const t = /^سورة (.+) · الآية (\S+)$/.exec(b.querySelector('.mt-src').textContent.trim()); const good = aft ? (t[1] === m[1] && ar2n(t[2]) === a + 1) : t[0] === ref; (good ? ok : bad).push(i); });
     return { key: sn + ':' + a, ok: ok[0], bad: bad[0], n: document.querySelectorAll('.hz-stn .mt-ch').length, ref }; });
@@ -2969,7 +2971,7 @@ async function fresh(ctx, vp) {
     const q3 = await mtInfo(); await mtPick(q3.ok); const endTxt = await hzTxt('#hzMsg'); const mid = await hzDay();
     await p.click('[data-a=mtend]'); await wait(600);
     const pr = await hzProg(), home = await hzStations(), info = await hzTxt('.hz-main'), st = await ev(() => ({ H: localStorage.getItem('q.hifzAyat'), M: localStorage.getItem('q.mutScope'), A: localStorage.getItem('q.mutAll') })); await c.close();
-    return assert(a[0] && a[1] && a[2] && a[3] >= 2 && a[4] && /السؤال ١ من ٣/.test(a[5]) && /خطأ/.test(r1[0]) && r1[1] === 1 && r1[2] === 1 && r1[3] === 0 && /السؤال التالي/.test(r1[4]) && JSON.stringify(pr1.mo) === '[0,1]' && pr1.ms[0] === q1.key && pr1.mi === 1
+    return assert(a[0] && a[1] && a[2] && a[3] >= 2 && a[4] && /السؤال ١ من ٣/.test(a[5]) && /خطأ/.test(r1[0]) && r1[1] === 1 && r1[2] === 1 && r1[3] > 0 && /السؤال التالي/.test(r1[4]) && JSON.stringify(pr1.mo) === '[0,1]' && pr1.ms[0] === q1.key && pr1.mi === 1
       && /^cur\|.*المتشابهات.*السؤال ٢ من ٣/.test(homeMid[3]) && /تابع المتشابهات/.test(homeMid[3]) && /السؤال ٢ من ٣/.test(lbl2) && /صح/.test(r2) && /السؤال ٣ من ٣/.test(lbl3) && /إنهاء المجلس/.test(endTxt) && mid.mi === 3 && !mid.done
       && JSON.stringify(pr.day.mo) === '[2,3]' && pr.day.done === 1 && pr.day.s[3] === 1 && JSON.stringify(pr.mutDue) === JSON.stringify([q1.key]) && JSON.stringify(pr.hist[0].m) === '[2,3]' && pr.cur === before.w.next && pr.nPass === 1
       && /^done\|.*المتشابهات.*صح ٢ من ٣/.test(home[3]) && /أتممت مجلس اليوم\./.test(info) && st.H === null && st.M === null && st.A === null, JSON.stringify([a, q1, r1, pr1, homeMid[3], lbl2, lbl3, endTxt, pr.mutDue, pr.hist, home, st])); });
