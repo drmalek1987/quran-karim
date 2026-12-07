@@ -1674,3 +1674,4 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - Resume: after C25b commit -> C26a (goal check, reasoning, qk-dev, review).
 - C25b DONE: today's new portion (p.w) excluded from the sard the same day (hzRevList); C25 group 6/0, «برنامج الحفظ» 166/0, hzprog 70/0, registry OK.
 - Resume: C26a (shared mutashabihat question renderer + owner rules): goal check, reasoning, qk-dev, review.
+- Backup for the next session: plans/session-prompt-547b.md («اقرا plans/session-prompt-547b.md ونفّذه»). Resume: C26a.
