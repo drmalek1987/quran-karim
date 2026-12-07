@@ -7597,6 +7597,8 @@
     if (a === "mtend") return hzMutEnd();
     if (a === "dgstart") { hzMenuOpen = hzPauseOpen = false; return hzStn("dg"); }
     if (a === "dgnext") return hzDgNext();
+    if (a === "dgmin") { var dp = load("hzProg", null); if (!dp || !dp.dg || !HZM || HZM.k !== "dg") return; hzDgApply(+v); return hzDgResults(); }
+    if (a === "dgredo") return askYes(hzEn() ? "Redo the diagnostic? The new test replaces these results; your plan and record stay." : "إعادة التشخيص؟ يحلّ الاختبار الجديد محلّ هذه النتيجة، وتبقى خطتك وسجلك كما هما.", function () { var rp = load("hzProg", null); if (!rp) return; delete rp.dg; save("hzProg", rp); hzStn("dg"); }, hzEn() ? "Redo" : "إعادة");
     if (a === "dlm") { var k0 = HZM ? HZM.k : "rec"; micGate(function () { hzStn(k0); }); hzWatchStn(); return; }
     if (a === "simple") return hzGo("#/talqin");
     if (!z) return;
@@ -8490,6 +8492,7 @@
     need("mut", "mutashabihat.js", function () {
       var root = document.getElementById("hzWork"), p2 = load("hzProg", null), pl;
       if (!HZM || HZM.k !== "dg" || !root) return;
+      if (p2.dg && p2.dg.done) return hzDgResults();   // C26c2: a finished diagnostic reopens as its results
       if (!p2.dg) {
         pl = HZP.diagPlan(hzDgCfg(), Math.random).sessions;
         if (!pl.length) { root.innerHTML = '<div class="hz-note warn" role="alert">' + (hzEn() ? "There is not enough memorised material for the diagnostic yet." : "لا يوجد محفوظ كافٍ لإجراء التشخيص بعد.") + "</div>" + hzBackBtn(); return; }
@@ -8521,9 +8524,7 @@
         root.innerHTML = '<div class="hz-note ok">' + (en ? "The first diagnostic session is over; continue tomorrow or now." : "انتهى مجلس التشخيص الأول؛ أكمل غدًا أو الآن.") + '</div><button type="button" class="hz-btn block" data-a="dgnext">' + (en ? "Continue now" : "أكمل الآن") + "</button>" + hzBackBtn();
         return;
       }
-      if (!d.done) { d.done = 1; save("hzProg", p); }
-      root.innerHTML = '<div class="hz-note ok">' + (en ? "The diagnostic is finished." : "انتهى التشخيص") + "</div>" + hzBackBtn();   // C26c2: the results screen (HZP.diagResult) comes here
-      return;
+      return hzDgResults();
     }
     it = sess[d.qi]; z.fin = false; z.q = null;
     document.getElementById("hzLbl").textContent = en ? "Question " + (n + d.qi + 1) + " of " + N : "السؤال " + ar(n + d.qi + 1) + " من " + ar(N);
@@ -8579,6 +8580,40 @@
       document.getElementById("hzDgSkip").onclick = once;
       player.playRange(s, a0, a - 1, 1, once);
     } else ask();
+  }
+  // ---- C26c2: the diagnostic results (HZP.diagResult over p.dg.ans; weak places join p.wk, wrong mutashabihat join p.mutDue) ----
+  function hzDgApply(min) {   // runs the engine on the loaded plan (safe to rerun: wk is deduped, mutDue is a union) and stores p.dg.res
+    var p = load("hzProg", null), r = HZP.diagResult(p, p.dg.ans, hzTodayN(), { min: min || null }), q = r.prog;
+    q.mutDue = (q.mutDue || []).slice(); r.res.mutWrong.forEach(function (k) { if (q.mutDue.indexOf(k) < 0) q.mutDue.push(k); });
+    q.dg.res = r.res; q.dg.done = 1; save("hzProg", q); return q;
+  }
+  function hzDgResults() {
+    var p = load("hzProg", null), root = document.getElementById("hzWork"), en = hzEn(), n = function (x) { return en ? String(x) : ar(x); }, R, h = "", c = [], js, wk, mw;
+    if (!p || !p.dg || !root) return showHzProg();
+    if (!p.dg.res) p = hzDgApply(p.min || null);
+    R = p.dg.res; document.getElementById("hzLbl").textContent = ""; document.getElementById("hzMsg").innerHTML = "";
+    h = '<div class="hz-note ok">' + (en ? "Diagnostic result" : "نتيجة التشخيص") + (R.overall != null ? " · " + hzPct(R.overall) : "") + "</div>";
+    if (R.overall != null) c.push([hzPct(R.overall), en ? "Overall" : "الإتقان العام"]);
+    if (R.mutPct != null) c.push([hzPct(R.mutPct), en ? "Look-alike ayat" : "المتشابهات"]);
+    if (R.spp) c.push([hzPg(R.spp / 60), en ? "Minutes per page" : "دقيقة للوجه"]);
+    if (R.sardAmt) c.push([hzPg(R.sardAmt), en ? "Daily review pages" : "ورد السرد اليومي (وجه)"]);
+    if (c.length) h += '<div class="hz-sum" role="list">' + c.map(function (x) { return '<div class="hz-sk" role="listitem"><b>' + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("") + "</div>";
+    js = Object.keys(R.juz).map(Number).sort(function (a, b) { return a - b; });
+    h += '<ul class="hz-list" role="list">' + js.map(function (j) {
+      var e = R.juz[j];
+      return '<li role="listitem" class="hz-dgj ' + (e.ok ? "ok" : "weak") + '">' + (en ? "Juz' " + j : "الجزء " + ar(j)) + ": " + hzPct(e.avg) + " · " + (e.ok ? (en ? "Solid" : "متقَن") : (en ? "Needs consolidation" : "يحتاج إلى تثبيت")) + "</li>";
+    }).join("") + "</ul>";
+    wk = R.weak.filter(function (k) { return /^\d+:\d+$/.test(k); });
+    if (wk.length) {
+      h += '<div class="hz-slips"><b>' + (en ? "Places repeated until firm" : "مواضع تُعاد حتى تُتقَن") + "</b><ul>" + wk.slice(0, 10).map(function (k) {
+        var x = k.split(":").map(Number);
+        return "<li>" + (en ? hzSn(x[0]) + " · ayah " + x[1] : "سورة " + hzSn(x[0]) + " · الآية " + ar(x[1])) + "</li>";
+      }).join("") + "</ul>" + (wk.length > 10 ? "<small>" + (en ? "and " + (wk.length - 10) + " more" : "و" + ar(wk.length - 10) + " غيرها") + "</small>" : "") + "</div>";
+    }
+    mw = R.mutWrong.length;
+    if (mw) h += '<p class="hint">' + (en ? mw + " look-alike ayat will return in the next review." : ar(mw) + " من المتشابهات تعود في المراجعة القادمة") + "</p>";
+    if (!R.sardAmt) h += '<div class="hz-qcard"><b>' + (en ? "How many minutes can you give to review daily?" : "كم دقيقة تستطيع يوميًا للمراجعة؟") + '</b><div class="hz-row">' + [15, 30, 45, 60].map(function (m) { return hzChip("dgmin", m, n(m), false); }).join("") + "</div></div>";
+    root.innerHTML = h + '<button type="button" class="hz-btn ghost block" data-a="dgredo">' + (en ? "Redo the diagnostic" : "إعادة التشخيص") + "</button>" + hzBackBtn();
   }
   function hzNextLine(nd) { return hzEn() ? "Next session: " + hzWd(nd) + " · " + hzFmt(nd) : "المجلس القادم: " + hzWd(nd) + "، " + hzFmt(nd); }
   function hzRevTag(D) {   // «٣ مواضع، ٥ أوجه»

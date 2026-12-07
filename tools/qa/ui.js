@@ -4239,7 +4239,21 @@ async function fresh(ctx, vp) {
     await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.dg.qi = q.dg.plan[0].length; localStorage.setItem('q.hzProg', JSON.stringify(q)); }); await p.reload(); await wait(900); await openDg(); const fin = await hzTxt('#hzWork'); const e = await hzProg(); await c.close();
     return assert(a.dg && a.dg.plan.length >= 1 && a.dg.ans.length === 0 && ttl === 'اختبار التشخيص' && /^السؤال ١ من/.test(lbl0) && /^السؤال ١ من ٩/.test(l1) && tq
       && b.dg.ans.length === 1 && b.dg.ans[0].t === 'place' && b.dg.ans[0].j === 30 && b.dg.ans[0].score === 0 && b.dg.ans[0].pages > 0 && b.dg.ans[0].pages < 1 && typeof b.dg.ans[0].sec === 'number' && b.dg.qi === 1 && nx
-      && /^السؤال [٠-٩]+ من ٩/.test(l2) && mt >= 2 && d.dg.ans.length === 2 && d.dg.ans[1].t === 'mut' && kk.includes(d.dg.ans[1].k) && /انتهى التشخيص/.test(fin) && e.dg.done === 1 && !e.day.s.some(x => x > 1) , JSON.stringify([a.dg, l1, l2, b.dg, d.dg.ans, fin])); });
+      && /^السؤال [٠-٩]+ من ٩/.test(l2) && mt >= 2 && d.dg.ans.length === 2 && d.dg.ans[1].t === 'mut' && kk.includes(d.dg.ans[1].k) && /نتيجة التشخيص/.test(fin) && e.dg.done === 1 && !e.day.s.some(x => x > 1) , JSON.stringify([a.dg, l1, l2, b.dg, d.dg.ans, fin])); });
+  await check(G26, 'C26c2: شاشة نتيجة التشخيص: متوسط الجزء، p.wk للموضع الضعيف، p.mutDue للمتشابه الخطأ، سؤال الدقائق يضبط p.sdAmt، وإعادة الفتح بعد التحديث تعرض النتيجة نفسها', async () => {
+    const { c } = await hzPlan({ from: '108:1', top: { dj: [30] } });
+    const openDg = async () => { if (!(await ev(() => !!document.querySelector('.hz-mnu')))) { await p.click('.hz-mb'); await wait(200); } await p.click('[data-a=dgstart]'); await wait(1200); };
+    await openDg();   // loads mutashabihat.js
+    const kk = await ev(() => Object.keys(MUTASH).filter(k => +k.split(':')[0] >= 78).slice(0, 2));
+    await ev(kk => { const q = JSON.parse(localStorage.getItem('q.hzProg')); delete q.min; q.dg = { plan: [[]], si: 0, qi: 0, t0: 1, done: 1, ans: [
+      { t: 'place', j: 30, k: '112:1', score: 95, sec: 20, pages: 0.1 }, { t: 'place', j: 30, k: '113:1', score: 60, sec: 20, pages: 0.1 }, { t: 'place', j: 30, k: '114:1', score: 85, sec: 20, pages: 0.1 },
+      { t: 'mut', k: kk[0], ok: 0 }, { t: 'mut', k: kk[1], ok: 1 }] }; localStorage.setItem('q.hzProg', JSON.stringify(q)); }, kk);
+    await p.reload(); await wait(900);
+    await openDg(); const t1 = await hzTxt('#hzWork'), a = await hzProg(), chips = await ev(() => document.querySelectorAll('[data-a=dgmin]').length);
+    await p.click('[data-a=dgmin][data-v="30"]'); await wait(400); const b = await hzProg(), chips2 = await ev(() => document.querySelectorAll('[data-a=dgmin]').length);
+    await p.reload(); await wait(900); await openDg(); const t2 = await hzTxt('#hzWork'), e = await hzProg(), nd = await ev(() => document.querySelectorAll('.hz-sum').length); await c.close();
+    return assert(/نتيجة التشخيص/.test(t1) && /الجزء ٣٠: ٨٠٪/.test(t1) && a.dg.res && a.dg.res.juz[30].avg === 80 && a.wk.some(x => x.u === '113:1') && a.mutDue.includes(kk[0]) && !a.mutDue.includes(kk[1]) && a.dg.res.sardAmt === null && chips === 4
+      && typeof b.sdAmt === 'number' && b.sdAmt > 0 && chips2 === 0 && b.dg.res.sardAmt > 0 && /نتيجة التشخيص/.test(t2) && !/السؤال/.test(t2) && e.dg.done === 1 && e.dg.ans.length === 5 && nd >= 1, JSON.stringify([t1, a.dg.res, b.sdAmt, chips, chips2, t2])); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات',() => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));
