@@ -125,7 +125,7 @@
   // ---- v3 data ----------------------------------------------------------------------------------------------
   // v1/v2/v3 in, v3 out; idempotent; only adds what is missing ("nMaj" is the sessions-held counter, there is no field n)
   function migrate(prog) {
-    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "", nn: 0, two: 0, bg: 0, bgAt: 0, dj: [], sd: null, sdAmt: SARD_AMT, sdw: null, sdCyc: 0, wk: [], diag: null };
+    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "", nn: 0, two: 0, bg: 0, bgAt: 0, dj: [], sd: null, sdAmt: SARD_AMT, sdw: null, sdCyc: 0, wk: [], diag: null, pt: null, ptAt: null };
     for (var k in def) if (p[k] === undefined) p[k] = def[k];
     if (p.adopt === undefined) p.adopt = [];
     if (p.len === undefined) p.len = p.weeks ? p.weeks * 7 : null;
@@ -746,7 +746,79 @@
     return { prog: n, events: ev, res: res };
   }
 
+  // ---- C27a: the periodic cumulative test (after each juz' of new memorisation, or each full sard cycle for a no-new-portion plan) -----
+  // prog.pt = the test in progress {why:"juz"|"cyc", j|cyc, d, passed:0, tries, fail?, fd?} (null when none); prog.ptAt = the last passed test {j, cyc}.
+  // Pure: the juz' table is injected by the caller; the lock on new memorisation and the alarms are the app's job (C28 / C27b).
+  var PT_MAX = 20, PT_FLOOR = 60, PT_MUT = 3;
+  // ptDue: null | {why:"juz", j: juz' just completed} | {why:"cyc", cyc} (+ pending:true when a started test is not yet passed).
+  // curJuz = the juz' of prog.cur (the next ayah to memorise); a finished plan (cur null) passes 31, so completed = curJuz - 1 (convention).
+  // startJuz = the juz' of the plan's first portion: the baseline until a first test is passed (unknown -> never due, old memorisation is not "just completed").
+  function ptDue(prog, curJuz, startJuz) {
+    var pt = prog.pt, at = prog.ptAt;
+    if (pt && !pt.passed) { var r = { why: pt.why, pending: true }; if (pt.why === "cyc") r.cyc = pt.cyc; else r.j = pt.j; return r; }
+    if (prog.nn) { var c = prog.sdCyc || 0; return c > ((at && at.cyc) || 0) ? { why: "cyc", cyc: c } : null; }
+    var base = at && at.j != null ? at.j : (startJuz == null ? null : startJuz - 1);   // ptAt.j = last juz' tested; first portion in juz' S means S-1 is the baseline
+    if (base == null || curJuz == null) return null;
+    var done = curJuz - 1;
+    return done >= 1 && done > base ? { why: "juz", j: done } : null;
+  }
+  // ptPlan: cfg {juzAyat:{juz:[keys in mushaf order]}, last: focus juz', pairs:[keys], max}. About half the places come from the last juz' (spread over
+  // its quarters), the rest from the other juz'; up to PT_MUT mutashabihat pairs; ONE session, <= max items. rng injected.
+  function ptPlan(cfg, rng) {
+    var max = cfg.max || PT_MAX, ja = cfg.juzAyat || {}, last = cfg.last, pairs = shuffle(cfg.pairs || [], rng), mutN = Math.min(pairs.length, PT_MUT, Math.max(0, max - 2));
+    var oth = {}, no = 0, one = {};
+    Object.keys(ja).forEach(function (j) { if (+j !== last && ja[j] && ja[j].length) { oth[j] = ja[j]; no++; } });
+    var budget = max - mutN, half = no ? Math.floor(budget / 2) : budget, items = [];
+    if (ja[last] && ja[last].length && half > 0) { one[last] = ja[last]; items = diagPlan({ juzAyat: one, per: half, max: half }, rng).items; }
+    var rest = budget - items.length;
+    if (no && rest > 0) items = items.concat(diagPlan({ juzAyat: oth, per: Math.ceil(rest / no), max: rest }, rng).items.slice(0, rest));
+    items = items.concat(pairs.slice(0, mutN).map(function (k) { return { t: "mut", k: k }; }));
+    items = shuffle(items, rng);
+    return { items: items, sessions: [items], last: last };
+  }
+  // ptStart: marks the test as started (the UI keeps the questions itself, like p.dg); tries survive a restart.
+  // due = what ptDue returned ({why, j|cyc}); a plain "juz"/"cyc" string is accepted too (then j/cyc come from a pending test).
+  // pt.j must be set for a juz' test, or a passed test would not move ptAt.j and the same test would be due again the next day.
+  function ptStart(prog, due, today) {
+    var d = typeof due === "string" ? { why: due } : due || {}, why = d.why, n = migrate(prog), o = n.pt || {}, pt = { why: why, d: fromDay(toDay(today)), passed: 0, tries: o.tries || 0 };
+    if (why === "cyc") pt.cyc = d.cyc != null ? d.cyc : o.why === "cyc" && o.cyc != null ? o.cyc : (n.sdCyc || 0); else pt.j = d.j != null ? d.j : o.j;
+    n.pt = pt;
+    return { prog: n };
+  }
+  // ptResult: answers as diagResult's. Pass = places mean >= WEAK_IN AND no single place under PT_FLOOR (a juz' is not passed with a forgotten place).
+  // Mutashabihat count 100/0 into a separate mutPct (not into pass). Places under WEAK_IN join prog.wk and pt.fail (keys).
+  function ptResult(prog, answers, today) {
+    var n = migrate(prog), t = fromDay(toDay(today)), pt = n.pt, sum = 0, cnt = 0, low = false, fail = [], mr = 0, mn = 0;
+    if (!pt) return { prog: n, events: [], res: null };
+    (answers || []).forEach(function (a) {
+      if (a.t === "mut") { mn++; if (a.ok) mr++; return; }
+      if (a.t !== "place") return;
+      var sc = Math.min(100, Math.max(0, +a.score || 0));
+      sum += sc; cnt++;
+      if (sc < PT_FLOOR) low = true;
+      if (sc < WEAK_IN) { fail.push(a.k); var u = a.u || a.k; if (!n.wk.some(function (e) { return e.u === u; })) n.wk.push({ u: u, g: 0, gd: null }); }
+    });
+    var score = cnt ? Math.round(sum / cnt) : null, ok = cnt > 0 && sum / cnt >= WEAK_IN && !low, ev;
+    if (ok) {
+      n.ptAt = { j: pt.j != null ? pt.j : (n.ptAt && n.ptAt.j), cyc: pt.cyc != null ? pt.cyc : (n.sdCyc || 0) };
+      n.pt = null; ev = ["ptPass"];
+    } else { pt.passed = 0; pt.tries = (pt.tries || 0) + 1; pt.fd = t; pt.fail = fail; ev = ["ptFail"]; }
+    return { prog: n, events: ev, res: { score: score, mutPct: mn ? Math.round(100 * mr / mn) : null, passed: ok, fail: fail } };
+  }
+  // ptNext: the expected date of the next test (for the reminders), or null. Non-nn: the date the ward reaches juzEndKey (last ayah of the current juz',
+  // from the caller) = endDate on a copy with to = juzEndKey. nn: the pages left until the sard wraps / sdAmt -> majalis -> that scheduled day.
+  function ptNext(prog, today, pg, known, juzEndKey) {
+    if (!prog.nn) { if (!juzEndKey) return null; var c = clone(prog); c.to = juzEndKey; return endDate(c, today, pg, known); }
+    var list = memList(pg, known), t = toDay(today), i = 0, w = prog.sdw;
+    if (!list.length) return null;
+    if (prog.sd) { for (i = 0; i < list.length; i++) if (cmpKey(list[i].k, prog.sd) >= 0) break; if (i >= list.length) i = 0; }
+    var left = 0; for (var k = i; k < list.length; k++) left += list[k].w;
+    var n = Math.max(1, Math.ceil(left / (prog.sdAmt || SARD_AMT) - EPS)), start = w && w.d === fromDay(t) && w.done ? t + 1 : t;
+    return fromDay(schedDay(prog.days, Math.max(start, toDay(prog.start)), n));
+  }
+
   var HZP = {
+    ptDue: ptDue, ptPlan: ptPlan, ptStart: ptStart, ptResult: ptResult, ptNext: ptNext, PT_MAX: PT_MAX, PT_FLOOR: PT_FLOOR,
     diagPlan: diagPlan, diagResult: diagResult, DIAG_MAX: DIAG_MAX, DIAG_PER: DIAG_PER, DIAG_SESSION: DIAG_SESSION,
     memList: memList, sardOpen: sardOpen, sardDone: sardDone, setSardAmt: setSardAmt, weakResult: weakResult, weakList: weakList,
     SARD_AMT: SARD_AMT, WEAK_IN: WEAK_IN, WEAK_OUT: WEAK_OUT,

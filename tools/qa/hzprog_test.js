@@ -725,6 +725,55 @@ test('C26b diagResult: no timing / no minutes keeps the sard amount; empty answe
   const e = H.diagResult(mk(), [], T, { min: 20 }); assert.strictEqual(e.res.overall, null); assert.strictEqual(e.res.mutPct, null); assert.strictEqual(e.res.sardAmt, 2.5);   // 20 x 0.6 x 60 / 300 = 2.4 -> 2.5
 });
 
+// ---- C27a: periodic test ----
+test('C27a ptDue: none before a juz\' is crossed, due after, pending stays, nn cycle, unknown baseline', () => {
+  const p = mk();
+  assert.strictEqual(H.ptDue(p, 5, 5), null); assert.strictEqual(H.ptDue(p, 5), null);
+  assert.deepStrictEqual(H.ptDue(p, 6, 5), { why: 'juz', j: 5 });
+  const q = Object.assign({}, p, { ptAt: { j: 5, cyc: 0 } }); assert.strictEqual(H.ptDue(q, 6), null); assert.deepStrictEqual(H.ptDue(q, 7), { why: 'juz', j: 6 });
+  const pend = Object.assign({}, p, { pt: { why: 'juz', j: 5, passed: 0 } }); assert.deepStrictEqual(H.ptDue(pend, 5, 5), { why: 'juz', pending: true, j: 5 });
+  const nn = Object.assign({}, p, { nn: 1, sdCyc: 0 }); assert.strictEqual(H.ptDue(nn, 1), null);
+  assert.deepStrictEqual(H.ptDue(Object.assign({}, nn, { sdCyc: 1 }), 1), { why: 'cyc', cyc: 1 });
+  assert.strictEqual(H.ptDue(Object.assign({}, nn, { sdCyc: 1, ptAt: { cyc: 1 } }), 1), null);
+  assert.strictEqual(H.migrate(mk()).pt, null); assert.strictEqual(H.migrate(mk()).ptAt, null);
+});
+test('C27a ptPlan: <= 20, half from the last juz\', mut <= 3, one session, only-last case', () => {
+  const cfg = { juzAyat: pick([1, 2, 3, 4]), last: 4, pairs: PAIRS }, a = H.ptPlan(cfg, mkRng(5)), b = H.ptPlan(cfg, mkRng(5));
+  assert.strictEqual(J(a), J(b)); assert.ok(a.items.length <= 20); assert.strictEqual(a.sessions.length, 1); assert.strictEqual(a.sessions[0].length, a.items.length);
+  const mu = a.items.filter((x) => x.t === 'mut'), pl = a.items.filter((x) => x.t === 'place'), fromLast = pl.filter((x) => x.j === 4);
+  assert.strictEqual(mu.length, 3); assert.strictEqual(fromLast.length, 8); assert.strictEqual(pl.length, 17); assert.ok(pl.some((x) => x.j !== 4));
+  const only = H.ptPlan({ juzAyat: pick([4]), last: 4, pairs: [] }, mkRng(1)); assert.strictEqual(only.items.length, 20); assert.ok(only.items.every((x) => x.j === 4));
+  assert.ok(H.ptPlan({ juzAyat: pick([1, 2]), last: 2, pairs: PAIRS, max: 8 }, mkRng(2)).items.length <= 8);
+});
+test('C27a ptResult: pass, floor 60, wk + fail keys, ptAt set and pt cleared', () => {
+  const pl = (sc) => sc.map((s, i) => ({ t: 'place', j: 3, k: '2:' + (i + 1), score: s }));
+  const st = H.ptStart(mk(), 'juz', T).prog; assert.strictEqual(st.pt.passed, 0); st.pt.j = 3;
+  const ok = H.ptResult(st, pl([95, 85, 75, 85]).concat([{ t: 'mut', k: '5:1', ok: true }, { t: 'mut', k: '5:2', ok: false }]), T);
+  assert.deepStrictEqual(ok.events, ['ptPass']); assert.strictEqual(ok.res.score, 85); assert.strictEqual(ok.res.mutPct, 50); assert.strictEqual(ok.res.passed, true);
+  assert.strictEqual(ok.prog.pt, null); assert.strictEqual(ok.prog.ptAt.j, 3); assert.deepStrictEqual(ok.res.fail, ['2:3']); assert.strictEqual(ok.prog.wk.length, 1);
+  const bad = H.ptResult(st, pl([100, 100, 100, 50]), T);
+  assert.deepStrictEqual(bad.events, ['ptFail']); assert.strictEqual(bad.res.passed, false); assert.strictEqual(bad.prog.pt.tries, 1); assert.deepStrictEqual(bad.prog.pt.fail, ['2:4']);
+  assert.strictEqual(bad.prog.wk[0].u, '2:4'); assert.strictEqual(bad.prog.ptAt, null); assert.strictEqual(H.ptResult(bad.prog, pl([90]), T).prog.ptAt.j, 3);
+  assert.strictEqual(H.ptResult(st, pl([70, 70]), T).res.passed, false);
+  const cy = H.ptResult(Object.assign(H.ptStart(Object.assign(mk(), { sdCyc: 2 }), 'cyc', T).prog), pl([90]), T); assert.strictEqual(cy.prog.ptAt.cyc, 2);
+});
+test('C27a ptStart(ptDue()) -> pass: the juz\' is recorded and the same test is not due again', () => {
+  const p0 = mk(), due = H.ptDue(p0, 4, 3);   // started in juz' 3, now memorising juz' 4: juz' 3 completed
+  assert.deepStrictEqual(due, { why: 'juz', j: 3 });
+  const st = H.ptStart(p0, due, T).prog; assert.strictEqual(st.pt.j, 3);
+  assert.strictEqual(H.ptDue(st, 4, 3).pending, true);
+  const ok = H.ptResult(st, [{ t: 'place', j: 3, k: '2:1', score: 90 }], T).prog;
+  assert.strictEqual(ok.ptAt.j, 3); assert.strictEqual(H.ptDue(ok, 4, 3), null); assert.deepStrictEqual(H.ptDue(ok, 5, 3), { why: 'juz', j: 4 });
+});
+test('C27a ptNext: a date for a non-nn plan, null when nothing is left, nn returns a date; no mutation', () => {
+  const p = mk(), snap = J(p), d = H.ptNext(p, T, PG, [], '2:20');
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(d)); assert.strictEqual(J(p), snap);
+  assert.ok(H.toDay(d) <= H.toDay(H.endDate(p, T, PG, [])));
+  assert.strictEqual(H.ptNext(Object.assign(mk(), { cur: null }), T, PG, [], '2:20'), null);
+  const nn = Object.assign(mk(), { nn: 1 }), mem = ['2:1', '2:2', '2:3', '2:4', '2:5', '2:6', '2:7', '2:8'];
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(H.ptNext(nn, T, PG, mem))); assert.strictEqual(H.ptNext(nn, T, PG, []), null);
+});
+
 let fail = 0;
 tests.forEach(([name, fn]) => { try { fn(); } catch (e) { fail++; console.log('FAIL ' + name + '\n  ' + String(e.message).split('\n').slice(0, 4).join('\n  ')); } });
 console.log('hzprog ' + (tests.length - fail) + '/' + fail);
