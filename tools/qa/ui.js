@@ -3245,7 +3245,7 @@ async function fresh(ctx, vp) {
     await hzClick('fast', 1); const f1 = await ev(() => document.querySelector('[data-a=fast]').getAttribute('aria-pressed')); const pr = await hzProg(); await A.c.close();
     const B = await hzPlan({ ward: 1, from: '112:1', top: { nMaj: 1 } }); await hzClick('menu'); await hzClick('editplan'); const f2 = await ev(() => !document.querySelector('[data-a=fast]')); const dbt = await ev(() => !document.querySelector('.hz-debt')); await B.c.close();
     const C = await hzPlan({ ward: 1, wk10: 1, from: '100:1', pre: { hzRev: MEMR, hzSched: OVER } }); await hzClick('menu'); await hzClick('editplan'); const f3 = await ev(() => !document.querySelector('[data-a=fast]')); await C.c.close();   // no majlis held yet: the engine refuses it
-    return assert(/^٠ من [٠-٩٫]+ وجهًا$/.test(met) && old && debt === 'دَين المراجعة ٧' && /^المجلس نحو [٠-٩]+ /.test(mins) && /^لماذا؟ أتقن مراجعة اليوم فيُفتح لك ربع وجه جديد\./.test(why) && ex0 === 'false' && items === 'إيقاف البرنامج مؤقتًا|تعديل الخطة|تعديل المقدار|إنهاء الخطة' && pz
+    return assert(/^٠ من [٠-٩٫]+ وجهًا$/.test(met) && old && debt === 'دَين المراجعة ٧' && /^المجلس نحو [٠-٩]+ /.test(mins) && /^لماذا؟ أتقن مراجعة اليوم فيُفتح لك ربع وجه جديد\./.test(why) && ex0 === 'false' && items === 'إيقاف البرنامج مؤقتًا|تعديل الخطة|تعديل المقدار|اختبار التشخيص|إنهاء الخطة' && pz
       && /تعديل الخطة/.test(qc) && f0 === 'أسرع: ضاعِف المراجعة حتى يُسدَّد:false' && f1 === 'true' && pr.fast === 1 && f2 && dbt && f3, JSON.stringify([hd, met, debt, mins, why, ex0, items, pz, qc, f0, f1, pr.fast, f2, dbt, f3])); });
   await check(GH, 'C12ب: «الجديد يتنفس»: سطر التصغير مع «لماذا؟» وتاريخ الختم الجديد، «أكمل» بيشيله، والصعود بسطره، ونهاية مجلس فيه رسوب مراجعة بتكتبه', async () => {
     const A = await hzPlan({ ward: 0.5, from: '112:1', top: { stp: 1, sn: { k: 'd', r: 'o' } } }); const a = await hzTxt('.hz-step'); await hzClick('sndone'); const p1 = await hzProg(); const gone = await ev(() => !document.querySelector('.hz-step')); await A.c.close();
@@ -3897,7 +3897,7 @@ async function fresh(ctx, vp) {
     const { c } = await mjHome({}); const out = await ev(() => document.querySelectorAll('.hz-main [data-a=end], .hz-main [data-a=editplan], .hz-main [data-a=amt], .hz-main [data-a=mpause], .hz-main [data-a=pause], .hz-side > [data-a=end]').length);
     await hzClick('menu'); await hzClick('mpause'); const m = await ev(() => ({ items: [...document.querySelectorAll('.hz-mnu [data-a]')].map(b => b.dataset.a).join(), vac: [...document.querySelectorAll('.hz-mnu .hz-chip[data-a=pause]')].map(b => b.dataset.v).join(), role: [...document.querySelectorAll('.hz-mnu button')].every(b => b.getAttribute('role') === 'menuitem' || b.classList.contains('hz-chip')) }));
     await c.close();
-    return assert(out === 0 && /^mpause,pause,pause,pause,pause,editplan,amt,end$/.test(m.items) && m.vac === '3,7,14,30', JSON.stringify([out, m])); });
+    return assert(out === 0 && /^mpause,pause,pause,pause,pause,editplan,amt,dgstart,end$/.test(m.items) && m.vac === '3,7,14,30', JSON.stringify([out, m])); });
   await check(GC19, 'C19 Q8: نصائح الميكروفون مش في صفحة المجلس، وبتظهر لما الميكروفون يفشل (تسميع الورد من غير ميكروفون)، وفي السؤال الأخير للإعداد', async () => {
     const { c } = await hzPlan({ tq: 1, mic: false }); const home = await ev(() => !document.querySelector('.hz-tips')); await p.click('.hz-go[data-v=rec]'); await wait(300);
     const gate = await ev(() => [!!document.querySelector('#hzMsg .hz-tips'), !!document.querySelector('#hzMsg [data-a=simple]')]); await c.close();
@@ -3956,7 +3956,7 @@ async function fresh(ctx, vp) {
     const e2 = await ev(() => ({ open: !!document.querySelector('.hz-mnu'), foc: document.activeElement && document.activeElement.classList.contains('hz-mb') }));
     await hzClick('menu'); await hzClick('mpause'); const e3 = await ev(() => [!!document.querySelector('.hz-mnu'), document.documentElement.scrollWidth <= innerWidth]); await p.keyboard.press('Escape'); await wait(120);
     const e4 = await ev(() => !document.querySelector('.hz-mnu')); await A.c.close();
-    return assert(t.w === 44 && t.h === 44 && t.svg && t.bw === '0px' && !t.tx && t.lab && m.pos === 'absolute' && m.inHdr && m.z >= 10 && m.rad === '16px' && m.bw === '1px' && m.mins.length === 4 && m.mins.every(h => h >= 48) && m.ta === 'start' && m.ibw === '0px' && m.endBt === '1px' && m.endRed && m.inView && m.over && m.below && m.sw && m.ex === 'true' && !e1.open && e1.foc && !e2.open && e2.foc && e3[0] && e3[1] && e4, JSON.stringify([t, m, e1, e2, e3, e4])); });
+    return assert(t.w === 44 && t.h === 44 && t.svg && t.bw === '0px' && !t.tx && t.lab && m.pos === 'absolute' && m.inHdr && m.z >= 10 && m.rad === '16px' && m.bw === '1px' && m.mins.length === 5 && m.mins.every(h => h >= 48) && m.ta === 'start' && m.ibw === '0px' && m.endBt === '1px' && m.endRed && m.inView && m.over && m.below && m.sw && m.ex === 'true' && !e1.open && e1.foc && !e2.open && e2.foc && e3[0] && e3[1] && e4, JSON.stringify([t, m, e1, e2, e3, e4])); });
   for (const th of ['light', 'dark']) await check(GC19, 'C19c (' + th + '): شارة القفل على القرص: تباين القفل مع خلفية الشارة ≥ ٣ (عنصر واجهة)، والشارة مرئية بحجم ≥ ١٤px، وعنوان المقفولة بلا opacity', async () => {
     const A = await hzPlan({ pre: { theme: th } }); const c = await crOf('.hz-st.locked .hz-stt'); const sz = await ev(() => { const r = document.querySelector('.hz-st.locked .hz-stt').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }); await A.c.close();
     return assert(c && c.ratio >= 3 && sz[0] >= 14 && sz[1] >= 14, JSON.stringify([c, sz])); });
@@ -4221,6 +4221,25 @@ async function fresh(ctx, vp) {
     const out = [];
     for (const [n, due] of [[0, ODUE], [3, ODUE], [5, {}], [7, {}]]) { const { c } = await hzPlan({ from: '108:1', pre: { hzSched: due }, top: { wk: mk(n) } }); out.push((await hzProg()).day.debt); await c.close(); }
     return assert(out.join() === '0,0,2,4', out.join()); });
+  // ================= برنامج الحفظ #32 (C26c1): جلسة اختبار التشخيص =================
+  const G26 = 'برنامج الحفظ (C26c1): اختبار التشخيص';
+  await check(G26, 'C26c1: القايمة ⋯ فيها «اختبار التشخيص»، والخطة بتتكوّن في p.dg، وسؤال التسميع ثم المتشابهات بيتسجّلوا في p.dg.ans، والرجوع بعد الإغلاق بيكمّل من qi', async () => {
+    const { c } = await hzPlan({ from: '108:1', top: { dj: [30] } });
+    const openDg = async () => { if (!(await ev(() => !!document.querySelector('.hz-mnu')))) { await p.click('.hz-mb'); await wait(200); } await p.click('[data-a=dgstart]'); await wait(1200); };
+    await openDg(); const a = await hzProg(); const lbl0 = await hzTxt('#hzLbl'); const ttl = await hzTxt('.hz-stn .hz-big');
+    const kk = await ev(() => Object.keys(MUTASH).filter(k => +k.split(':')[0] >= 78).slice(0, 8));   // some keys cannot make a question: the runner skips them
+    await ev(kk => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.dg.plan = [[{ t: 'place', j: 30, k: '112:1', kind: 'recite' }, ...kk.map(k => ({ t: 'mut', k }))]]; q.dg.si = 0; q.dg.qi = 0; q.dg.ans = []; localStorage.setItem('q.hzProg', JSON.stringify(q)); }, kk);
+    await p.reload(); await wait(900); await openDg();
+    const l1 = await hzTxt('#hzLbl'), tq = await ev(() => !!document.querySelector('#tqText .ht-w'));
+    await tqMissAll(); await p.click('#tqDone'); await wait(400);
+    const b = await hzProg(), nx = await ev(() => !!document.querySelector('[data-a=dgnext]'));
+    await p.reload(); await wait(900); await openDg();
+    const l2 = await hzTxt('#hzLbl'), mt = await ev(() => document.querySelectorAll('.hz-stn .mt-ch').length);
+    await p.click('.hz-stn .mt-ch >> nth=0'); await wait(300); const d = await hzProg();
+    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.dg.qi = q.dg.plan[0].length; localStorage.setItem('q.hzProg', JSON.stringify(q)); }); await p.reload(); await wait(900); await openDg(); const fin = await hzTxt('#hzWork'); const e = await hzProg(); await c.close();
+    return assert(a.dg && a.dg.plan.length >= 1 && a.dg.ans.length === 0 && ttl === 'اختبار التشخيص' && /^السؤال ١ من/.test(lbl0) && /^السؤال ١ من ٩/.test(l1) && tq
+      && b.dg.ans.length === 1 && b.dg.ans[0].t === 'place' && b.dg.ans[0].j === 30 && b.dg.ans[0].score === 0 && b.dg.ans[0].pages > 0 && b.dg.ans[0].pages < 1 && typeof b.dg.ans[0].sec === 'number' && b.dg.qi === 1 && nx
+      && /^السؤال [٠-٩]+ من ٩/.test(l2) && mt >= 2 && d.dg.ans.length === 2 && d.dg.ans[1].t === 'mut' && kk.includes(d.dg.ans[1].k) && /انتهى التشخيص/.test(fin) && e.dg.done === 1 && !e.day.s.some(x => x > 1) , JSON.stringify([a.dg, l1, l2, b.dg, d.dg.ans, fin])); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات',() => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));

@@ -604,6 +604,7 @@
     // #32 C12 (part B): the adoption card, the why lines, the request card, the opening cue, "Remind me", the gate's excuse, the menu, the fast switch; sentences with numbers are in app.js (hzEn)
     put("لا الآن، أبدأ بداية جديدة", "Not now, start fresh"); put("اختر أجزاء", "Choose ajza'"); put("نعم، كله", "Yes, all of it");
     put("اختر ما تريد مراجعته من أجزائك المحفوظة.", "Choose what to review from the ajza' you have memorised.");
+    put("اختبار التشخيص", "Diagnostic test");
     put("قيد التثبيت", "Being consolidated"); put("(قيد التثبيت)", "(being consolidated)"); put("وحدات التثبيت تُختبر اليوم ولا تُحسب دَينًا عليك.", "Units being consolidated are tested today and never count as backlog.");
     put("لماذا؟", "Why?"); put("أتقن مراجعة اليوم فيُفتح لك ربع وجه جديد.", "Master today's review to unlock a new quarter page.");
     put("إن لم تجتز: مجلس اليوم سيكون مراجعة فقط، وغدًا ستكون محاولة جديدة.", "If you do not pass: today's session will be review only, and tomorrow there will be a new attempt.");

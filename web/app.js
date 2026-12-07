@@ -7595,6 +7595,8 @@
     }
     if (a === "mtnext") return hzMutQ();
     if (a === "mtend") return hzMutEnd();
+    if (a === "dgstart") { hzMenuOpen = hzPauseOpen = false; return hzStn("dg"); }
+    if (a === "dgnext") return hzDgNext();
     if (a === "dlm") { var k0 = HZM ? HZM.k : "rec"; micGate(function () { hzStn(k0); }); hzWatchStn(); return; }
     if (a === "simple") return hzGo("#/talqin");
     if (!z) return;
@@ -7719,6 +7721,7 @@
     var p = load("hzProg", null), w = p && p.w;
     if (k === "rev") return hzRev();
     if (k === "mut") return hzMut();
+    if (k === "dg") return hzDg();
     if (k === "gate") return hzGt();
     if (!p || !w || w.d !== HZP.fromDay(hzTodayN()) || (k === "rec" ? !p.day || !p.day.tq || w.ok || w.closed : p.day && p.day.tq)) return showHzProg();
     var pc = hzPieces(w), v;
@@ -8465,6 +8468,118 @@
     mtvOff(); var eo = hzEnd(p); if (eo.prog.st === "end" && eo.prog.endReason === "complete") hzDoneScreen(eo.prog); else hzHome(eo.prog);
     window.scrollTo(0, 0);
   }
+  // ---- C26c1: the diagnostic session runner (one-time test that MEASURES; the answers wait in p.dg.ans for HZP.diagResult in C26c2) ----
+  function hzDgCfg() {   // the memorised scope: juzAyat {juz: [ayah keys in mushaf order]} + the mutashabihat pairs inside it
+    var p = load("hzProg", null), K = hzKnown(), cnt = {}, ja = {}, js = [], s, a, j, pairs = [];
+    for (s = 1; s <= 114; s++) for (a = 1; a <= Q.s[s - 1][3]; a++) if (K[s + ":" + a]) { j = juzOf(s, a); cnt[j] = (cnt[j] || 0) + 1; }
+    js = p && p.dj && p.dj.length ? p.dj.slice() : Object.keys(cnt).filter(function (x) { return cnt[x] >= 5; }).map(Number);
+    js.forEach(function (x) { ja[x] = []; });
+    for (s = 1; s <= 114; s++) for (a = 1; a <= Q.s[s - 1][3]; a++) if (K[s + ":" + a] && ja[juzOf(s, a)]) ja[juzOf(s, a)].push(s + ":" + a);
+    if (window.MUTASH) {   // the pairs whose ayah is memorised (the declared juz' have no ledger, so mutScopeFn would see nothing there)
+      pairs = mutPool(null).filter(function (k) { return K[k]; });
+      if (pairs.length < 3) pairs = [];
+    }
+    return { juzAyat: ja, pairs: pairs };
+  }
+  function hzDg() {
+    var p = load("hzProg", null);
+    if (!p) return showHzProg();
+    HZM = { k: "dg" };
+    hzFrame(hzEn() ? "Diagnostic test" : "اختبار التشخيص", true);
+    document.getElementById("hzWork").innerHTML = '<p class="hint">جارٍ التحميل…</p>';
+    need("mut", "mutashabihat.js", function () {
+      var root = document.getElementById("hzWork"), p2 = load("hzProg", null), pl;
+      if (!HZM || HZM.k !== "dg" || !root) return;
+      if (!p2.dg) {
+        pl = HZP.diagPlan(hzDgCfg(), Math.random).sessions;
+        if (!pl.length) { root.innerHTML = '<div class="hz-note warn" role="alert">' + (hzEn() ? "There is not enough memorised material for the diagnostic yet." : "لا يوجد محفوظ كافٍ لإجراء التشخيص بعد.") + "</div>" + hzBackBtn(); return; }
+        p2.dg = { plan: pl, si: 0, qi: 0, ans: [], t0: Math.floor(Date.now() / 1000) }; save("hzProg", p2);
+      }
+      hzDgQ();
+    });
+  }
+  function hzDgNext() {   // «السؤال التالي» / «أكمل الآن»: past the end of a majlis the next one opens
+    var p = load("hzProg", null), d = p && p.dg;
+    if (!d) return showHzProg();
+    if (!d.done && d.qi >= d.plan[d.si].length && d.si < d.plan.length - 1) { d.si++; d.qi = 0; save("hzProg", p); }
+    hzDgQ();
+  }
+  function hzDgCommit(z, rec) {   // one answer: written at once (closing the app resumes at the next question)
+    var p = load("hzProg", null), d = p && p.dg;
+    if (!d || z.fin) return false;
+    z.fin = true; if (rec) d.ans.push(rec); d.qi++; save("hzProg", p); return true;
+  }
+  function hzDgQ() {
+    var p = load("hzProg", null), d = p && p.dg, root = document.getElementById("hzWork"), z = HZM, sess, it, N = 0, n = 0, i, k, s, a, b, q, en = hzEn();
+    if (!d || !root || !z || z.k !== "dg") return showHzProg();
+    mtvOff(); player.stop(); root.innerHTML = ""; document.getElementById("hzMsg").innerHTML = ""; hzPgMp(null);
+    d.plan.forEach(function (x, j) { N += x.length; if (j < d.si) n += x.length; });
+    sess = d.plan[d.si];
+    if (d.qi >= sess.length) {
+      document.getElementById("hzLbl").textContent = "";
+      if (d.si < d.plan.length - 1) {
+        root.innerHTML = '<div class="hz-note ok">' + (en ? "The first diagnostic session is over; continue tomorrow or now." : "انتهى مجلس التشخيص الأول؛ أكمل غدًا أو الآن.") + '</div><button type="button" class="hz-btn block" data-a="dgnext">' + (en ? "Continue now" : "أكمل الآن") + "</button>" + hzBackBtn();
+        return;
+      }
+      if (!d.done) { d.done = 1; save("hzProg", p); }
+      root.innerHTML = '<div class="hz-note ok">' + (en ? "The diagnostic is finished." : "انتهى التشخيص") + "</div>" + hzBackBtn();   // C26c2: the results screen (HZP.diagResult) comes here
+      return;
+    }
+    it = sess[d.qi]; z.fin = false; z.q = null;
+    document.getElementById("hzLbl").textContent = en ? "Question " + (n + d.qi + 1) + " of " + N : "السؤال " + ar(n + d.qi + 1) + " من " + ar(N);
+    function skip() { d.qi++; save("hzProg", p); hzDgQ(); }
+    if (it.t === "mut") {
+      q = mutBuild(it.k, null);
+      if (!q) return skip();
+      z.q = q;
+      root.innerHTML = '<p class="hint">أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت.</p>' + mutQHtml(q) +
+        (window.ReciteBridge ? '<button type="button" class="continue ht-mic" id="hzMtMic">' + ic("mic") + " سمّع التكملة</button>" : "") + '<div id="hzMtRes"></div>';
+      var pick = function (i2) {
+        if (z.fin || HZM !== z) return; mtvOff();
+        var o = q.opts[i2], ok = !!o.ok;
+        if (!hzDgCommit(z, { t: "mut", k: it.k, ok: ok ? 1 : 0 })) return;
+        mutReveal(root, q, i2);
+        var mb = document.getElementById("hzMtMic"); if (mb) mb.hidden = true;
+        document.getElementById("hzMtRes").innerHTML = '<div class="hz-note"><span class="ay-text mt-full" lang="ar">' + esc(Q.t[q.s - 1][q.a - 1]) + ' <span class="ayah-no">﴿' + ar(q.a) + "﴾</span></span></div>";
+        document.getElementById("hzMsg").innerHTML = '<button type="button" class="hz-btn block" data-a="dgnext">' + (en ? "Next question" : "السؤال التالي") + "</button>";
+      };
+      root.querySelectorAll(".mt-ch").forEach(function (bt) { bt.onclick = function () { pick(+bt.dataset.i); }; });
+      var mb2 = document.getElementById("hzMtMic");
+      if (mb2) mb2.onclick = function () {
+        if (mtv.on) { var L0 = mtv.last; mtvOff(); mtv.stopAt = Date.now(); if (L0 && L0.ok) pick(L0.best); else toast("غير واضح، جرّب مرة أخرى"); return; }
+        if (z.fin) return;
+        if (!micGate(function () { mb2.click(); })) return;
+        reciteStop(); player.stop(); if (htv.on) { htv.on = false; Mic.stop(); }
+        mtv = { on: true, btn: mb2, pick: pick, q: q, last: null };
+        Mic.start(); mb2.classList.add("rec"); mb2.innerHTML = ic("astop") + " إيقاف";
+      };
+      return;
+    }
+    if (hzGate(hzVoice())) return;
+    k = it.k.split(":"); s = +k[0]; a = +k[1];
+    var listen = it.kind === "listen" && a > 1;
+    b = listen ? a : Math.min(a + 2, Q.s[s - 1][3]);
+    function ask() {   // the place itself: strict recitation, no verdict shown
+      if (HZM !== z || !document.body.contains(root)) return;
+      var N3 = load("talqin", { n: 3 }).n || 3, t0 = Date.now();
+      root.innerHTML = '<p class="hint">' + (listen ? (en ? "Continue with the next ayah." : "أكمل الآية التالية.") : "") + " " + (en ? "Recite " + hzSn(s) + ", ayah " + a + (b > a ? " to " + b : "") : "سمّع من سورة " + hzSn(s) + " الآية " + ar(a) + (b > a ? " إلى " + ar(b) : "")) + "</p>";
+      z.tq = tqSteps(root, s, a, b, N3, { strict: true, cue: true, hint: "سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", onFinish: function (r) {
+        var wn = 0, bt = document.getElementById("tqBtns"), y;
+        for (y = a; y <= b; y++) wn += Q.t[s - 1][y - 1].split(" ").length;   // the place's size in pages from its words (~128 words a page): a page boundary inside a short place does not count as a whole page
+        if (!hzDgCommit(z, { t: "place", j: it.j, k: it.k, score: r.score, sec: Math.min(120, Math.max(0, Math.round((Date.now() - t0) / 1000))), pages: +(wn / 128).toFixed(3) })) return;
+        if (bt) bt.hidden = true;
+        document.getElementById("hzMsg").innerHTML = '<p class="hz-note">' + hzPct(r.score) + '</p><button type="button" class="hz-btn block" data-a="dgnext">' + (en ? "Next question" : "السؤال التالي") + "</button>";
+      } });
+      z.tq.go(3);
+    }
+    if (listen) {
+      root.innerHTML = '<p class="hint">' + (en ? "Listen to the passage, then continue it from memory." : "استمع إلى المقطع، ثم أكمل ما بعده من حفظك.") + "</p>" +
+        '<button type="button" class="hz-btn ghost block" id="hzDgSkip">' + (en ? "Continue without listening" : "أكمل دون استماع") + "</button>";   // no audio (offline, a failed download): the question must not hang
+      var a0 = Math.max(1, a - 2), asked = false, once = function () { if (asked) return; asked = true; player.stop(); ask(); };
+      document.getElementById("hzDgSkip").onclick = once;
+      player.playRange(s, a0, a - 1, 1, once);
+    } else ask();
+  }
   function hzNextLine(nd) { return hzEn() ? "Next session: " + hzWd(nd) + " · " + hzFmt(nd) : "المجلس القادم: " + hzWd(nd) + "، " + hzFmt(nd); }
   function hzRevTag(D) {   // «٣ مواضع، ٥ أوجه»
     var rn = D.rn || [0, 0], sep = hzEn() ? ", " : "، ";
@@ -8634,6 +8749,7 @@
       (hzMenuOpen && (p.st === "on" || p.st === "pause") ? '<div class="hz-mnu" role="menu">' + (p.st === "on" ? '<button type="button" role="menuitem" class="hz-btn ghost sm" data-a="mpause" aria-expanded="' + hzPauseOpen + '">إيقاف البرنامج مؤقتًا</button>' +
         (hzPauseOpen ? '<span class="hz-lbl" id="hzPause">إجازة</span><div class="hz-chips" role="group">' + [3, 7, 14, 30].map(function (n) { return hzChip("pause", n, hzCnt(n, "day"), false); }).join("") + "</div>" : "") +
         '<button type="button" role="menuitem" class="hz-btn ghost sm" data-a="editplan">تعديل الخطة</button>' + (p.nn ? "" : '<button type="button" role="menuitem" class="hz-btn ghost sm" data-a="amt">تعديل المقدار</button>') : "") +
+        '<button type="button" role="menuitem" class="hz-btn ghost sm" data-a="dgstart">اختبار التشخيص</button>' +
         '<button type="button" role="menuitem" class="hz-btn warn sm" data-a="end">إنهاء الخطة</button></div>' : "") + "</div>" +
       (p.cur && (p.st === "on" || p.st === "pause") ? hzDayLine(p, rg, t0) + pnl : pnl) +
       '</div><div class="hz-main">' + hzPgCard();   // C12b: «أكمل المقطع» when a piece was left on the page
