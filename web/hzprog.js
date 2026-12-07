@@ -125,7 +125,7 @@
   // ---- v3 data ----------------------------------------------------------------------------------------------
   // v1/v2/v3 in, v3 out; idempotent; only adds what is missing ("nMaj" is the sessions-held counter, there is no field n)
   function migrate(prog) {
-    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "", nn: 0, two: 0, bg: 0, bgAt: 0, dj: [], sd: null, sdAmt: SARD_AMT, sdw: null, sdCyc: 0, wk: [] };
+    var p = clone(prog), def = { fast: 0, revFail: 0, min: null, cal: null, exc: null, rem2: null, stp: 0, ovN: 0, stN: 0, on: "m", sum: "", nn: 0, two: 0, bg: 0, bgAt: 0, dj: [], sd: null, sdAmt: SARD_AMT, sdw: null, sdCyc: 0, wk: [], diag: null };
     for (var k in def) if (p[k] === undefined) p[k] = def[k];
     if (p.adopt === undefined) p.adopt = [];
     if (p.len === undefined) p.len = p.weeks ? p.weeks * 7 : null;
@@ -694,7 +694,60 @@
   }
   function weakList(prog, max) { var q = (prog.wk || []).slice(); return max > 0 ? q.slice(0, max) : q; }
 
+  // ---- C26b: the diagnostic (one-time placement that MEASURES, never adopts) --------------------------------------------
+  // diagPlan: a stratified sample (DIAG_PER places per declared juz', each from its own quarter of the juz') plus a few mutashabihat pairs,
+  // at most DIAG_MAX questions over 1-2 majalis. About half of the places are "listen" (hear the passage, continue with the next ayah).
+  // rng is injected ([0,1)), so the plan is reproducible in tests. cfg {juzAyat: {juz: [ayah keys in mushaf order]}, pairs: [keys], max, per}
+  var DIAG_MAX = 40, DIAG_PER = 4, DIAG_MUT = 6, DIAG_SESSION = 20, DIAG_SHARE = 0.6;
+  function shuffle(a, rng) { var r = a.slice(), i, j, t; for (i = r.length - 1; i > 0; i--) { j = Math.floor(rng() * (i + 1)); t = r[i]; r[i] = r[j]; r[j] = t; } return r; }
+  function diagPlan(cfg, rng) {
+    var max = cfg.max || DIAG_MAX, per0 = cfg.per || DIAG_PER, ja = cfg.juzAyat || {}, js = Object.keys(ja).map(Number).filter(function (j) { return ja[j] && ja[j].length; }).sort(function (a, b) { return a - b; });
+    var pairs = shuffle(cfg.pairs || [], rng), mutN = Math.min(pairs.length, DIAG_MUT, Math.floor(max * 0.15)), budget = max - mutN;
+    var per = js.length ? Math.min(per0, Math.floor(budget / js.length)) : 0;
+    if (js.length && per < 1) { js = shuffle(js, rng).slice(0, budget).sort(function (a, b) { return a - b; }); per = 1; }
+    var cols = js.map(function (j) {   // per places of juz' j, one from each of `per` equal parts of it (a wider spread than a plain random pick)
+      var L = ja[j], n = Math.min(per, L.length), out = [];
+      for (var i = 0; i < n; i++) {
+        var a = Math.floor(i * L.length / n), b = Math.floor((i + 1) * L.length / n), x = a + Math.floor(rng() * (b - a));
+        out.push({ t: "place", j: j, k: L[x], kind: x < L.length - 1 && rng() < 0.5 ? "listen" : "recite" });
+      }
+      return out;
+    }), items = [], r, c;
+    for (r = 0; r < per; r++) for (c = 0; c < cols.length; c++) if (cols[c][r]) items.push(cols[c][r]);   // round-robin: every juz' is covered in the first session
+    var muts = pairs.slice(0, mutN).map(function (k) { return { t: "mut", k: k }; }), out = [], step = muts.length ? items.length / (muts.length + 1) : 0, m = 0;
+    items.forEach(function (it, i) { out.push(it); if (m < muts.length && i + 1 >= Math.round(step * (m + 1))) out.push(muts[m++]); });
+    while (m < muts.length) out.push(muts[m++]);
+    var sessions = []; for (var q = 0; q < out.length; q += DIAG_SESSION) sessions.push(out.slice(q, q + DIAG_SESSION));
+    if (sessions.length > 1 && sessions[sessions.length - 1].length < 5) { var tail = sessions.pop(); sessions[sessions.length - 1] = sessions[sessions.length - 1].concat(tail); }
+    return { items: out, sessions: sessions, per: per, mut: muts.length };
+  }
+  // diagResult: answers [{t:"place", j, k, u?, score 0..100, sec?, pages?} | {t:"mut", k, ok}] -> mastery per juz' (mean score; passes at >= WEAK_IN),
+  // speed (seconds per page from the timed places, stored in hist.ts form so calibrate can continue from it), the daily sard amount
+  // (cfg.min minutes x DIAG_SHARE / seconds per page) and the first weak list (places under WEAK_IN, not already queued). It only measures:
+  // nothing is adopted and the sard pointer is untouched.
+  function diagResult(prog, answers, today, cfg) {
+    var n = migrate(prog), t = fromDay(toDay(today)), juz = {}, ev = ["diag"], sec = 0, pg = 0, mr = 0, mn = 0, mutWrong = [], weak = [], sum = 0, cnt = 0;
+    (answers || []).forEach(function (a) {
+      if (a.t === "mut") { mn++; if (a.ok) mr++; else mutWrong.push(a.k); return; }
+      if (a.t !== "place") return;
+      var sc = Math.min(100, Math.max(0, +a.score || 0)), e = juz[a.j] || (juz[a.j] = { n: 0, sum: 0 });
+      e.n++; e.sum += sc; sum += sc; cnt++;
+      if (a.sec > 0 && a.pages > 0) { sec += a.sec; pg += a.pages; }
+      if (sc < WEAK_IN) weak.push(a.u || a.k);
+    });
+    Object.keys(juz).forEach(function (j) { var e = juz[j]; e.avg = Math.round(e.sum / e.n); e.ok = e.avg >= WEAK_IN; delete e.sum; });
+    var spp = pg > 0 ? Math.round(sec / pg) : 0, min = cfg && cfg.min;
+    var amt = min && (spp || 300) ? Math.min(20, Math.max(0.25, q4(min * 60 * DIAG_SHARE / (spp || 300)))) : null;
+    if (amt) n.sdAmt = amt;
+    if (spp) { n.cal = n.cal || {}; n.cal.rv = spp; }
+    weak.forEach(function (u) { if (!n.wk.some(function (e) { return e.u === u; })) n.wk.push({ u: u, g: 0, gd: null }); });
+    var res = { juz: juz, overall: cnt ? Math.round(sum / cnt) : null, mutPct: mn ? Math.round(100 * mr / mn) : null, mutWrong: mutWrong, weak: weak, spp: spp || null, sardAmt: amt, ts: spp ? { rv: Math.round(sec), rvP: +pg.toFixed(2) } : null };
+    n.diag = { d: t, juz: juz, overall: res.overall, mutPct: res.mutPct, spp: res.spp, sardAmt: amt };
+    return { prog: n, events: ev, res: res };
+  }
+
   var HZP = {
+    diagPlan: diagPlan, diagResult: diagResult, DIAG_MAX: DIAG_MAX, DIAG_PER: DIAG_PER, DIAG_SESSION: DIAG_SESSION,
     memList: memList, sardOpen: sardOpen, sardDone: sardDone, setSardAmt: setSardAmt, weakResult: weakResult, weakList: weakList,
     SARD_AMT: SARD_AMT, WEAK_IN: WEAK_IN, WEAK_OUT: WEAK_OUT,
     toDay: toDay, fromDay: fromDay, dow: dow, calc: calc, create: create, nextWard: nextWard, openWard: openWard,

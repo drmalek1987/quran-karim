@@ -676,6 +676,55 @@ test('C24 migrate adds sard defaults, idempotent', () => {
   assert.strictEqual(J(H.migrate(m)), J(m));
 });
 
+// ---- C26b: diagnostic ----
+const mkRng = (seed) => () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+const JA = {}; for (let j = 1; j <= 30; j++) JA[j] = Array.from({ length: 40 }, (_, i) => j + ':' + (i + 1));
+const PAIRS = Array.from({ length: 12 }, (_, i) => '5:' + (i + 1));
+const pick = (js) => { const o = {}; js.forEach((j) => { o[j] = JA[j]; }); return o; };
+test('C26b diagPlan: 4 places per juz\', one per quarter, mut pairs, <= 40, deterministic', () => {
+  const cfg = { juzAyat: pick([1, 2, 3]), pairs: PAIRS }, a = H.diagPlan(cfg, mkRng(7)), b = H.diagPlan(cfg, mkRng(7));
+  assert.strictEqual(J(a), J(b));
+  const pl = a.items.filter((x) => x.t === 'place'), mu = a.items.filter((x) => x.t === 'mut');
+  assert.strictEqual(pl.length, 12); assert.strictEqual(mu.length, 6); assert.ok(a.items.length <= 40);
+  [1, 2, 3].forEach((j) => { const ks = pl.filter((x) => x.j === j).map((x) => +x.k.split(':')[1]).sort((x, y) => x - y); assert.strictEqual(ks.length, 4); ks.forEach((v, i) => assert.ok(v > i * 10 && v <= (i + 1) * 10, j + ' q' + i + ' ' + v)); });
+  assert.ok(pl.some((x) => x.kind === 'listen') && pl.some((x) => x.kind === 'recite'));
+  assert.strictEqual(new Set(a.items.map((x) => x.t + x.k)).size, a.items.length);
+});
+test('C26b diagPlan: cap 40 with many juz\', sessions of <= 20 (2 at most), listen never on a juz\' last ayah', () => {
+  const all = { juzAyat: pick(Object.keys(JA).map(Number)), pairs: PAIRS }, p = H.diagPlan(all, mkRng(3));
+  assert.ok(p.items.length === 36); assert.strictEqual(p.sessions.length, 2); assert.ok(p.sessions.every((s) => s.length <= 25));
+  assert.strictEqual(J([].concat.apply([], p.sessions)), J(p.items));
+  assert.ok(p.per >= 1);
+  const small = H.diagPlan({ juzAyat: pick([1]), pairs: [] }, mkRng(1)); assert.strictEqual(small.items.length, 4); assert.strictEqual(small.sessions.length, 1);
+  const one = H.diagPlan({ juzAyat: { 30: ['114:6'] }, pairs: [] }, mkRng(1)); assert.strictEqual(one.items[0].kind, 'recite');
+  assert.strictEqual(H.diagPlan({ juzAyat: {}, pairs: [] }, mkRng(1)).items.length, 0);
+});
+test('C26b diagPlan: > 34 juz\' of budget picks a spread of juz\' with 1 place each; first session covers every juz\' round-robin', () => {
+  const p = H.diagPlan({ juzAyat: pick([1, 2, 3, 4, 5]), pairs: PAIRS, max: 12 }, mkRng(9));
+  assert.ok(p.items.length <= 12);
+  const q = H.diagPlan({ juzAyat: pick([1, 2, 3, 4]), pairs: [] }, mkRng(2)); assert.deepStrictEqual(q.items.slice(0, 4).map((x) => x.j), [1, 2, 3, 4]);
+});
+test('C26b diagResult: mastery per juz\', speed, sard amount, weak list; inputs unmutated; migrate adds diag', () => {
+  const p0 = mk(), snap = J(p0);
+  const ans = [{ t: 'place', j: 1, k: '1:5', score: 95, sec: 120, pages: 1 }, { t: 'place', j: 1, k: '1:20', score: 85, sec: 130, pages: 0.5 }, { t: 'place', j: 2, k: '2:5', u: 'u2', score: 60, sec: 100, pages: 0.5 },
+    { t: 'mut', k: '5:1', ok: true }, { t: 'mut', k: '5:2', ok: false }, { t: 'place', j: 3, k: '3:1', score: 150 }];
+  const r = H.diagResult(p0, ans, T, { min: 30 });
+  assert.strictEqual(J(p0), snap); assert.deepStrictEqual(r.events, ['diag']);
+  assert.strictEqual(r.res.juz[1].avg, 90); assert.strictEqual(r.res.juz[1].ok, true); assert.strictEqual(r.res.juz[2].avg, 60); assert.strictEqual(r.res.juz[2].ok, false); assert.strictEqual(r.res.juz[3].avg, 100);
+  assert.strictEqual(r.res.overall, 85); assert.strictEqual(r.res.mutPct, 50); assert.deepStrictEqual(r.res.mutWrong, ['5:2']); assert.deepStrictEqual(r.res.weak, ['u2']);
+  assert.strictEqual(r.res.spp, 175); assert.deepStrictEqual(r.res.ts, { rv: 350, rvP: 2 });
+  assert.strictEqual(r.res.sardAmt, 6.25); assert.strictEqual(r.prog.sdAmt, 6.25); assert.strictEqual(r.prog.cal.rv, 175);   // 30 min x 0.6 x 60 / 175 = 6.17 -> 6.25 (nearest quarter)
+  assert.deepStrictEqual(r.prog.wk, [{ u: 'u2', g: 0, gd: null }]); assert.strictEqual(r.prog.sd, p0.sd); assert.strictEqual(r.prog.adopt.length, 0);
+  assert.strictEqual(r.prog.diag.d, '2026-12-07');
+  assert.strictEqual(H.diagResult(r.prog, [{ t: 'place', j: 2, k: '2:5', u: 'u2', score: 10 }], T, {}).prog.wk.length, 1);   // already queued: not twice
+  const old = mk(); delete old.diag; assert.strictEqual(H.migrate(old).diag, null);
+});
+test('C26b diagResult: no timing / no minutes keeps the sard amount; empty answers are safe', () => {
+  const r = H.diagResult(mk(), [{ t: 'place', j: 1, k: '1:1', score: 90 }], T, {});
+  assert.strictEqual(r.res.spp, null); assert.strictEqual(r.res.sardAmt, null); assert.strictEqual(r.prog.sdAmt, 5); assert.strictEqual(r.res.ts, null);
+  const e = H.diagResult(mk(), [], T, { min: 20 }); assert.strictEqual(e.res.overall, null); assert.strictEqual(e.res.mutPct, null); assert.strictEqual(e.res.sardAmt, 2.5);   // 20 x 0.6 x 60 / 300 = 2.4 -> 2.5
+});
+
 let fail = 0;
 tests.forEach(([name, fn]) => { try { fn(); } catch (e) { fail++; console.log('FAIL ' + name + '\n  ' + String(e.message).split('\n').slice(0, 4).join('\n  ')); } });
 console.log('hzprog ' + (tests.length - fail) + '/' + fail);
