@@ -8063,6 +8063,10 @@
       if (!HZP.inScope(p, { u: u.id, a: u.s0 + ":" + u.a0, b: u.s1 + ":" + u.a1 })) return;
       hzUAyat(u).forEach(function (k) { if (known[k]) mem[k] = 1; });
     });
+    if (p.w && p.w.d === HZP.fromDay(hzTodayN())) {   // C25b: today's new portion is not review the same day (it enters the sard tomorrow)
+      var ws = String(p.w.a).split(":").map(Number), we = String(p.w.b).split(":").map(Number), wi;
+      for (wi = gIdx(ws[0], ws[1]); wi <= gIdx(we[0], we[1]); wi++) { var wy = gAy(wi); delete mem[wy[0] + ":" + wy[1]]; }
+    }
     sp = HZP.setSardAmt(p, Math.max(1, Math.round(p.min ? HZP.revBudget(p) : p.rev * 20)));
     sp.sd = p.sd; sp.sdw = p.sdw; sp.wk = p.wk;
     sp = HZP.sardOpen(sp, hzTodayN(), pg, mem);

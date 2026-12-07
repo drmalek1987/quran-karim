@@ -1670,3 +1670,7 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - C25 DONE: review station = sard portion + up to 3 weak units + adoption + mutDue (app.js hzRevList/hzWeakQueue/hzWeakDebtScope); sardDone in hzRevDone; weakResult fed from hzRecord0; debt = weak overflow beyond 3. impact 808d3c9 --run 176/0, hzprog 70/0, registry OK.
 - Open: today's just-recited portion enters the sard the same day (hzKnown) — excluding p.w broke fixtures; proposal C25b after owner view.
 - Resume: C26 (diagnostic test + mutashabihat redesign per decision 4): first review showMutashTest (app.js ~6655) for the owner rules, goal check, reasoning, qk-dev.
+- 2026-12-07: C25b (exclude today's ward from sard) delegated to qk-dev. Reviewed existing mutashabihat test for decision 4 (findings in plans/plan-547.md): C26 split into C26a (shared mutashabihat question UI: no surah name before answer, pair must differ by letter/word, colour the difference after answer — supersedes 5.43 no-highlight), C26b (diagnostic engine), C26c (diagnostic UI).
+- Resume: after C25b commit -> C26a (goal check, reasoning, qk-dev, review).
+- C25b DONE: today's new portion (p.w) excluded from the sard the same day (hzRevList); C25 group 6/0, «برنامج الحفظ» 166/0, hzprog 70/0, registry OK.
+- Resume: C26a (shared mutashabihat question renderer + owner rules): goal check, reasoning, qk-dev, review.
