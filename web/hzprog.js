@@ -339,12 +339,20 @@
     if (p.st === "pause") return res(p.pause && p.pause.reason === "auto" ? "autopause" : "pause", [], {});
     if (t < toDay(p.start) || !has(p.days, dow(t))) return res("off", [], { optionalReview: true });   // nothing is counted
     // C22: a placement-only plan (nn) has no ward: every scheduled day is a review day (placement test + review + mutashabihat); never a gate or an instalment
-    if (p.nn) return res("revDay", mut ? ["rev", "mut"] : ["rev"], {});
+    // C27b: the periodic test (info.pt = ptDue's answer, given by the app) is the first station of the day, like the gate; new memorisation waits for it
+    function ptDay(tl, withNew) {
+      if (!info.pt || p.day.pt === "pass" || p.day.gate) return null;   // a gate that was owed today wins: the test waits for the next majlis
+      if (p.day.pt === "fail") return res("ptFail", ["pt"].concat(tl), { ptNeeded: true });
+      return res("ptest", ["pt"].concat(withNew ? ["tq", "rec"] : [], tl), { ptNeeded: true });
+    }
+    if (p.nn) return ptDay(mut ? ["rev", "mut"] : ["rev"], false) || res("revDay", mut ? ["rev", "mut"] : ["rev"], {});
     // v3: the very first majlis has no gate (nothing to test) unless one was carried over from the previous plan
     var tail = mut ? ["rev", "mut"] : ["rev"], locked = v3 && (p.revFail || 0) >= 2;
     var needGate = p.gateOwed && (p.nPass > 0 || (v3 && p.gateCarry)) && p.day.gate !== "pass";
     if (p.day.gate === "fail") return res("reviewOnly", ["gate"].concat(tail), { gateNeeded: true });   // gate repeats tomorrow
     if (needGate) return res("gate", locked ? ["gate"].concat(tail) : ["gate", "tq", "rec"].concat(tail), { gateNeeded: true, halfPortion: p.halfLeft > 0 });
+    var pd = ptDay(tail, !locked);   // a gate day wins: the test waits for the next majlis
+    if (pd) return pd;
     if (!v3) return info.overdue >= 6 ? res("noNew", tail, {}) : res("normal", ["tq", "rec"].concat(tail), { halfPortion: p.halfLeft > 0 });
     if (locked) return res("lockNew", tail, {});   // new stays locked until one whole review passes
     var alt = (p.min && timePlan(p.min, p.cal).alt) || (p.stp || 0) >= stpMax(p);

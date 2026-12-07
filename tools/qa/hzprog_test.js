@@ -774,6 +774,19 @@ test('C27a ptNext: a date for a non-nn plan, null when nothing is left, nn retur
   assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(H.ptNext(nn, T, PG, mem))); assert.strictEqual(H.ptNext(nn, T, PG, []), null);
 });
 
+test('C27b dayPlan: ptest station first, pass -> normal, fail -> ptFail (no new), nn -> ptest; a gate day wins', () => {
+  const due = { why: 'juz', j: 3 }, pl = H.dayPlan(mk(), T, { debt: 0, pt: due });
+  assert.strictEqual(pl.kind, 'ptest'); assert.strictEqual(pl.stations[0], 'pt'); assert.ok(pl.stations.includes('tq') && pl.ptNeeded);
+  const pp = pl.prog; pp.day.pt = 'pass';
+  assert.strictEqual(H.dayPlan(pp, T, { debt: 0, pt: due }).kind, 'normal');
+  const pf = H.dayPlan(mk(), T, { debt: 0, pt: due }).prog; pf.day.pt = 'fail';
+  const fp = H.dayPlan(pf, T, { debt: 0, pt: due }); assert.strictEqual(fp.kind, 'ptFail'); assert.ok(!fp.stations.includes('tq') && !fp.stations.includes('rec') && fp.stations.includes('rev'));
+  assert.strictEqual(H.dayPlan(mk(), T, { debt: 0 }).kind, 'normal');
+  const nn = H.dayPlan(Object.assign(mk(), { nn: 1 }), T, { debt: 0, pt: { why: 'cyc', cyc: 1 } });
+  assert.strictEqual(nn.kind, 'ptest'); assert.deepStrictEqual(nn.stations.slice(0, 2), ['pt', 'rev']); assert.ok(!nn.stations.includes('tq'));
+  const g = Object.assign(mk(), { gateOwed: true, nPass: 1 }); assert.strictEqual(H.dayPlan(g, T, { debt: 0, pt: due }).kind, 'gate');
+});
+
 let fail = 0;
 tests.forEach(([name, fn]) => { try { fn(); } catch (e) { fail++; console.log('FAIL ' + name + '\n  ' + String(e.message).split('\n').slice(0, 4).join('\n  ')); } });
 console.log('hzprog ' + (tests.length - fail) + '/' + fail);
