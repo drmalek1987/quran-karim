@@ -114,7 +114,7 @@ async function connect() {
           rec('P5-RESTART', 'قفل التطبيق فعليًا (force-stop) بين المجلسين وفتحه تاني: «تابع التشخيص» ويرجع لنفس نقطة التوقف بنفس الإجابات', after.si === before.si && after.qi === before.qi && after.ans === before.ans && /تابع التشخيص/.test(btn) && resumed, { before, after, btn, resumed });
           continue; // re-evaluate st after restart
         }
-        await ev(() => { document.querySelector('[data-a=dgnext]').click(); }); await sleep(900); continue;
+        await ev(() => { document.querySelector('[data-a=dgcont]').click(); }); await sleep(900); continue;   // «أكمل الآن» (dgcont since the boundary fix)
       }
       if (st.mut) {
         if (!micMutTested) {
@@ -130,7 +130,7 @@ async function connect() {
         listenTested = true; safe('listen');
         // the passage plays by itself; the recitation step must open by itself when it ends (no skip pressed)
         const t0 = Date.now(); let firstSound = 0, reached = false;
-        while (Date.now() - t0 < 30000) {
+        while (Date.now() - t0 < 90000) {   // two long ayat can take over 30 s
           await sleep(400);
           if (!firstSound && playing()) firstSound = Date.now() - t0;
           if (await ev(() => !!document.getElementById('tqDone') && !/استمع إلى المقطع/.test(document.getElementById('hzWork').innerText))) { reached = true; break; }

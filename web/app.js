@@ -2405,6 +2405,7 @@
         if (my !== seq) return;
         playing = false; show();
         toast(navigator.onLine === false ? "لا يوجد اتصال بالإنترنت، وهذه الآية غير محفوظة" : "تعذّر تشغيل التلاوة");
+        if (range && range.onErr) { var er = range.onErr; range = null; er(); }
       });
     }
     audio.addEventListener("ended", function () {
@@ -2572,7 +2573,7 @@
     return { play: function (s, a) { range = null; start(s, a); },
       // onDone: called when the passage has finished by itself (not when it is stopped).
       // onRep: after each time through the passage.
-      playRange: function (s, a, b, times, onDone, onRep) { range = { s: s, from: a, to: b, times: times === undefined ? 1 : times, done: 0, onDone: onDone, onRep: onRep }; start(s, a); }, paint: function () { paint(false); }, stop: stop,
+      playRange: function (s, a, b, times, onDone, onRep, onErr) { range = { s: s, from: a, to: b, times: times === undefined ? 1 : times, done: 0, onDone: onDone, onRep: onRep, onErr: onErr }; start(s, a); }, paint: function () { paint(false); }, stop: stop,
       listenDlg: listenDlg, sleepSet: sleepSet, dlList: dlList,
       isPlaying: function () { return !audio.paused && !audio.ended; },   // E: the reciter is audible (a mic reading clip must hold only the reader's voice)
       reciterChanged: function () { if (cur) start(cur.s, cur.a, "a"); } };
@@ -7601,7 +7602,8 @@
     if (a === "mtnext") return hzMutQ();
     if (a === "mtend") return hzMutEnd();
     if (a === "dgstart") { hzMenuOpen = hzPauseOpen = false; return hzStn("dg"); }
-    if (a === "dgnext") return hzDgNext();
+    if (a === "dgnext") return hzDgQ();
+    if (a === "dgcont") return hzDgNext();
     if (a === "dgmin") { var dp = load("hzProg", null); if (!dp || !dp.dg || !HZM || HZM.k !== "dg") return; hzDgApply(+v); return hzDgResults(); }
     if (a === "dgredo") return askYes(hzEn() ? "Redo the diagnostic? The new test replaces these results; your plan and record stay." : "إعادة التشخيص؟ يحلّ الاختبار الجديد محلّ هذه النتيجة، وتبقى خطتك وسجلك كما هما.", function () { var rp = load("hzProg", null); if (!rp) return; delete rp.dg; save("hzProg", rp); hzStn("dg"); }, hzEn() ? "Redo" : "إعادة");
     if (a === "dlm") { var k0 = HZM ? HZM.k : "rec"; micGate(function () { hzStn(k0); }); hzWatchStn(); return; }
@@ -8549,7 +8551,7 @@
     if (d.qi >= sess.length) {
       document.getElementById("hzLbl").textContent = "";
       if (d.si < d.plan.length - 1) {
-        root.innerHTML = '<div class="hz-note ok">' + (en ? "The first diagnostic session is over; continue tomorrow or now." : "انتهى مجلس التشخيص الأول؛ أكمل غدًا أو الآن.") + '</div><button type="button" class="hz-btn block" data-a="dgnext">' + (en ? "Continue now" : "أكمل الآن") + "</button>" + hzBackBtn();
+        root.innerHTML = '<div class="hz-note ok">' + (en ? "The first diagnostic session is over; continue tomorrow or now." : "انتهى مجلس التشخيص الأول؛ أكمل غدًا أو الآن.") + '</div><button type="button" class="hz-btn block" data-a="dgcont">' + (en ? "Continue now" : "أكمل الآن") + "</button>" + hzBackBtn();
         return;
       }
       return z.k === "pt" ? hzPtEnd() : hzDgResults();
@@ -8606,7 +8608,7 @@
         '<button type="button" class="hz-btn ghost block" id="hzDgSkip">' + (en ? "Continue without listening" : "أكمل دون استماع") + "</button>";   // no audio (offline, a failed download): the question must not hang
       var a0 = Math.max(1, a - 2), asked = false, once = function () { if (asked) return; asked = true; player.stop(); ask(); };
       document.getElementById("hzDgSkip").onclick = once;
-      player.playRange(s, a0, a - 1, 1, once);
+      player.playRange(s, a0, a - 1, 1, once, null, once);
     } else ask();
   }
   // ---- C27b: the periodic test (HZP.ptDue / ptPlan / ptStart / ptResult): the first station of its day, like the gate; the questions run on the diagnostic runner (p.ptq) ----

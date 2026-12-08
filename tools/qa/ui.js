@@ -4251,6 +4251,33 @@ async function fresh(ctx, vp) {
     await p.reload(); await wait(900); await openDg(); const t2 = await hzTxt('#hzWork'), e = await hzProg(), nd = await ev(() => document.querySelectorAll('.hz-sum').length); await c.close();
     return assert(/نتيجة التشخيص/.test(t1) && /الجزء ٣٠: ٨٠٪/.test(t1) && a.dg.res && a.dg.res.juz[30].avg === 80 && a.wk.some(x => x.u === '113:1') && a.mutDue.includes(kk[0]) && !a.mutDue.includes(kk[1]) && a.dg.res.sardAmt === null && chips === 4
       && typeof b.sdAmt === 'number' && b.sdAmt > 0 && chips2 === 0 && b.dg.res.sardAmt > 0 && /نتيجة التشخيص/.test(t2) && !/السؤال/.test(t2) && e.dg.done === 1 && e.dg.ans.length === 5 && nd >= 1, JSON.stringify([t1, a.dg.res, b.sdAmt, chips, chips2, t2])); });
+  await check(G26, 'C26c1: حدّ المجلس: بعد آخر سؤال في المجلس الأول «السؤال التالي» يعرض شاشة «انتهى مجلس التشخيص الأول» (si ما زال ٠)، و«أكمل الآن» يفتح المجلس الثاني «السؤال ٢ من ٢»', async () => {
+    const { c } = await hzPlan({ from: '108:1', top: { dj: [30] } });
+    const openDg = async () => { if (!(await ev(() => !!document.querySelector('.hz-mnu')))) { await p.click('.hz-mb'); await wait(200); } await p.click('[data-a=dgstart]'); await wait(1200); };
+    await openDg();
+    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.dg.plan = [[{ t: 'place', j: 30, k: '112:1', kind: 'recite' }], [{ t: 'place', j: 30, k: '113:1', kind: 'recite' }]]; q.dg.si = 0; q.dg.qi = 0; q.dg.ans = []; localStorage.setItem('q.hzProg', JSON.stringify(q)); });
+    await p.reload(); await wait(900); await openDg();
+    await tqMissAll(); await p.click('#tqDone'); await wait(400);
+    await p.click('[data-a=dgnext]'); await wait(500);
+    const t1 = await hzTxt('#hzWork'), a = await hzProg(), cont = await ev(() => !!document.querySelector('[data-a=dgcont]'));
+    await p.click('[data-a=dgcont]'); await wait(800);
+    const b = await hzProg(), l = await hzTxt('#hzLbl'); await c.close();
+    return assert(/انتهى مجلس التشخيص الأول/.test(t1) && a.dg.si === 0 && cont && b.dg.si === 1 && b.dg.qi === 0 && /السؤال ٢ من ٢/.test(l), JSON.stringify([t1, a.dg.si, cont, b.dg.si, b.dg.qi, l])); });
+  await check(G26, 'C26c1: بالإنجليزية رابط الترحيب «تخطي الكل» يظهر «Skip all»', async () => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } });
+    await fresh(c, { width: 390, height: 844 }); await p.goto(W); await ev(() => { localStorage.setItem('q.lang', '"en"'); }); await p.reload(); await wait(700); await go('#/welcome', 800); const t = await ev(() => (document.querySelector('.wel .wel-all') || {}).textContent); await c.close();
+    return assert(t && t.trim() === 'Skip all', String(t)); });
+  await check(G26, 'C26c1: سؤال الاستماع لما الصوت يفشل (بلا إنترنت والآية غير محفوظة) بيفتح التسميع بنفسه من غير «أكمل دون استماع»', async () => {
+    const { c } = await hzPlan({ from: '108:1', top: { dj: [30] } });
+    await p.route('**/everyayah.com/**', r => r.abort());   // a later page route wins over fresh()'s beep stub
+    const openDg = async () => { if (!(await ev(() => !!document.querySelector('.hz-mnu')))) { await p.click('.hz-mb'); await wait(200); } await p.click('[data-a=dgstart]'); await wait(1200); };
+    await openDg();
+    await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.dg.plan = [[{ t: 'place', j: 30, k: '2:5', kind: 'listen' }]]; q.dg.si = 0; q.dg.qi = 0; q.dg.ans = []; localStorage.setItem('q.hzProg', JSON.stringify(q)); });
+    await p.reload(); await wait(900); await openDg();
+    await p.waitForSelector('#tqDone', { timeout: 5000 }).catch(() => {});
+    const done = await ev(() => !!document.querySelector('#tqDone')), hint = await ev(() => /استمع إلى المقطع/.test((document.getElementById('hzWork') || {}).innerText || ''));
+    await c.close();
+    return assert(done && !hint, JSON.stringify([done, hint])); });
   // ================= برنامج الحفظ #32 (C29): التشخيص هو التحديد =================
   const G29 = 'برنامج الحفظ (C29): التشخيص هو التحديد';
   const dgOpen = async () => { if (!(await ev(() => !!document.querySelector('.hz-mnu')))) { await p.click('.hz-mb'); await wait(200); } await p.click('[data-a=dgstart]'); await p.waitForFunction(() => /نتيجة التشخيص|السؤال/.test((document.getElementById('hzWork') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => {}); };

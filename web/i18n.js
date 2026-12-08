@@ -121,7 +121,7 @@
     "رمضان": "Ramadan", "الإمساك": "Imsak", "الإفطار": "Iftar", "المؤذن": "Muezzin", "تذكير قبل الأذان": "Reminder before adhan", "# د": "# min", "الأذان معطّل": "Adhan off",
     "صوت الأذان والتذكير قبله": "Adhan voice & reminder", "الحرم المكي": "Makkah Haram", "مشاركة الإمساكية صورة": "Share timetable as image",
     "أهلًا بك في «لوْح»": "Welcome to Lawh", "لوْح": "Lawh", "اختر المصحف الذي اعتدت القراءة فيه. يمكنك تغييره لاحقًا من الإعدادات.": "Choose the mushaf you usually read. You can change it later in Settings.",
-    "نص مشكول (بدون صور)": "Vowelled text (no page images)", "تخطي": "Skip", "التالي": "Next", "هيا نبدأ": "Let's start", "مدينتك": "Your city",
+    "نص مشكول (بدون صور)": "Vowelled text (no page images)", "تخطي": "Skip", "تخطي الكل": "Skip all", "التالي": "Next", "هيا نبدأ": "Let's start", "مدينتك": "Your city",
     "لمواقيت الصلاة والأذان والقبلة. يتم كل الحساب على الهاتف بدون إنترنت.": "For prayer times, adhan and qibla. Everything is worked out on the phone, offline.",
     "استخدم موقعي": "Use my location", "أو اختر مدينة…": "or pick a city…", "بماذا تريد أن نذكّرك؟": "What should we remind you of?", "يمكنك تغيير المواعيد لاحقًا من شاشة الصلاة.": "You can change times later on the Prayer screen.",
     "الأذان في مواعيده": "Adhan on time", "السور": "Surahs", "في الأذكار والأدعية": "In adhkar & duas", "المجموع الكلي: #": "All-time total: #",
