@@ -2239,6 +2239,16 @@ async function fresh(ctx, vp) {
     await ev(() => { localStorage.removeItem('q.tourDone'); window.__tour(true); }); await wait(100); await ev(() => window.qBack()); await wait(100); const back = await ev(() => [!!document.querySelector('.tour'), localStorage.getItem('q.tourDone'), location.hash]);
     await ev(() => { localStorage.removeItem('q.tourDone'); window.__tour(true); }); await wait(100); await p.keyboard.press('Escape'); await wait(100); const esc = await ev(() => [!!document.querySelector('.tour'), localStorage.getItem('q.tourDone')]);
     return assert(a.cnt.startsWith('١') && b.cnt.startsWith('٢') && b.prev && c.cnt.startsWith('١') && d.cnt.startsWith('٢') && last.fin && done1[0] === false && done1[1] === 'true' && back[0] === false && back[1] === 'true' && back[2] !== '#/never' && esc[0] === false && esc[1] === 'true', JSON.stringify([a, b, c, d, last, done1, back, esc])); });
+  await check(G537, 'الجولة: الخطوة الأخيرة (الضغط المطوّل) حلقتها حوالين أيقونتي البحث والإعدادات معًا، ونصها «بلا اسم، مثل هاتين»', async () => {
+    await boot534(onb537, '#/'); await ev(() => window.__tour(true)); await wait(100);
+    for (let k = 0; k < 8; k++) { if (await ev(() => !!document.querySelector('.tour-fin:not([hidden])'))) break; await p.click('.tour-next'); await wait(60); }
+    await wait(300);   // the ring glides (.2s)
+    const r = await ev(() => { const g = document.querySelector('.tour-ring').getBoundingClientRect(), a = document.querySelector('#btnSearch').getBoundingClientRect(), b = document.querySelector('#btnSettings').getBoundingClientRect();
+      const inside = x => x.left >= g.left - 1 && x.right <= g.right + 1 && x.top >= g.top - 1 && x.bottom <= g.bottom + 1;
+      return [inside(a), inside(b), document.querySelector('.tour-txt').textContent]; });
+    await ev(() => document.querySelector('.tour-fin').click());
+    return assert(r[0] && r[1] && r[2] === 'اضغط مطوّلًا على أي أيقونة بلا اسم، مثل هاتين، لترى اسمها.', JSON.stringify(r));
+  });
   await check(G537, 'الجولة: ما بتظهر وشاشة الترحيب مفتوحة (حتى لو اتفرضت)، ولا في وسط القراءة تلقائيًا', async () => {
     await boot534(onb537, '#/'); await go('#/welcome', 600); const w = await ev(() => [!!document.querySelector('.wel'), window.__tour(true), !!document.querySelector('.tour')]);
     await ev(() => document.querySelectorAll('.wel').forEach(x => x.remove()));

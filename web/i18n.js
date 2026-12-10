@@ -105,7 +105,7 @@
     "من الإعدادات تضبط القراءة والمظهر والصوت والتنبيهات.": "Settings let you adjust reading, appearance, audio and reminders.",
     "اضغط الميكروفون لتقرأ الآية بصوتك فيفتحها التطبيق ويتابع تلاوتك.": "Tap the microphone and recite an ayah: the app opens it and follows your recitation.",
     "خريطة الحفظ تُريك ما حفظته وما يحتاج إلى مراجعة.": "The memorisation map shows what you have memorised and what needs revision.",
-    "اضغط مطوّلًا على أي أيقونة لترى اسمها.": "Press and hold any icon to see its name.",
+    "اضغط مطوّلًا على أي أيقونة بلا اسم، مثل هاتين، لترى اسمها.": "Press and hold an icon without a label, like these two, to see its name.",
     "جولة تعريفية": "App tour", "تخطّي": "Skip", "السابق": "Back", "التالي": "Next", "إنهاء": "Done", "# من #": "# of #",
     "عرض الشرح": "Show tour", "الجولة التعريفية في التطبيق": "App tour",
     "أذكار النوم": "Before sleep", "الاستيقاظ من النوم": "On waking", "البيت والمسجد": "Home & mosque", "الطعام": "Food", "السفر": "Travel", "الهم والكرب": "Worry & distress", "أدعية من القرآن": "Duas from the Quran",

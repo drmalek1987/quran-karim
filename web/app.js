@@ -5408,7 +5408,8 @@
       ["#btnSettings", "من الإعدادات تضبط القراءة والمظهر والصوت والتنبيهات."],
       ["#rdMic, #idxMic", "اضغط الميكروفون لتقرأ الآية بصوتك فيفتحها التطبيق ويتابع تلاوتك."],
       ['.tile[data-h="#/hifzmap"]', "خريطة الحفظ تُريك ما حفظته وما يحتاج إلى مراجعة."],
-      ["#btnSearch, #tabbar button", "اضغط مطوّلًا على أي أيقونة لترى اسمها."]
+      // all: the ring goes round every visible match (the two icon-only header buttons), not just the first one
+      ["#btnSearch, #btnSettings", "اضغط مطوّلًا على أي أيقونة بلا اسم، مثل هاتين، لترى اسمها.", "all"]
     ];
     var root = null, ring, box, txtEl, cntEl, btnPrev, btnNext, btnSkip, steps = [], i = 0, keyH, rsT = 0;
     function find(sel) {
@@ -5416,11 +5417,18 @@
       for (var k = 0; k < l.length; k++) { var r = l[k].getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh) return l[k]; }
       return null;
     }
-    function build() { var o = []; DEFS.forEach(function (d) { var el = find(d[0]); if (el) o.push({ sel: d[0], el: el, txt: d[1] }); }); return o; }
+    // the box round every visible match of sel (for an "all" step); measured on each place(), like find()
+    function unionRect(sel) {
+      var l = 1e9, t = 1e9, rt = -1e9, b = -1e9, vh = window.innerHeight;
+      document.querySelectorAll(sel).forEach(function (e) { var r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh)) return;
+        l = Math.min(l, r.left); t = Math.min(t, r.top); rt = Math.max(rt, r.right); b = Math.max(b, r.bottom); });
+      return rt > l ? { left: l, top: t, right: rt, bottom: b, width: rt - l, height: b - t } : null;
+    }
+    function build() { var o = []; DEFS.forEach(function (d) { var el = find(d[0]); if (el) o.push({ sel: d[0], el: el, txt: d[1], all: d[2] === "all" }); }); return o; }
     function place() {
       var s = steps[i]; if (!s) return;
       s.el = find(s.sel) || s.el;
-      var r = s.el.getBoundingClientRect(), pad = 6, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      var r = (s.all && unionRect(s.sel)) || s.el.getBoundingClientRect(), pad = 6, vw = document.documentElement.clientWidth, vh = window.innerHeight;
       ring.style.left = (r.left - pad) + "px"; ring.style.top = (r.top - pad) + "px"; ring.style.width = (r.width + pad * 2) + "px"; ring.style.height = (r.height + pad * 2) + "px";
       box.style.left = "0px"; box.style.top = "0px";
       var w = box.offsetWidth, h = box.offsetHeight;
