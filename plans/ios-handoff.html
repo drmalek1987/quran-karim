@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#21 تجهيز «لوْح» لمبرمج iOS (تجربة + UI/UX)</title>
+<style>
+  :root { --ink:#1d2a24; --mute:#5b6b63; --line:#d9e2dc; --bg:#f7f9f7; --card:#fff; --ok:#1f7a4d; --okb:#e3f4ea; --warn:#9a6400; --warnb:#fdf1d8; --bad:#b3261e; --badb:#fbe4e2; --acc:#0f5132; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.75 "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:1180px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:26px; margin:0 0 4px; color:var(--acc); }
+  h2 { font-size:20px; margin:36px 0 10px; padding-bottom:6px; border-bottom:2px solid var(--acc); color:var(--acc); }
+  h3 { font-size:16px; margin:20px 0 6px; }
+  .sub { color:var(--mute); margin:0 0 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin:12px 0; }
+  .key { background:var(--badb); border-color:#f0c4c0; }
+  .note { background:var(--warnb); border-color:#ecd39c; }
+  table { width:100%; border-collapse:collapse; background:var(--card); font-size:13.5px; margin:8px 0 4px; }
+  th, td { border:1px solid var(--line); padding:7px 9px; vertical-align:top; text-align:right; }
+  th { background:#eef3ef; position:sticky; top:0; }
+  code, .ltr { direction:ltr; unicode-bidi:isolate; font-family:Consolas, "Cascadia Mono", monospace; font-size:12.5px; }
+  code { background:#eef3ef; padding:1px 4px; border-radius:4px; }
+  .s { display:inline-block; padding:1px 8px; border-radius:20px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .ok { background:var(--okb); color:var(--ok); } .wa { background:var(--warnb); color:var(--warn); } .no { background:var(--badb); color:var(--bad); }
+  ol li, ul li { margin:3px 0; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+  .grid3 .card h3 { margin-top:0; }
+  .rec { outline:2px solid var(--ok); }
+  small { color:var(--mute); }
+  @media (max-width:760px) { table { display:block; overflow-x:auto; } th, td { min-width:120px; } }
+  pre { direction:ltr; text-align:left; background:#1d2a24; color:#e8f0ea; padding:10px 12px; border-radius:8px; overflow:auto; font-size:12.5px; }
+</style>
+</head>
+<body><main>
+
+<h1>#21 تجهيز «لوْح» لمبرمج iOS</h1>
+<p class="sub"><b>الهدف:</b> المبرمج <b>يجرّب</b> التطبيق على الآيفون، و<b>ممكن يقترح أو يعمل تعديلات UI/UX</b> في <code>web/</code>. <b>مش</b> هنعمل نسخة iOS للـ App Store.</p>
+<p class="sub">2026-12-10 · من غير أي تعديل في <code>web/</code> أو <code>android/</code> · مفيش commit ولا push · الأساس: الكود المحلي على <code>chore/backlog-cleanup</code> (5.47)</p>
+
+<div class="card key">
+<b>أهم 4 حاجات لازم تعرفها قبل ما تبعت للمبرمج:</b>
+<ol>
+<li><b>الـ repo مش private.</b> <code>drmalek1987/quran-karim</code> نوعه <b>PUBLIC</b>، ولازم يفضل كده لأن التطبيق بينزّل الطبعات من branch اسمه <code>editions</code>، والـ privacy policy متشالة على GitHub Pages. يعني المبرمج يقدر يشوف الكود من غير دعوة؛ الدعوة محتاجها عشان يعمل push لـ branches بس. الـ repo الـ private الوحيد هو <code>quran-karim-builds</code>، وده فيه الـ APKs بس، والمبرمج مش محتاجه.</li>
+<li><b><code>main</code> على GitHub متأخر 95 commit</b>: واقف عند 5.44. <b>اتحدد</b> إن المبرمج يبدأ من <code>chore/backlog-cleanup</code> (5.47).</li>
+<li><b>مفيش ملف LICENSE في الـ repo.</b> الكود ظاهر للناس بس من غير ترخيص، يعني قانونيًا «كل الحقوق محفوظة». لازم يبقى فيه اتفاق مكتوب مع المبرمج على ملكية الكود والسرية.</li>
+<li><b>التطبيق اللي الناس بتستخدمه شغال على أندرويد (Chromium WebView)</b>، والمبرمج هيجرّب على Safari (WebKit). يعني أي تعديل في الشكل لازم يتشاف في Chrome بمقاس موبايل كمان، مش Safari بس.</li>
+</ol>
+</div>
+
+<h2>1. الـ Feature matrix: إيه اللي هيشتغل معاه على الآيفون</h2>
+<p>العمود المهم للمبرمج هو «Safari/iOS». الحاجات اللي عليها «لا يعمل» طبيعي إنها مش هتشتغل في المتصفح، وده مش bug. يقدر يغيّر شكل الشاشات بتاعتها، بس التجربة الحقيقية ليها بتكون على أندرويد.</p>
+<p>التطبيق كله في <code>web/</code>. الحاجات الـ native بتتنادى من 6 bridges متسجّلة في <code class="ltr">MainActivity.java:136-146</code>، وكل call عليها شرط زي <code class="ltr">if (window.AppBridge…)</code>. فلما الـ bridge مش موجود، الـ feature يا إما بتستخدم Web API بديل، يا إما بتظهر رسالة «في تطبيق الهاتف فقط». مفيش ولا حاجة من دي بتوقّع التطبيق، وده اتجرّب فعلًا (§2). كل أرقام السطور تحت في <code>web/app.js</code>.</p>
+<p><span class="s ok">يعمل</span> شغال زي ما هو · <span class="s wa">جزئي</span> شغال بشرط أو ناقص · <span class="s no">لا يعمل</span> محتاج native</p>
+
+<table>
+<thead><tr><th>Feature</th><th>الـ bridge calls (<code>file:line</code>)</th><th>Safari/iOS</th><th>ليه</th><th>لو اتعمل تطبيق iOS بعدين (للعلم بس)</th></tr></thead>
+<tbody>
+<tr><td>قراءة المصحف (الطبعات الأربعة والنص، والتجويد، والتقليب)</td><td>من غير bridge. <code class="ltr">edReady 481</code> بترجع true لو مفيش EdBridge</td><td><span class="s ok">يعمل</span></td><td>الصفحات صور AVIF، و Safari بيدعمها من iOS 16. في نسخة الويب لازم الصور تكون موجودة في <code>web/</code></td><td>نفس الكود. الصور تتنزّل وتتشال بـ EdBridge (السطر اللي تحت)</td></tr>
+<tr><td>تنزيل الطبعات (الإعدادات › التحميلات)</td><td><code class="ltr">EdBridge.state 481,509,633,647,670,680,689,705,710,716,741,6182</code> · <code class="ltr">download 648</code> · <code class="ltr">pause 694</code> · <code class="ltr">remove 509,690,705,710,729</code> · رسالة <code class="ltr">6165</code></td><td><span class="s no">لا يعمل</span></td><td>«التنزيل متاح في تطبيق الهاتف فقط»</td><td><b>Native:</b> background <code>URLSession</code> وفك الضغط بـ ZIPFoundation، والملفات تتعرض عن طريق <code>WKURLSchemeHandler</code>. <small>(أو JS: JSZip + Filesystem زي <code>web/ios/ed-bridge.js</code> في PR #2، بس ده أبطأ ويستهلك memory أكتر في zip حجمه 49 MB)</small></td></tr>
+<tr><td>تلاوة القارئ (everyayah)، والتكرار، وتنزيل صوت سورة أو جزء</td><td>من غير bridge: <code class="ltr">new Audio 2370</code>، <code class="ltr">fetch 2520</code></td><td><span class="s wa">جزئي</span></td><td>شغالة، بس Safari بيوقف الصوت لما الشاشة تتقفل، والتخزين للاستماع offline على أندرويد بيعمله <code>AudioCache</code> الـ native</td><td><b>Native:</b> <code>AVAudioSession</code> (playback) مع Background Modes › Audio، و Now Playing، وكاش للملفات</td></tr>
+<tr><td><b>التعرّف على التلاوة</b>: التسميع، واختبار الحفظ بالصوت، والقراءة بالصوت، والأوامر الصوتية، والمتشابهات بالمايك</td><td><code class="ltr">NvBridge.ready 623,628,3525,7274</code> · <code class="ltr">start/stop 3527-3528</code> · <code class="ltr">ctc 3001,3044,3057</code> · <code class="ltr">ctcM 3056-3057</code> · <code class="ltr">ctcSetup 3036</code> · <code class="ltr">vocab 3034</code> · <code class="ltr">setPace 3527,3550</code> · <code class="ltr">reload 504</code> · <code class="ltr">ReciteBridge.start/stop 3527-3528</code> · <code class="ltr">setHints 3511-3515</code> · رسايل <code class="ltr">3287, 3578, 3701</code></td><td><span class="s no">لا يعمل</span></td><td>الموديل بيشتغل native (<code>NvAsr.java</code> 612 سطر و <code>Ctc.java</code> 163 سطر، و ONNX Runtime). نسخة الويب بتقول «تعمل في تطبيق الهاتف فقط»</td><td><b>Native (التوصية):</b> نقل <code>NvAsr</code> و <code>Ctc</code> لـ Swift، مع ONNX Runtime لـ iOS (SPM) و <code>AVAudioEngine</code> على 16 kHz، والنتيجة ترجع لنفس <code class="ltr">window.onRecite</code>. ملف الموديل نفسه (<code>nv.onnx</code> من <code>asrnv5</code> + <code>asrnvp5</code>) بيشتغل على أي platform. <small>بديل «محرّك الهاتف» زي ReciteBridge على أندرويد هو <code>SFSpeechRecognizer</code> (ar-SA)</small></td></tr>
+<tr><td>اختيار المايك واختباره</td><td><code class="ltr">NvBridge.mics 251,3536,3551</code> · <code class="ltr">micTest 563,599,612</code> · بديل الويب <code class="ltr">getUserMedia 564-566</code></td><td><span class="s wa">جزئي</span></td><td>اختبار الويب شغال على HTTPS بس، واختيار المايك متاح native بس</td><td><code>AVAudioSession.availableInputs</code> / <code>setPreferredInput</code></td></tr>
+<tr><td>«سجّل تلاوتك» في الحفظ</td><td>من غير bridge: <code class="ltr">getUserMedia + MediaRecorder 6356-6360</code></td><td><span class="s wa">جزئي</span></td><td>بيشتغل على HTTPS (Safari 14.5 وأحدث)</td><td>نفس الكود، مع <code>NSMicrophoneUsageDescription</code> في Info.plist</td></tr>
+<tr><td>التبرّع بالصوت (opt-in)</td><td><code class="ltr">NvBridge.donate 3420,3429,6560,6564</code> · <code class="ltr">donateStats 812,4073-4074</code> · <code class="ltr">sendDonations 844-845</code> · <code class="ltr">forget 788,831,834</code></td><td><span class="s no">لا يعمل</span></td><td>«المسح متاح في تطبيق الهاتف فقط»</td><td><b>Native:</b> FLAC والرفع بـ <code>BGTaskScheduler</code>. مرحلة متأخرة، ومحتاجة App Privacy label</td></tr>
+<tr><td>مواقيت الصلاة</td><td>الحساب في JS. الموقع: <code class="ltr">QiblaBridge.locate 5272,6157,9082</code> وبديله <code>navigator.geolocation</code></td><td><span class="s ok">يعمل</span></td><td>اختيار المدينة شغال في أي حتة، و GPS محتاج HTTPS</td><td><code>CLLocationManager</code> (When-In-Use)</td></tr>
+<tr><td><b>الأذان والتذكيرات</b> (إشعارات)</td><td><code class="ltr">setAlarms 5118,5169</code> · <code class="ltr">notificationsOn 5212</code> · <code class="ltr">exactAlarms 5214</code> · <code class="ltr">askNotifications 5243,5266,6172,6238</code> · <code class="ltr">askExactAlarms 5265</code> · <code class="ltr">openAppSettings 5266</code> · <code class="ltr">previewAdhan 5257</code></td><td><span class="s no">لا يعمل</span></td><td><code>syncAlarms</code> بيخرج على طول من غير bridge، والويب مفيهوش local notifications بمواعيد</td><td><b>Native:</b> <code>UNUserNotificationCenter</code>. <b>خلي بالك من حاجتين:</b> iOS بيسمح بـ <b>64 إشعار متجدول</b> بس (والأندرويد بيبعت 30 يوم × الصلوات، يعني أكتر من 64)، فلازم يتجدول على أيام أقل ويتجدد لما التطبيق يتفتح. وكمان صوت الإشعار <b>أقصاه 30 ثانية</b>، فالأذان الكامل مش هينفع كصوت إشعار</td></tr>
+<tr><td>القبلة (البوصلة)</td><td><code class="ltr">startCompass 9093</code> · <code class="ltr">stopCompass 9103</code> · <code class="ltr">setPlace 9050</code> · بديل الويب <code class="ltr">deviceorientation 9094-9100</code></td><td><span class="s wa">جزئي</span></td><td>الاتجاه بالأرقام شغال، لكن <b>البوصلة مش هتتحرك على iPhone</b>: الكود مبينادِيش <code>DeviceOrientationEvent.requestPermission()</code>، و iOS بيطلبه بعد ضغطة من المستخدم (ومحتاج HTTPS كمان). ده bug في نسخة الويب، وموجود في الكود من قبل كده</td><td><b>Native:</b> <code>CLLocationManager.headingUpdates</code> (trueHeading). <small>أو في الويب: زرار بينادي requestPermission (تعديل في <code>web/</code> يتعمل بعدين بموافقتك)</small></td></tr>
+<tr><td>الـ Widgets (آية اليوم، والصلاة الجاية)</td><td><code class="ltr">setWidget 5178,5194</code></td><td><span class="s no">لا يعمل</span></td><td>native بس</td><td><b>Native:</b> WidgetKit extension بـ Swift، والبيانات بتتشارك عن طريق App Group. مرحلة 3</td></tr>
+<tr><td>الاهتزاز (haptics)</td><td><code class="ltr">buzz 29,2054,8988</code> · <code class="ltr">buzzPattern 32,36,44,3981,4855,8987</code> · <code class="ltr">tick 29</code> · بديل الويب <code>navigator.vibrate</code></td><td><span class="s no">لا يعمل</span></td><td>Safari على iOS مبيدعمش <code>navigator.vibrate</code>، فمش هيحصل حاجة (من غير ما يحصل error)</td><td><code>UIImpactFeedbackGenerator</code> / Core Haptics</td></tr>
+<tr><td>تنبيه الأخطاء (صوت قصير)</td><td>Web Audio في <code class="ltr">36-46</code></td><td><span class="s ok">يعمل</span></td><td>AudioContext</td><td>نفس الكود</td></tr>
+<tr><td>مشاركة آية نص أو صورة</td><td><code class="ltr">shareText 3892</code> وبديله <code>navigator.share</code> · <code class="ltr">shareImage 3897</code> وبديله <code>&lt;a download&gt;</code></td><td><span class="s wa">جزئي</span></td><td>مشاركة النص شغالة على HTTPS. الصورة بتتفتح أو تتحفظ بس، من غير قايمة المشاركة</td><td><code>UIActivityViewController</code></td></tr>
+<tr><td>النسخة الاحتياطية (حفظ واسترجاع)</td><td><code class="ltr">shareFile 4962</code> وبديله تنزيل Blob · الاسترجاع بـ <code>FileReader</code></td><td><span class="s ok">يعمل</span></td><td>Safari بيحفظ الـ JSON في Files</td><td><code>UIActivityViewController</code> / <code>UIDocumentPickerViewController</code></td></tr>
+<tr><td>نسخ آية</td><td><code class="ltr">copy 2302</code> وبديله <code>execCommand('copy')</code></td><td><span class="s ok">يعمل</span></td><td>—</td><td><code>UIPasteboard</code></td></tr>
+<tr><td>ملء الشاشة وإخفاء شريط النظام</td><td><code class="ltr">immersive 9544,9557</code> · <code class="ltr">insets 9510,9516</code> · <code class="ltr">fsStatus 248</code></td><td><span class="s wa">جزئي</span></td><td>الـ CSS بتاع ملء الشاشة شغال، بس Safari على iPhone مبيقدرش يخفي شريط النظام</td><td><code>prefersStatusBarHidden</code> و <code>env(safe-area-inset-*)</code> (موجودة في <code>capacitor.config.json</code>: <code>contentInset: never</code>)</td></tr>
+<tr><td>إبقاء الشاشة مضيئة</td><td><code class="ltr">keepOn 247</code></td><td><span class="s no">لا يعمل</span></td><td>مفيش بديل ويب في الكود (Safari 16.4 وأحدث فيه Screen Wake Lock، بس الكود مش بيستخدمه)</td><td><code>UIApplication.isIdleTimerDisabled</code></td></tr>
+<tr><td>إضاءة الشاشة بالسحب</td><td><code class="ltr">setBrightness 245,1856</code> · <code class="ltr">brightStrip 1857</code></td><td><span class="s no">لا يعمل</span></td><td>native بس</td><td><code>UIScreen.main.brightness</code></td></tr>
+<tr><td>الوضع الداكن ولون الـ splash</td><td><code class="ltr">setThemeDark/Auto 305</code></td><td><span class="s ok">يعمل</span></td><td>الثيم نفسه CSS، والـ call ده للون الـ splash الـ native بس</td><td>Launch Screen storyboard ولون شريط الحالة</td></tr>
+<tr><td>الأذكار بالصوت (TTS)</td><td><code class="ltr">SpeechBridge.speak 4280</code> · <code class="ltr">stop 4273</code> · بديل الويب <code>speechSynthesis</code></td><td><span class="s ok">يعمل</span></td><td>iOS فيه صوت عربي جاهز</td><td>اختياري: <code>AVSpeechSynthesizer</code></td></tr>
+<tr><td>إذاعة القرآن</td><td><code class="ltr">radioPlay 5975</code> · <code class="ltr">radioState 3390,5988</code> · رسالة <code class="ltr">5993</code></td><td><span class="s no">لا يعمل</span></td><td>«الإذاعة متاحة في تطبيق أندرويد فقط»</td><td><code>AVPlayer</code> مع background audio و Now Playing</td></tr>
+<tr><td>التحقق من التحديثات</td><td><code class="ltr">playUpdate* 5482-5510</code> · <code class="ltr">appId 5487</code> · <code class="ltr">openStore 5510</code> · <code class="ltr">version 3428,5488,5542,6563</code></td><td><span class="s ok">يعمل</span></td><td>نسخة الويب مفيهاش زرار تحديث خالص (ده مقصود)</td><td>مش محتاجينه، لأن App Store بيحدّث لوحده. <code>version()</code> بيرجع <code>CFBundleShortVersionString</code></td></tr>
+<tr><td>الحفظ وبرنامجه، والمراجعة، والختمة، والعلامات، والإحصائيات، والتفسير، والإعراب، والمعاني، والبحث، والمتشابهات (من غير المايك)، والتجويد، والمواضيع</td><td>من غير bridge (<code>localStorage</code> بمفاتيح <code>q.*</code>)</td><td><span class="s ok">يعمل</span></td><td>اتجرّبت الشاشات (§2). بس خلي بالك: Safari ممكن يمسح بيانات موقع مبيتفتحش كتير، فده خطر على الويب بس</td><td>نفس الكود. جوه تطبيق native التخزين ثابت</td></tr>
+<tr><td>العمل offline (service worker)</td><td><code class="ltr">serviceWorker.register 9737</code></td><td><span class="s wa">جزئي</span></td><td>محتاج HTTPS. وفي الـ WKWebView اللي بيستخدم scheme خاص (capacitor://) مفيش service worker أصلًا</td><td>مش محتاجينه جوه التطبيق، لأن الملفات محلية</td></tr>
+</tbody>
+</table>
+<p><small>عدد الـ calls: AppBridge 31 method، و EdBridge 4، و NvBridge 15، و ReciteBridge 3، و QiblaBridge 4، و SpeechBridge 2. اتجمعوا بـ grep على <code>web/*.js</code> و <code>index.html</code>. ملف <code>asr.js</code> (onnxruntime-web) لسه بيتحمّل في <code>index.html:318</code> بس مبيتستخدمش من 5.4 (<code class="ltr">app.js:3520</code>).</small></p>
+
+<h2>2. التشغيل المحلي: إيه اللي اتجرّب واشتغل وإيه اللي مشتغلش</h2>
+<div class="card">
+<b>الطريقة</b> (مكتوبة بالتفصيل في <code>docs/DEV-GUIDE.md</code> §3):
+<pre>python3 -m http.server 8765 --bind 0.0.0.0 -d web     # بعد كده من الآيفون على نفس الـ Wi-Fi: http://&lt;IP-الجهاز&gt;:8765</pre>
+الصور مش موجودة في git، فلازم تتنزّل الأول: <code class="ltr">git show origin/editions:kfgqpc.zip &gt; k.zip &amp;&amp; unzip k.zip -d web</code>
+</div>
+
+<h3>اللي عملته على الـ PC (2026-12-10)</h3>
+<p>شغّلت <code>web/</code> على <code class="ltr">0.0.0.0:8766</code>، وفتحته من عنوان الـ LAN <code class="ltr">http://192.168.1.169:8766</code> في Chromium (الـ browser اللي جوه التطبيق) بمقاس iPhone ‏393×852، وبعد كده قارنته بـ <code class="ltr">localhost</code> (لأنه بيتعامل كـ secure context).</p>
+<table>
+<thead><tr><th>البند</th><th>من الـ LAN (HTTP، زي الآيفون بالظبط)</th><th>localhost / HTTPS</th></tr></thead>
+<tbody>
+<tr><td>فتح التطبيق، والـ welcome، والرئيسية</td><td><span class="s ok">اشتغل</span></td><td><span class="s ok">اشتغل</span></td></tr>
+<tr><td>صفحة 3 بطبعة الملك فهد (AVIF وطبقة التجويد)</td><td><span class="s ok">اشتغل</span> (الصورتين اتحمّلوا بعرض 794)</td><td><span class="s ok">اشتغل</span></td></tr>
+<tr><td>الصلاة، والأذكار، والحفظ، والبحث، والمزيد، والإعدادات، والإحصائيات</td><td><span class="s ok">اشتغل</span> (كل شاشة فتحت بمحتواها)</td><td><span class="s ok">اشتغل</span></td></tr>
+<tr><td>القبلة («استخدم موقعي»)</td><td><span class="s no">مشتغلش</span>: «لم يُسمح بالوصول إلى الموقع»، لأن الـ origin مش آمن، واختيار المدينة شغال</td><td><span class="s ok">الـ API موجود</span></td></tr>
+<tr><td>القراءة بالصوت (زرار المايك)</td><td><span class="s wa">رسالة واضحة</span>: «القراءة بالصوت تعمل في تطبيق الهاتف فقط»، والـ console فاضي من الأخطاء</td><td>نفس الرسالة</td></tr>
+<tr><td>Service worker</td><td><span class="s no">مش متاح</span></td><td><span class="s ok">اتسجّل</span></td></tr>
+<tr><td><code>getUserMedia</code> و Clipboard و Web Share</td><td><span class="s no">مش متاحين</span></td><td><span class="s ok">متاحين</span> (Web Share اتجرّب في Safari بس)</td></tr>
+<tr><td>أخطاء JS في الـ console طول التجربة</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+<div class="card note"><b>اللي مقدرتش أجرّبه من الـ PC:</b> Safari الحقيقي ومحرّك WebKit (اللي جرّبته Chromium بمقاس iPhone، يعني ده Blink مش WebKit)، والبوصلة، والاهتزاز، وقفل الشاشة أثناء الصوت. كل دول محتاجين iPhone حقيقي، وهما أول حاجة المبرمج يجرّبها. وكمان الـ mkcert/HTTPS اتكتب في الـ guide بس مجرّبتوش على آيفون.<br>
+<b>حاجة اتضافت على الـ PC:</b> config اسمه <code>quran-karim-web-lan</code> في <code>.claude/launch.json</code> (ملف إعدادات أدوات، مش جوه <code>web/</code> ولا <code>android/</code>). لو مش عايزه ممكن أشيله.</div>
+
+<h2>3. اختيارات iOS native</h2>
+<div class="card note">مش محتاجينها دلوقتي، لأن الهدف تجربة وتعديلات UI/UX بس، وده <b>مش محتاج</b> Mac ولا Xcode ولا اشتراك Apple Developer ولا Capacitor. الآيفون و Safari بيكفّوا. ولو حصل في يوم وقررنا نعمل نسخة App Store، الطريق الأحسن هيكون Capacitor 8 مع ASR native، والتفاصيل في الـ matrix فوق.</div>
+<div class="card">
+<b>طريقة الشغل المقترحة مع المبرمج:</b>
+<ol>
+<li>يشغّل <code>web/</code> على جهازه ويفتحه من الآيفون (§2). ولو عنده Mac، يقدر يستخدم Web Inspector بتاع Safari عشان يشوف الأخطاء.</li>
+<li>يبعتلك ملاحظاته الأول كـ screenshots أو GitHub issue (عربي وإنجليزي، فاتح وداكن)، قبل ما يكتب كود.</li>
+<li>كل تعديل تقبله بيتعمل في branch <code>ui/…</code> و PR صغير لشاشة واحدة، وفيه صور قبل وبعد.</li>
+<li>أنا (أو أنت) نراجع الـ PR، ونشغّل QA، ونجرّب على أندرويد قبل الـ merge. المبرمج مش هيلمس <code>android/</code> ولا الـ signing ولا الـ releases.</li>
+</ol>
+</div>
+
+<h2>4. المطلوب منك</h2>
+<table>
+<thead><tr><th>#</th><th>المطلوب</th><th>ليه</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><b>اسم حساب GitHub بتاع المبرمج</b>. الأسهل إنك تديله صلاحية <b>Write</b>: <code class="ltr">github.com/drmalek1987/quran-karim › Settings › Collaborators › Add people</code>، وتحمي <code>main</code> بـ Settings › Branches، عشان كل حاجة تعدّي من PR. <small>والبديل إنه يعمل fork ويبعت PR من غير دعوة، لأن الـ repo public.</small></td><td>يعمل push لـ branches بتاعته بس. <b>مش محتاج دعوة على <code>quran-karim-builds</code></b></td></tr>
+<tr><td>2</td><td><b>✓ اتحدد:</b> يبدأ من <code>chore/backlog-cleanup</code> (5.47)، والـ branches بتاعته تتفرّع منه، والـ PRs ترجع له</td><td>ده الـ branch اللي على GitHub (متزامن مع النسخة المحلية)، و <code>main</code> متأخر 95 commit</td></tr>
+<tr><td>3</td><td><b>اتفاق بسيط مكتوب</b>: إن التعديلات اللي يبعتها ملكك، وإن الكود ميتنشرش بره المشروع. وتقرر هتضيف LICENSE ولا لأ</td><td>الـ repo public ومن غير ترخيص</td></tr>
+<tr><td>4</td><td><b>متبعتلوش أي ملفات خاصة:</b> لا <code>debug.keystore</code>، ولا <code>keys/</code>، ولا الـ HF tokens، ولا APKs. صور الطبعات بينزّلها لوحده من branch <code>editions</code> (§2)</td><td>المفاتيح بتاعتك بس</td></tr>
+<tr><td>5</td><td><b>للتجربة على أندرويد</b> (اختياري): لو عايزه يشوف التطبيق الحقيقي على موبايل أندرويد، ابعتله APK بإيدك. مينفعش يتبعت على repo public</td><td>الـ APK خاص، ومكانه <code>quran-karim-builds</code> بس</td></tr>
+<tr><td>6</td><td><b>قواعد المحتوى اللي لازم يعرفها:</b> نص القرآن ممنوع يتغيّر أو يتكتب بالإيد. وأسماء المصادر في «حول التطبيق» ممنوع تتشال (CC BY / CC BY-SA). وأي نص عربي جديد بيتكتب بالفصحى ومعاه ترجمته الإنجليزي</td><td>تراخيص المصادر وقواعد المشروع</td></tr>
+</tbody>
+</table>
+
+<h2>5. اللي اتعمل في المهمة دي</h2>
+<ul>
+<li>ملف جديد <code>docs/DEV-GUIDE.md</code> (بالإنجليزي): هيكل المشروع، والتشغيل على الآيفون، والـ QA، والقواعد، وطريقة الشغل في الـ UI/UX، وإرسال التعديلات. <small>خلي بالك: <code>docs/</code> بيتعرض على GitHub Pages، فلما يتعمله push هيبقى ظاهر للناس (والـ repo public أصلًا).</small></li>
+<li>ملف جديد <code>plans/ios-handoff.html</code> (التقرير ده).</li>
+<li>config للـ LAN في <code>.claude/launch.json</code>.</li>
+<li>مهمة #21 نفسها مفيهاش أي تعديل في <code>web/</code> ولا <code>android/</code>. التعديل اللي حصل في <code>web/</code> بعد كده هو تصليح الجولة اللي طلبته بنفسك، وهو لسه برضه من غير commit ولا push.</li>
+</ul>
+<p><small>المصادر الخارجية: <a href="https://capacitorjs.com/docs/v8/getting-started/environment-setup">Capacitor 8 environment setup</a> (Xcode 26 وأحدث) · <a href="https://capacitorjs.com/docs/v8/updating/8-0">Capacitor 8 upgrade</a> (iOS 15) · <a href="https://github.com/microsoft/onnxruntime-swift-package-manager">onnxruntime-swift-package-manager</a> · <a href="https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html">ORT CoreML EP</a> · <a href="https://firt.dev/notes/pwa-ios/">iOS PWA compatibility (firt.dev)</a>. أما حد الـ 64 إشعار و 30 ثانية للصوت، والـ requestPermission للبوصلة، فدي من Apple docs المعروفة، والمبرمج يتأكد منها في أول تجربة.</small></p>
+
+</main></body>
+</html>

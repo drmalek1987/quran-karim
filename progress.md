@@ -1713,3 +1713,14 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
   Phone (lattest copy): ALL PASS — real mic open/close on recite + mut, listen audio real (first sound 0.5 s, recitation step opened by itself at 26 s), boundary + force-stop restart resumes at the same point («تابع التشخيص», si/qi/ans equal), results + adoptAll + p.diag, data restored diff []. Only P3-FLOW: 26/30 answers stored — look-alike keys mutBuild cannot build are skipped (17/20 in majlis 1, with 4 mut planned there).
   Official 5.47 reinstalled (md5 010c787e…). The fixes are NOT on the phone yet (need a 5.48 build).
 - Resume: owner decides → (a) hzDgCfg/diagPlan should keep only mut keys mutBuild can build (so the diagnostic does not lose its look-alike questions); (b) release 5.48 with these fixes (full QA per rule 4).
+
+## 2026-12-10 — #21 iOS handoff (docs only, no web/ or android/ change)
+- Goal check: opens the iOS path for the near-complete app; ASR stays native (latency). PWA alone does not reach the goals.
+- DONE: plans/ios-handoff.html (Arabic RTL: feature matrix with file:line for 66 bridge calls, local LAN run tested at 393x852, iOS options PWA/Capacitor/WKWebView, owner list) + docs/DEV-GUIDE.md (EN). .claude/launch.json += quran-karim-web-lan.
+- Findings: repo quran-karim is PUBLIC (not private); origin/main 95 commits behind chore/backlog-cleanup; no LICENSE; compass on iOS Safari never starts (no DeviceOrientationEvent.requestPermission); iOS 64 pending-notification cap vs syncAlarms 30 days.
+- Not committed (owner review first).
+- Resume: owner reviews ios-handoff.html → answers the owner list (programmer GitHub user, base branch, contract/LICENSE, Apple account, Mac) → commit docs on a branch.
+- 2026-12-10 owner: tour last step was wrong (ring on search only, text «أي أيقونة»). FIX (uncommitted): app.js tour DEFS last step "#btnSearch, #btnSettings" + "all" → unionRect() ring round both icon-only header buttons; text «اضغط مطوّلًا على أي أيقونة بلا اسم، مثل هاتين، لترى اسمها.» + EN in i18n.js; ui.js G537 +1 check. ui.js ONLY 5.38 (C5) kfgqpc 6/0; AR+EN verified in browser (RTL ring left, LTR ring right).
+- Resume: owner OK → commit tour fix + iOS docs (separate commits) on a branch; full QA before the next release (rule 4).
+- 2026-12-10 owner: the iOS developer gets the app for TESTING + UI/UX changes only (no App Store build). DEV-GUIDE + ios-handoff.html reframed (no Apple account/Mac/Capacitor; ui/* branches, small PRs, AR+EN light+dark, check Chrome too). Still uncommitted.
+- 2026-12-10 owner: the iOS developer starts from chore/backlog-cleanup (branches from it, PRs back to it). Docs updated, uncommitted.
