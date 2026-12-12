@@ -14,17 +14,26 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Recitation audio (everyayah.com, one file per ayah). The web app fetches these URLs; each is answered from the copy
+ * Recitation audio (everyayah.com or the app's own server lawh-audio.pages.dev, one file per ayah). The web app fetches these URLs; each is answered from the copy
  * saved on the phone, or downloaded once and saved, so an ayah heard once plays later without internet.
  */
 class AudioCache {
-    static final String PREFIX = "https://everyayah.com/data/";
+    static final String PREFIX = "https://everyayah.com/data/", PREFIX2 = "https://lawh-audio.pages.dev/";
+
+    /** The accepted audio prefix the url starts with, or null. */
+    static String prefixOf(String url) {
+        if (url.startsWith(PREFIX)) return PREFIX;
+        if (url.startsWith(PREFIX2)) return PREFIX2;
+        return null;
+    }
     private final File dir;
 
     AudioCache(Context c) { dir = new File(c.getFilesDir(), "audio"); }
 
     WebResourceResponse serve(String url) {
-        String rel = url.substring(PREFIX.length());
+        String pre = prefixOf(url);
+        if (pre == null) return null;
+        String rel = url.substring(pre.length());
         int q = rel.indexOf('?'); if (q >= 0) rel = rel.substring(0, q);
         if (!rel.matches("[A-Za-z0-9_.-]+/[0-9]{6}\\.mp3")) return null;
         File f = new File(dir, rel);

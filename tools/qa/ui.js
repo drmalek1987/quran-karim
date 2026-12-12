@@ -52,7 +52,7 @@ async function fresh(ctx, vp) {
   p.on('pageerror', e => errs.push(e.message + ' @ ' + curCheck));
   // confirm() before deleting: accepted, unless a check answers the dialog itself first
   p.on('dialog', d => setTimeout(() => d.accept().catch(() => {}), 0));
-  await p.route(/everyayah\.com/, r => r.fulfill({ path: BEEP, contentType: 'audio/mpeg', headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await p.route(/everyayah\.com|lawh-audio\.pages\.dev/, r => r.fulfill({ path: BEEP, contentType: 'audio/mpeg', headers: { 'Access-Control-Allow-Origin': '*' } }));
 }
 
 (async () => {
@@ -209,6 +209,8 @@ async function fresh(ctx, vp) {
   await check(G7, 'التلاوة تقلب الصفحة لوحدها لما الآية تكون في الصفحة اللي بعدها', async () => { await ev(() => { const b = document.querySelector('#player button[data-c=st]'); if (b) b.click(); }); await go('#/p/3', 900); const last = await ev(() => { let r; QURAN.p.forEach((s, i) => s.forEach((pg, a) => { if (pg === 3) r = [i + 1, a + 1]; })); return r; }); const r = await ev(l => { const b = QURAN.r[l[0] - 1][l[1] - 1].filter(x => x[0] === 3)[0]; const bx = document.querySelector('.page-box').getBoundingClientRect(); return [bx.left + bx.width * (b[1] + b[3]) / 2000, bx.top + bx.height * (b[2] + b[4]) / 2000]; }, last); await p.mouse.click(r[0], r[1]); await wait(200); await p.click('#ayahBar button[data-c=l]'); await wait(1800); return ev(() => location.hash.startsWith('#/p/4') && document.querySelectorAll('.ayah-box.play').length > 0); });
   await check(G7, 'الإيقاف يقفل المشغّل', async () => { await p.click('#player button[data-c=st]'); return ev(() => !document.getElementById('player')); });
   await check(G7, 'تغيير القارئ من الإعدادات', async () => { await p.click('#btnSettings'); await p.selectOption('#reciter', 'Husary_128kbps'); await p.click('#closeSettings'); await ev(() => document.getElementById('pPlay').click()); await wait(900); const r = await ev(() => document.querySelector('.pl-info span').textContent); await p.click('#player button[data-c=st]'); return assert(r.includes('الحصري'), r); });
+  await check(G7, 'القارئ أحمد ديبان موجود في الإعدادات', async () => { await p.click('#btnSettings'); await wait(200); const r = await ev(() => { const o = [...document.querySelectorAll('#reciter option')].find(x => x.value === 'Dayban_Hafs_96kbps'); return o ? o.textContent.trim() : null; }); await p.click('#closeSettings'); return assert(r === 'أحمد ديبان', String(r)); });
+  await check(G7, 'الاستماع بصوت أحمد ديبان من خادم التطبيق', async () => { const seen = []; const on = rq => { if (/lawh-audio\.pages\.dev/.test(rq.url())) seen.push(rq.url()); }; p.on('request', on); try { await ev(() => localStorage.setItem('q.reciter', '"Dayban_Hafs_96kbps"')); await p.reload(); await go('#/s/112/1', 900); await ev(() => localStorage.setItem('q.mode', '"text"')); await p.reload(); await go('#/s/112/1', 900); await p.click('#a2'); await p.click('#ayahBar button[data-c=l]'); await wait(1200); await p.click('#player button[data-c=st]'); } finally { p.off('request', on); await ev(() => { localStorage.setItem('q.reciter', '"Husary_128kbps"'); localStorage.setItem('q.mode', '"pages"'); }); await p.reload(); await wait(600); } return assert(seen.some(u => /^https:\/\/lawh-audio\.pages\.dev\/Dayban_Hafs_96kbps\/\d{6}\.mp3/.test(u)), seen.join(',') || 'no request'); });
   await check(G7, 'الاستماع من شريط الآية في عرض النص', async () => { await ev(() => localStorage.setItem('q.mode', '"text"')); await p.reload(); await go('#/s/112/1', 900); await p.click('#a2'); await p.click('#ayahBar button[data-c=l]'); await wait(1200); const ok = await ev(() => !!document.querySelector('.ayah.playing')); await p.click('#player button[data-c=st]'); await ev(() => localStorage.setItem('q.mode', '"pages"')); await p.reload(); await wait(600); return ok; });
 
   // ---------- العلامات والختمة ----------
@@ -4279,7 +4281,7 @@ async function fresh(ctx, vp) {
     return assert(t && t.trim() === 'Skip all', String(t)); });
   await check(G26, 'C26c1: سؤال الاستماع لما الصوت يفشل (بلا إنترنت والآية غير محفوظة) بيفتح التسميع بنفسه من غير «أكمل دون استماع»', async () => {
     const { c } = await hzPlan({ from: '108:1', top: { dj: [30] } });
-    await p.route('**/everyayah.com/**', r => r.abort());   // a later page route wins over fresh()'s beep stub
+    await p.route(/everyayah\.com|lawh-audio\.pages\.dev/, r => r.abort());   // a later page route wins over fresh()'s beep stub
     const openDg = async () => { if (!(await ev(() => !!document.querySelector('.hz-mnu')))) { await p.click('.hz-mb'); await wait(200); } await p.click('[data-a=dgstart]'); await wait(1200); };
     await openDg();
     await ev(() => { const q = JSON.parse(localStorage.getItem('q.hzProg')); q.dg.plan = [[{ t: 'place', j: 30, k: '2:5', kind: 'listen' }]]; q.dg.si = 0; q.dg.qi = 0; q.dg.ans = []; localStorage.setItem('q.hzProg', JSON.stringify(q)); });

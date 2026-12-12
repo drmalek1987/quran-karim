@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 String url = req.getUrl().toString();
-                if (url.startsWith(AudioCache.PREFIX)) return audio.serve(url);
+                if (AudioCache.prefixOf(url) != null) return audio.serve(url);
                 // Tafsir and other books are stored Brotli-compressed in the APK (tools/brotli_books.py).
                 if (url.startsWith(EdStore.ASSET + "books/") && url.endsWith(".js")) {
                     try {

@@ -28,9 +28,9 @@
   --gold-soft: #f7f0da;
   --hl: #f3ecc8;
   --grad: linear-gradient(135deg, #122540 0%, #1e3a5f 55%, #2b5283 100%);
-  --shadow: 0 1px 2px rgba(15, 45, 35, .05), 0 6px 20px rgba(15, 45, 35, .07);
-  --lift-rgb: 30 58 95; --bar-rgb: 8 50 38;   /* colour of the lifted buttons' and the top bar's shadow; dark mode makes it neutral */
-  --shadow-lg: 0 10px 40px rgba(10, 40, 30, .22);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 6px 20px rgba(0, 0, 0, .07);
+  --lift-rgb: 0 0 0; --bar-rgb: 0 0 0;   /* colour of the lifted buttons' and the top bar's shadow; both neutral (2026-12-12: a green glow under the navy bar was a leftover of the old green theme) */
+  --shadow-lg: 0 10px 40px rgba(0, 0, 0, .22);
   --quran-size: 28px;
   /* 8-point star lattice drawn faintly over the green surfaces */
   --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.09'%3E%3Crect x='12' y='12' width='20' height='20'/%3E%3Crect x='12' y='12' width='20' height='20' transform='rotate(45 22 22)'/%3E%3C/g%3E%3C/svg%3E");
@@ -105,7 +105,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 16px 48px; }
 .hero {
   position: relative; display: flex; align-items: center; gap: 14px; width: 100%; text-align: start; margin: 0 0 14px;
   padding: 18px; border: 0; border-radius: 22px; cursor: pointer; color: #fff; overflow: hidden;
-  background: var(--pattern), var(--grad); box-shadow: 0 10px 28px rgba(12, 80, 60, .3);
+  background: var(--pattern), var(--grad); box-shadow: 0 10px 28px rgba(0, 0, 0, .2);
 }
 .hero::after { content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%; inset-inline-end: -60px; top: -70px;
   background: radial-gradient(circle, rgba(255, 220, 140, .35), transparent 70%); pointer-events: none; }
@@ -143,7 +143,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 16px 48px; }
 
 .surah-head {
   position: relative; text-align: center; margin: 4px 0 16px; padding: 16px 12px 12px; color: #fff;
-  border-radius: 22px; background: var(--pattern), var(--grad); box-shadow: 0 10px 28px rgba(12, 80, 60, .25);
+  border-radius: 22px; background: var(--pattern), var(--grad); box-shadow: 0 10px 28px rgba(0, 0, 0, .18);
   font-family: "Amiri Quran", serif; font-size: 28px;
 }
 .surah-head small { display: block; font-family: "Cairo", sans-serif; font-size: 13px; opacity: .85; }
@@ -258,7 +258,7 @@ mark { background: #ffe14d; color: #1d1a14; border-radius: 4px; padding: 0 1px; 
 .tile { flex: 1; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 18px; text-align: start;
   border: 0; background: var(--card); box-shadow: var(--shadow); cursor: pointer; font-size: 14px; font-weight: 600; line-height: 1.4; }
 .tile-ic { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; color: #fff; }
-.tile-ic.sun { background: linear-gradient(135deg, #ffcf6b, #f39b2e); box-shadow: 0 6px 14px rgba(243, 155, 46, .35); }
+.tile-ic.sun { background: linear-gradient(135deg, #ffcf6b, #f39b2e); box-shadow: 0 6px 14px rgba(0, 0, 0, .18); }
 .tile-ic.qib { background: linear-gradient(135deg, #5b8fd6, #1e3a5f); box-shadow: 0 6px 14px rgb(var(--lift-rgb) / .35); }
 
 /* azkar */
@@ -301,7 +301,7 @@ mark { background: #ffe14d; color: #1d1a14; border-radius: 4px; padding: 0 1px; 
   background: var(--card); border: 4px solid var(--accent); box-sizing: border-box; }
 .q-needle .kaaba { position: absolute; top: -6px; left: 50%; transform: translate(-50%, -100%); font-size: 30px; }
 .q-top { position: absolute; top: -16px; left: 50%; margin-left: -9px; border: 9px solid transparent; border-top: 14px solid var(--gold); }
-.compass.aligned .dial { box-shadow: 0 0 0 8px rgba(35, 160, 121, .25), inset 0 0 0 8px var(--soft), inset 0 0 0 9.5px var(--accent); }
+.compass.aligned .dial { outline: 8px solid rgba(35, 160, 121, .25); box-shadow: inset 0 0 0 8px var(--soft), inset 0 0 0 9.5px var(--accent); }   /* aligned = green ring (an outline, not a glow) */
 .compass.aligned .q-top { border-top-color: var(--accent); }
 .q-angle { font-size: 15px; font-weight: 600; margin: 24px 0 4px; }
 .q-hint { min-height: 1.4em; font-size: 16px; color: var(--text); }
@@ -341,8 +341,7 @@ body.has-bar main { padding-bottom: 190px; }
 .curl-bshade { background: linear-gradient(to right, rgba(0,0,0,.3), rgba(255,255,255,.45) 14px, rgba(255,255,255,.12) 60px, rgba(0,0,0,0) 140px, rgba(0,0,0,.08) 600px); }
 
 /* ayah screen: tafsir, i'rab, word meanings */
-.ay-head { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 16px 16px 14px; position: relative; overflow: hidden; }
-.ay-head::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--grad); }
+.ay-head { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 16px 16px 14px; position: relative; overflow: hidden; }
 .ay-text { font-family: "Amiri Quran", serif; font-size: calc(var(--quran-size) * .9); line-height: 2.1; text-align: center; }
 .ay-nav { display: flex; gap: 6px; margin-top: 10px; }
 .ay-nav button { flex: 1; padding: 9px 4px; border-radius: 12px; border: 0; background: var(--soft); color: var(--accent); cursor: pointer; font-size: 13px; font-weight: 600; }
@@ -450,7 +449,7 @@ body.reading .quran, body.reading .basmala, body.reading .page-info { color: var
 .tj-why { color: var(--muted); font-size: 14px; line-height: 1.8; margin: 2px 0 0; }
 .learn-link { display: block; text-align: center; margin: 12px 0; padding: 12px; border-radius: 16px; background: var(--soft); color: var(--accent);
   font-weight: 700; text-decoration: none; }
-.learn-hero { padding: 20px; border-radius: 22px; color: #fff; background: var(--pattern), var(--grad); box-shadow: 0 10px 28px rgba(12, 80, 60, .25); margin-bottom: 14px; }
+.learn-hero { padding: 20px; border-radius: 22px; color: #fff; background: var(--pattern), var(--grad); box-shadow: 0 10px 28px rgba(0, 0, 0, .18); margin-bottom: 14px; }
 .learn-hero b { display: block; font-size: 22px; }
 .learn-hero span { font-size: 13.5px; opacity: .9; }
 .learn-card { display: block; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 10px; line-height: 1.9; font-size: 15.5px; }
@@ -473,8 +472,8 @@ body.reading .quran, body.reading .basmala, body.reading .page-info { color: var
 .terms { display: flex; flex-direction: column; gap: 4px; }
 .terms > div { display: flex; gap: 10px; font-size: 14.5px; }
 .terms b { min-width: 74px; color: var(--accent); }
-.tile-ic.tjw { background: linear-gradient(135deg, #b48cf2, #6741d9); box-shadow: 0 6px 14px rgba(103, 65, 217, .3); }
-.tile-ic.qra { background: linear-gradient(135deg, #f7c873, #b48a33); box-shadow: 0 6px 14px rgba(180, 138, 51, .3); }
+.tile-ic.tjw { background: linear-gradient(135deg, #b48cf2, #6741d9); box-shadow: 0 6px 14px rgba(0, 0, 0, .18); }
+.tile-ic.qra { background: linear-gradient(135deg, #f7c873, #b48a33); box-shadow: 0 6px 14px rgba(0, 0, 0, .18); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; }
 .ay-tabs { overflow-x: auto; scrollbar-width: none; }
 .ay-tabs::-webkit-scrollbar { display: none; }
@@ -1737,7 +1736,7 @@ button.hz-prog .hz-pb > i { display: block; block-size: 100%; background: var(--
 body.has-bar .rd-mic, body.has-bar .rd-test { display: none; }
 
 /* ===== C18 (Q4): the first home card takes the «متابعة القراءة» hero look (same .hero gradient, round button) ===== */
-.hero.hero-card { padding: 18px; border-radius: 22px; margin: 0 0 14px; background: var(--pattern), var(--grad); box-shadow: 0 10px 28px rgba(12, 80, 60, .3); color: var(--accent-ink); }
+.hero.hero-card { padding: 18px; border-radius: 22px; margin: 0 0 14px; background: var(--pattern), var(--grad); box-shadow: 0 10px 28px rgba(0, 0, 0, .2); color: var(--accent-ink); }
 .hero-card > * { position: relative; }
 .hero-card .kc-txt small, .hero-card .hzr-t span { color: var(--accent-ink); opacity: .9; }
 .hero-card.hz-hc .kc-txt small:first-child { color: var(--accent-ink); font-weight: 700; }   /* beats .hz-hc .kc-txt small:first-child (accent) */

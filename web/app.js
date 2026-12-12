@@ -2347,7 +2347,7 @@
   }
 
   // ---------- التلاوة الصوتية ----------
-  // Ayah-by-ayah recordings from everyayah.com. In the app, MainActivity serves these URLs from its own copy once an ayah
+  // Ayah-by-ayah recordings from everyayah.com, plus the Lawh-hosted recording of Sheikh Ahmed Dayban (optional 3rd element = audio base URL). In the app, MainActivity serves these URLs from its own copy once an ayah
   // has been heard (or the surah saved), so listening works offline afterwards; the fetched blob is what gets played.
   var RECITERS = [
     ["Alafasy_128kbps", "مشاري راشد العفاسي"], ["Husary_128kbps", "محمود خليل الحصري"], ["Husary_Muallim_128kbps", "الحصري (المصحف المعلم)"],
@@ -2357,11 +2357,13 @@
     ["Abdurrahmaan_As-Sudais_192kbps", "عبد الرحمن السديس"], ["Saood_ash-Shuraym_128kbps", "سعود الشريم"], ["MaherAlMuaiqly128kbps", "ماهر المعيقلي"],
     ["Ghamadi_40kbps", "سعد الغامدي"], ["Yasser_Ad-Dussary_128kbps", "ياسر الدوسري"], ["Abu_Bakr_Ash-Shaatree_128kbps", "أبو بكر الشاطري"],
     ["Hudhaify_128kbps", "علي الحذيفي"], ["Nasser_Alqatami_128kbps", "ناصر القطامي"], ["Muhammad_Ayyoub_128kbps", "محمد أيوب"],
-    ["Muhammad_Jibreel_128kbps", "محمد جبريل"]
+    ["Muhammad_Jibreel_128kbps", "محمد جبريل"],
+    ["Dayban_Hafs_96kbps", "أحمد ديبان", "https://lawh-audio.pages.dev/"]
   ];
   var reciter = load("reciter", RECITERS[0][0]);
   if (!RECITERS.some(function (r) { return r[0] === reciter; })) reciter = RECITERS[0][0];
   function reciterName() { for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i][0] === reciter) return RECITERS[i][1]; return ""; }
+  function audioBase(id) { for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i][0] === id && RECITERS[i][2]) return RECITERS[i][2]; return "https://everyayah.com/data/"; }
   function firstAyahOfPage(n) {
     for (var s = 1; s <= 114; s++) for (var a = 1; a <= Q.s[s - 1][3]; a++) if (Q.p[s - 1][a - 1] >= n) return Q.p[s - 1][a - 1] === n ? [s, a] : null;
     return null;
@@ -2375,7 +2377,7 @@
     // Recitation speed, 0.25x to 4x (pitch kept).
     var RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4], rate = load("rate", 1), ratesOpen = false;
     function setRate() { audio.defaultPlaybackRate = rate; audio.playbackRate = rate; }
-    function url(s, a) { return "https://everyayah.com/data/" + reciter + "/" + pad(s) + pad(a) + ".mp3"; }
+    function url(s, a) { return audioBase(reciter) + reciter + "/" + pad(s) + pad(a) + ".mp3"; }
     // In the app the fetch is answered from the saved copy (or downloads and saves it); in a browser the URL plays directly.
     function get(s, a) {
       var u = url(s, a);
@@ -2517,7 +2519,7 @@
       function one() {
         if (d.stop || d.i >= L.length) return;
         var x = L[d.i++];
-        fetch("https://everyayah.com/data/" + rec + "/" + pad(x[0]) + pad(x[1]) + ".mp3").then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function () { d.done++; }, function () { d.failed++; })
+        fetch(audioBase(rec) + rec + "/" + pad(x[0]) + pad(x[1]) + ".mp3").then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function () { d.done++; }, function () { d.failed++; })
           .then(function () {
             if (d.done + d.failed >= d.n && !d.end) {
               d.end = true;
