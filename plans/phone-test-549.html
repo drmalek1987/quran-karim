@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تجربة الموبايل 5.49: القرّاء الثلاثة</title>
+<style>
+body{font-family:"Segoe UI",Tahoma,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;line-height:1.75;color:#1b1b1b;background:#fafaf7}
+h1{font-size:1.45em}h2{border-bottom:1px solid #ccc;padding-bottom:4px;margin-top:30px;font-size:1.2em}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.93em}th,td{border:1px solid #ccc;padding:6px 8px;vertical-align:top}
+th{background:#eee}.ok{color:#0a6b2e;font-weight:600}.no{color:#a11;font-weight:600}.na{color:#8a5a00;font-weight:600}
+.box{border:1px solid #bbb;border-radius:6px;padding:10px 14px;background:#fff;margin:12px 0}code{direction:ltr;unicode-bidi:embed;background:#eee;padding:0 3px}
+</style></head><body>
+<h1>تجربة الموبايل لإصدار 5.49: ديبان، والحصري (الإذاعة المصرية)، وعلي جابر</h1>
+<p>14 ديسمبر 2026، الموبايل bee81250. التجربة اتعملت على نسخة <code>-lattest</code> (هي 5.49 ومعاها WebView debugging بس)، والتحكم كان بـ CDP من غير ولا adb tap.
+وبعد التجربة رجّعت النسخة الرسمية <code>quran-karim-v5.49.apk</code> (md5 a0e15f46، والإصدار 97/5.49).</p>
+
+<div class="box"><b>الخلاصة: التجربة ناقصة. الموبايل كان من غير إنترنت طول التجربة.</b><br>
+الـ Wi-Fi مقفول (<code>wifi_on=0</code>)، والـ mobile data مقفولة (<code>mobile_data=0</code>)، والنظام بيقول «Active default network: none». فأي آية مش محفوظة على الموبايل كانت بتفشل بعد حوالي 4.2 ثانية.
+كل اللي اتحفظ قبل كده اشتغل كويس: الصوت شغّال، والتلوين ماشي مع الصوت، والتشغيل offline من الكاش شغّال.
+بس الحصري (الإذاعة) وعلي جابر ما كانش محفوظ لهم غير 1:1، فمعظم بنودهم ما اتجربتش.<br>
+<b>المطلوب منك:</b> تفتح الـ Wi-Fi على الموبايل، وأنا أعيد التشغيل (السكريبت جاهز: <code>tools/qa/phone549/phone549.js</code>).</div>
+
+<h2>1) الأمان والرجوع لنفس الحالة</h2>
+<table><tr><th>البند</th><th>النتيجة</th></tr>
+<tr><td>adb tap / input</td><td class="ok">ما اتستخدمش خالص</td></tr>
+<tr><td>mCallState والـ focus والإشعارات قبل كل خطوة</td><td class="ok">اتفحصوا كل مرة، ومفيش ولا مرة وقفت</td></tr>
+<tr><td>وضع الطيران</td><td class="ok">كان 0 في الأول، واتفتح في خطوة الـ offline بس، ورجع 0 في الآخر (اتأكدت بنفسي)</td></tr>
+<tr><td>مكان القراءة والإعدادات</td><td class="ok">رجّعت الـ localStorage كله، والفرق [] (<code>q.lastPage.kfgqpc</code>=3، <code>q.last</code>=[2,3]، والقارئ الحصري الإذاعة)</td></tr>
+<tr><td>صوت الوسائط</td><td class="na">نزل لـ 30 وقت التجربة ورجع 65</td></tr>
+<tr><td>النسخة المتثبتة دلوقتي</td><td class="ok">5.49 الرسمية (97)، والتطبيق مفتوح في المقدمة</td></tr>
+</table>
+
+<h2>2) التشغيل وإن الآية المتلونة ماشية مع الصوت</h2>
+<p>الطريقة: كل 250 ms تقريبًا بقارن الآية اللي عليها اللون بالآية اللي الـ player شغّالها. «mismatches» معناها عدد المرات اللي ما اتطابقوش فيها.</p>
+<table><tr><th>البند</th><th>ديبان</th><th>الحصري (الإذاعة)</th><th>علي جابر</th></tr>
+<tr><td>الفاتحة 1:1</td><td class="ok">شغّال، 56 عينة، 0 mismatches، وانتقل لـ 1:2</td><td class="ok">شغّال، 56 عينة، 0 mismatches، وانتقل لـ 1:2</td><td class="ok">شغّال، 56 عينة، 0 mismatches، وانتقل لـ 1:2</td></tr>
+<tr><td>البقرة 2:255</td><td class="ok">شغّال، 64 عينة، 0 mismatches، وزرار «التالية» نقل التلوين لـ 2:256</td><td class="na">ما اتجربش (مش محفوظ، ومفيش نت)</td><td class="na">ما اتجربش (مش محفوظ، ومفيش نت)</td></tr>
+<tr><td>آخر آية: 112:4 ← البسملة ← 113:1</td><td class="ok">شغّال: البسملة بصوت ديبان، وبعدين 113:1 لحد 113:4، و0 mismatches</td><td class="na">ما اتجربش (مفيش نت)</td><td class="na">ما اتجربش (مفيش نت)</td></tr>
+</table>
+<p>ملحوظة: السكريبت حط علامة FAIL على بند 1:1 عند القرّاء الثلاثة، لأنه كان طالب 3 انتقالات في 14 ثانية، وآيات الفاتحة أطول من كده. البند نفسه ناجح: 0 mismatches والتلوين اتنقل. هعدّل الشرط ده في الإعادة.</p>
+
+<h2>3) أول صوت بعد الضغط (ms)</h2>
+<p>من لحظة الضغط على «استماع» لحد ما الـ audio يبدأ يشتغل (event <code>playing</code>)، والقياس من جوه الصفحة.</p>
+<table><tr><th>الحالة</th><th>ديبان</th><th>الحصري (الإذاعة)</th><th>علي جابر</th></tr>
+<tr><td>من الكاش (online)</td><td>1:1 = 121، و2:255 = 42، و112:4 = 46</td><td>1:1 = 35</td><td>1:1 = 32</td></tr>
+<tr><td>offline (وضع الطيران)</td><td>112:1 = 36، و112:2 = 28، و112:3 = 22</td><td>112:1 = 26 (البسملة المحفوظة بس)</td><td>112:1 = 29 (البسملة المحفوظة بس)</td></tr>
+<tr><td>أول مرة من النت (cold)</td><td colspan="3" class="na">ما اتقاسش: مفيش نت (الطلب بيفشل بعد ~4,225 ms)</td></tr>
+</table>
+<p>الخلاصة لحد دلوقتي: من الكاش أول صوت بيطلع في 22–46 ms، وأول تشغيل في الجلسة كان 121 ms. يعني الكاش مش بيأخّر حاجة.</p>
+
+<h2>4) الحفظ للاستماع offline (FUN-AUDIO-PLAYER-05)</h2>
+<table><tr><th>البند</th><th>ديبان</th><th>الحصري (الإذاعة)</th><th>علي جابر</th></tr>
+<tr><td>حفظ سورة الإخلاص من التطبيق</td><td class="ok">«٥ من ٥ اكتمل» في 106 ms (كانت محفوظة قبل كده، فده مش تحميل جديد)</td><td class="no">«١ من ٥، فشل ٢»: مفيش نت</td><td class="no">«١ من ٥، فشل ٢»: مفيش نت</td></tr>
+<tr><td>تشغيلها في وضع الطيران</td><td class="ok">112:1 و112:2 و112:3 اشتغلوا من الكاش</td><td class="na">البسملة بس (هي اللي كانت محفوظة)</td><td class="na">البسملة بس (هي اللي كانت محفوظة)</td></tr>
+</table>
+<p>ملحوظة: <code>navigator.onLine</code> فضل true حتى وفي وضع الطيران، فما ينفعش نعتمد عليه. الدليل إن التشغيل كان offline إن الـ fetch خد 5–9 ms من الكاش.</p>
+
+<h2>5) أحجام الملفات</h2>
+<table><tr><th>القارئ</th><th>البسملة 001001</th><th>الإخلاص 112:1–4</th><th>متوسط الآية</th><th>المصدر</th></tr>
+<tr><td>ديبان (96 kbps mono)</td><td>54,531</td><td>159,380 (36,389 / 28,901 / 36,389 / 57,701)</td><td>39,845</td><td>كاش الموبايل، ومطابق بالبايت لملفات السيرفر</td></tr>
+<tr><td>الحصري الإذاعة (96 kbps mono)</td><td>41,030</td><td>193,504 (52,840 / 32,392 / 47,368 / 60,904)</td><td>48,376</td><td>الملفات المحلية على الكمبيوتر (هي نفسها المرفوعة)، ورقم البسملة اتأكد من كاش الموبايل</td></tr>
+<tr><td>علي جابر (64 kbps)</td><td>105,953</td><td>112,848 (25,704 / 22,361 / 27,585 / 37,198)</td><td>28,212</td><td>HEAD على everyayah، ورقم البسملة اتأكد من كاش الموبايل</td></tr>
+</table>
+<p>كل البايتات اللي في الكاش مطابقة لأحجام السيرفر بالظبط، يعني AudioCache بيخزّن الملف كامل من غير أي تعديل.</p>
+
+<h2>6) الخطوة الجاية</h2>
+<ol>
+<li>تفتح Wi-Fi على الموبايل. أنا مش هغيّر إعدادات الموبايل بنفسي.</li>
+<li>أثبّت <code>-lattest</code> تاني، وأشغّل phone549.js بعد التعديلين: شرط 1:1 يبقى انتقال واحد، وآيات الـ cold تبقى آيات أكيد مش محفوظة.</li>
+<li>بعد كده أرجّع النسخة الرسمية ومكان القراءة، وأحدّث التقرير ده.</li>
+</ol>
+<p>الملفات: <code>tools/qa/phone549/</code> (phone549.js، وphone549-results.json، وrun-output.log، وls-snapshot-549.json).</p>
+</body></html>
