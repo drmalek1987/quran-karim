@@ -1,0 +1,388 @@
+{
+ "A": {
+  "label": "A",
+  "runs": [
+   {
+    "reciter": "Dayban_Hafs_96kbps",
+    "S": 67,
+    "clickToBasmalaPlaying": 89,
+    "gap2": 2431,
+    "gap3": 22,
+    "hash": "#/s/67/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4565
+     },
+     {
+      "n": "ended",
+      "t": 9201
+     },
+     {
+      "n": "playing",
+      "t": 11632
+     },
+     {
+      "n": "ended",
+      "t": 19455
+     },
+     {
+      "n": "playing",
+      "t": 19477
+     }
+    ]
+   },
+   {
+    "reciter": "Dayban_Hafs_96kbps",
+    "S": 68,
+    "clickToBasmalaPlaying": 21,
+    "gap2": 775,
+    "gap3": 18,
+    "hash": "#/s/68/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4661
+     },
+     {
+      "n": "ended",
+      "t": 9331
+     },
+     {
+      "n": "playing",
+      "t": 10106
+     },
+     {
+      "n": "ended",
+      "t": 17213
+     },
+     {
+      "n": "playing",
+      "t": 17231
+     }
+    ]
+   },
+   {
+    "reciter": "Husary_Radio_Hafs_96kbps",
+    "S": 69,
+    "clickToBasmalaPlaying": 27,
+    "gap2": 621,
+    "gap3": 27,
+    "hash": "#/s/69/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4643
+     },
+     {
+      "n": "ended",
+      "t": 8184
+     },
+     {
+      "n": "playing",
+      "t": 8805
+     },
+     {
+      "n": "ended",
+      "t": 14146
+     },
+     {
+      "n": "playing",
+      "t": 14173
+     }
+    ]
+   },
+   {
+    "reciter": "Husary_Radio_Hafs_96kbps",
+    "S": 70,
+    "clickToBasmalaPlaying": 43,
+    "gap2": 966,
+    "gap3": 25,
+    "hash": "#/s/70/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4714
+     },
+     {
+      "n": "ended",
+      "t": 8260
+     },
+     {
+      "n": "playing",
+      "t": 9226
+     },
+     {
+      "n": "ended",
+      "t": 16901
+     },
+     {
+      "n": "playing",
+      "t": 16926
+     }
+    ]
+   },
+   {
+    "reciter": "Ali_Jaber_64kbps",
+    "S": 71,
+    "clickToBasmalaPlaying": 26,
+    "gap2": 917,
+    "gap3": 20,
+    "hash": "#/s/71/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4664
+     },
+     {
+      "n": "ended",
+      "t": 18149
+     },
+     {
+      "n": "playing",
+      "t": 19066
+     },
+     {
+      "n": "ended",
+      "t": 31903
+     },
+     {
+      "n": "playing",
+      "t": 31923
+     }
+    ]
+   },
+   {
+    "reciter": "Ali_Jaber_64kbps",
+    "S": 72,
+    "clickToBasmalaPlaying": 28,
+    "gap2": 900,
+    "gap3": 25,
+    "hash": "#/s/72/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4677
+     },
+     {
+      "n": "ended",
+      "t": 18145
+     },
+     {
+      "n": "playing",
+      "t": 19045
+     },
+     {
+      "n": "ended",
+      "t": 31866
+     },
+     {
+      "n": "playing",
+      "t": 31891
+     }
+    ]
+   }
+  ],
+  "rate": "1",
+  "repeat": "1",
+  "version": "5.49 (97)",
+  "restore": {
+   "diff": [],
+   "hash": "#/"
+  },
+  "airplane": "0"
+ },
+ "B": {
+  "label": "B",
+  "runs": [
+   {
+    "reciter": "Dayban_Hafs_96kbps",
+    "S": 61,
+    "clickToBasmalaPlaying": 20,
+    "gap2": 41,
+    "gap3": 23,
+    "hash": "#/s/61/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4687
+     },
+     {
+      "n": "ended",
+      "t": 9373
+     },
+     {
+      "n": "playing",
+      "t": 9414
+     },
+     {
+      "n": "ended",
+      "t": 18293
+     },
+     {
+      "n": "playing",
+      "t": 18316
+     }
+    ]
+   },
+   {
+    "reciter": "Dayban_Hafs_96kbps",
+    "S": 62,
+    "clickToBasmalaPlaying": 30,
+    "gap2": 27,
+    "gap3": 33,
+    "hash": "#/s/62/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4652
+     },
+     {
+      "n": "ended",
+      "t": 9316
+     },
+     {
+      "n": "playing",
+      "t": 9343
+     },
+     {
+      "n": "ended",
+      "t": 19849
+     },
+     {
+      "n": "playing",
+      "t": 19882
+     }
+    ]
+   },
+   {
+    "reciter": "Husary_Radio_Hafs_96kbps",
+    "S": 63,
+    "clickToBasmalaPlaying": 29,
+    "gap2": 23,
+    "gap3": 29,
+    "hash": "#/s/63/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4657
+     },
+     {
+      "n": "ended",
+      "t": 8206
+     },
+     {
+      "n": "playing",
+      "t": 8229
+     },
+     {
+      "n": "ended",
+      "t": 37366
+     },
+     {
+      "n": "playing",
+      "t": 37395
+     }
+    ]
+   },
+   {
+    "reciter": "Husary_Radio_Hafs_96kbps",
+    "S": 64,
+    "clickToBasmalaPlaying": 29,
+    "gap2": 26,
+    "gap3": 48,
+    "hash": "#/s/64/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4673
+     },
+     {
+      "n": "ended",
+      "t": 8216
+     },
+     {
+      "n": "playing",
+      "t": 8242
+     },
+     {
+      "n": "ended",
+      "t": 23696
+     },
+     {
+      "n": "playing",
+      "t": 23744
+     }
+    ]
+   },
+   {
+    "reciter": "Ali_Jaber_64kbps",
+    "S": 65,
+    "clickToBasmalaPlaying": 24,
+    "gap2": 23,
+    "gap3": 25,
+    "hash": "#/s/65/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4648
+     },
+     {
+      "n": "ended",
+      "t": 18124
+     },
+     {
+      "n": "playing",
+      "t": 18147
+     },
+     {
+      "n": "ended",
+      "t": 66046
+     },
+     {
+      "n": "playing",
+      "t": 66071
+     }
+    ]
+   },
+   {
+    "reciter": "Ali_Jaber_64kbps",
+    "S": 66,
+    "clickToBasmalaPlaying": 34,
+    "gap2": 28,
+    "gap3": 23,
+    "hash": "#/s/66/1",
+    "evs": [
+     {
+      "n": "playing",
+      "t": 4646
+     },
+     {
+      "n": "ended",
+      "t": 18112
+     },
+     {
+      "n": "playing",
+      "t": 18140
+     },
+     {
+      "n": "ended",
+      "t": 33111
+     },
+     {
+      "n": "playing",
+      "t": 33134
+     }
+    ]
+   }
+  ],
+  "rate": "1",
+  "repeat": "1",
+  "version": "5.49 (97)",
+  "restore": {
+   "diff": [],
+   "hash": "#/"
+  },
+  "airplane": "0"
+ }
+}
