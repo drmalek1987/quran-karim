@@ -159,7 +159,7 @@ class AppBridge {
             public void run() {
                 stopAdhan();
                 if (voice == null || !voice.matches("[a-z0-9_]+")) return;
-                int raw = activity.getResources().getIdentifier("adhan_" + voice, "raw", activity.getPackageName());
+                int raw = Alarms.adhanRaw(activity, voice);
                 if (raw == 0) return;
                 adhanPlayer = android.media.MediaPlayer.create(activity, raw);
                 if (adhanPlayer != null) adhanPlayer.start();

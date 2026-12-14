@@ -250,13 +250,14 @@ async function fresh(ctx, vp) {
   if (ED === 'harmain') await check(G10, 'إيقاف ألوان التجويد على الصفحات', async () => { await swSet('tjSet', 'off'); const a = await ev(() => getComputedStyle(document.querySelector('.tjo')).display); await swSet('tjSet', 'on'); return assert(a === 'none', a); });
   await check(G10, 'الإعدادات تفضل محفوظة بعد إعادة الفتح', async () => { await ev(() => { document.querySelector('#pageBg button[data-v="#f4ecd8"]').click(); document.querySelector('#flip button[data-v=off]').click(); }); await p.reload(); await wait(700); const r = await ev(() => [document.documentElement.style.getPropertyValue('--pbg'), document.querySelector('#flip button.on').dataset.v]); await ev(() => { document.querySelector('#pageBg button[data-v="#fbf7ee"]').click(); document.querySelector('#flip button[data-v=curl]').click(); }); return assert(r[0] === '#f4ecd8' && r[1] === 'off', r.join()); });
   await check(G10, 'تغيير الطبعة يفتح نفس الآية في الطبعة التانية ويرجع', async () => {
-    const other = ED === 'harmain' ? 'kfgqpc' : 'harmain';
+    // the Play build has no Haramain button (NO_HARMAIN): switch to another edition there
+    const other = ED === 'harmain' ? 'kfgqpc' : await ev(() => !!document.querySelector('#mode button[data-v=harmain]')) ? 'harmain' : ED === 'kfgqpc' ? 'kfold' : 'kfgqpc';
     const p0 = await ev(() => QURAN.p[1][254]); await go('#/p/' + p0, 900);
     await p.click('#btnSettings'); await p.click('#mode button[data-v=' + other + ']'); await wait(900);
     const r1 = await ev(() => [location.hash, QURAN.p[1][254], document.getElementById('pg').src, document.querySelector('#mode .on').dataset.v]);
     await p.click('#btnSettings'); await p.click('#mode button[data-v=' + ED + ']'); await wait(900); await ev(() => { if (!document.getElementById('settings').hidden) document.getElementById('closeSettings').click(); }); await wait(1200);
     const r2 = await ev(() => [location.hash, document.getElementById('pg').naturalWidth > 0]);
-    return assert(/^#\/p\/\d+$/.test(r1[0]) && Math.abs(+r1[0].slice(4) - r1[1]) <= 1 && r1[2].includes(other === 'kfgqpc' ? 'editions/kfgqpc' : '/pages/') && r1[3] === other && r2[0] === '#/p/' + p0 && r2[1], JSON.stringify([p0, r1, r2]));
+    return assert(/^#\/p\/\d+$/.test(r1[0]) && Math.abs(+r1[0].slice(4) - r1[1]) <= 1 && r1[2].includes(other === 'harmain' ? '/pages/' : 'editions/' + other) && r1[3] === other && r2[0] === '#/p/' + p0 && r2[1], JSON.stringify([p0, r1, r2]));
   });
   await check(G10, 'شاشة الإعدادات تتقفل بزر تم', async () => { await p.click('#btnSettings'); const o = await ev(() => !document.getElementById('settings').hidden); await p.click('#closeSettings'); return o && await ev(() => document.getElementById('settings').hidden); });
   await check(G10, 'رسالة تحديث WebView ما بتظهرش على جهاز حديث', () => ev(() => ![...document.querySelectorAll('.toast')].some(t => t.textContent.includes('WebView'))));

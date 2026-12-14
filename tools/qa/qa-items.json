@@ -4634,6 +4634,34 @@
    "how": "manual",
    "ui_group": null,
    "device": "any"
+  },
+  {
+   "id": "FUN-PRAYER-ALARMS-04",
+   "char": "FUN",
+   "feature": "prayer.alarms",
+   "title_ar": "نسخة Play (com.lawh.quran): معاينة المؤذن تُسمع، وتنبيه الأذان بصوت المؤذن المختار",
+   "steps_ar": [
+    "على المحاكي ثبّت نسخة PLAY=1 بـ DEBUGGABLE=1 وشغّل: node tools/qa/play-emu.js (ولنسخة GitHub: PKG=com.quran.karim)."
+   ],
+   "expected_ar": "المعاينة تشغّل MediaPlayer لصوت المؤذن، والتنبيه يصل في قناة adhan_<المؤذن> وصوتها ملف res/raw/adhan_<المؤذن> لا نغمة المنبّه، و14/0.",
+   "priority": "P0",
+   "how": "manual",
+   "ui_group": null,
+   "device": "emulator"
+  },
+  {
+   "id": "PLY-BUILD-CONTENT-01",
+   "char": "PLY",
+   "feature": "prayer.alarms",
+   "title_ar": "محتوى نسخة Play: الأذان والتحرير والتنوير ودرويش موجودة، وطبعة الحرمين غير موجودة",
+   "steps_ar": [
+    "ابنِ PLAY=1، ثم شغّل QK_WEB=build/assets/web node tools/qa/play-restore.js (الكتب في build مضغوطة .br: فكّها أولًا أو استخدم نسخة مفكوكة)."
+   ],
+   "expected_ar": "flags.js: NO_BOOKS=[] و NO_ADHAN_AUDIO=false و NO_HARMAIN=true؛ 9 ملفات res/raw/adhan_*؛ التحرير والتنوير وإعراب درويش وبلاغته تفتح على 3 آيات؛ لا زر ولا ملفات للحرمين؛ الشكر في «حول التطبيق» بالعربية والإنجليزية.",
+   "priority": "P0",
+   "how": "manual",
+   "ui_group": null,
+   "device": "any"
   }
  ]
 }

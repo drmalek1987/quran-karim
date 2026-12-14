@@ -89,13 +89,21 @@ final class Alarms {
     }
 
     @SuppressWarnings("deprecation")
+    // res/raw/adhan_<voice>, or 0. Looked up by name in the resource table's own package: the Play build renames only the
+    // manifest package (com.lawh.quran), the resources stay under com.quran.karim, so getPackageName() would find nothing.
+    static int adhanRaw(Context c, String voice) {
+        if (voice == null || !voice.matches("[a-z0-9_]+")) return 0;
+        android.content.res.Resources r = c.getResources();
+        return r.getIdentifier("adhan_" + voice, "raw", r.getResourcePackageName(R.drawable.ic_notif));
+    }
+
     private static void notify(Context c, JSONObject e) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         boolean adhan = "adhan".equals(e.optString("kind"));
         // Each muezzin gets its own channel, since Android fixes a channel's sound once it exists.
         String voice = e.optString("v", "alarm");
-        int raw = adhan ? c.getResources().getIdentifier("adhan_" + voice, "raw", c.getPackageName()) : 0;
+        int raw = adhan ? adhanRaw(c, voice) : 0;
         Uri sound = raw != 0 ? Uri.parse("android.resource://" + c.getPackageName() + "/" + raw) : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         String ch = adhan ? (raw != 0 ? CH_ADHAN + "_" + voice : "silent".equals(voice) ? CH_ADHAN + "_silent" : CH_ADHAN) : CH_REM;
         if (Build.VERSION.SDK_INT >= 26) {

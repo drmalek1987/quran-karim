@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نسخة Play 5.50: رجوع الأذان والتحرير والتنوير ودرويش</title>
+<style>
+body{font-family:"Segoe UI",Tahoma,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;line-height:1.75;color:#1b1b1b;background:#fafaf7}
+h1{font-size:1.45em}h2{border-bottom:1px solid #ccc;padding-bottom:4px;margin-top:30px;font-size:1.2em}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.93em}th,td{border:1px solid #ccc;padding:6px 8px;vertical-align:top}
+th{background:#eee}.ok{color:#0a6b2e;font-weight:600}.no{color:#a11;font-weight:600}.na{color:#8a5a00;font-weight:600}
+.box{border:1px solid #bbb;border-radius:6px;padding:10px 14px;background:#fff;margin:12px 0}code{direction:ltr;unicode-bidi:embed;background:#eee;padding:0 3px}
+</style></head><body>
+<h1>نسخة Play 5.50: رجّعنا الأذان والتحرير والتنوير ودرويش (والحرمين لسه متشالة)</h1>
+<p>14 ديسمبر 2026. ده تنفيذ قرار صاحب المشروع: «رجّع الأذان لكل المؤذنين، والتحرير والتنوير، والكتاب التاني، وأي حاجة تانية كانت مستنية النشر، غير نسخة الحرمين». القرار متسجّل بنصّه في <code>store/licences-status.md</code>.</p>
+
+<div class="box"><b>الخلاصة</b>
+<ul>
+<li><code>PLAY=1</code> لوحده بقى يطلّع نسخة Play فيها الأذان (٩ مؤذنين) والتحرير والتنوير وإعراب وبلاغة درويش، ومن غير الحرمين.</li>
+<li><b>اكتشفنا bug ولقيناه قبل النشر:</b> الأذان كان هيبقى <b>ساكت</b> في نسخة Play. المعاينة مكانتش بتطلّع صوت، والتنبيه كان بيرن بنغمة المنبّه بدل صوت المؤذن. اتصلّح واتجرّب على الـ emulator. التفاصيل في رقم 3.</li>
+<li>الـ QA كله نجح على نسخة Play نفسها وعلى نسخة GitHub.</li>
+<li>جاهز: AAB لـ Play، و APK لـ GitHub، والاتنين 5.50 (versionCode 98). <b>لسه مفيش commit ولا push ولا رفع</b>.</li>
+</ul></div>
+
+<h2>1) جرد كل حاجة بتتشال أو تتخبّى من نسخة Play</h2>
+<table><tr><th>الحاجة</th><th>المكان</th><th>اتشالت ليه</th><th>دلوقتي</th></tr>
+<tr><td>أصوات الأذان (<code>res/raw/adhan_*.ogg</code>، ٩ ملفات)</td><td><code>build-win.py:95-97</code> بتنسخ <code>res</code> وتمسح الملفات</td><td>مشروع Athan-MP3 مفيهوش رخصة</td><td class="ok">رجعت</td></tr>
+<tr><td>قايمة المؤذنين</td><td><code>web/app.js</code> ADHAN_VOICES (NO_ADHAN_AUDIO): بتسيب المنبّه والصامت بس</td><td>نفس السبب</td><td class="ok">رجعت (NO_ADHAN_AUDIO=false)</td></tr>
+<tr><td>التحرير والتنوير (<code>books/tanwir</code>)</td><td><code>build-win.py:93</code> + <code>app.js</code> (BK.books يتفلتر بـ NO_BOOKS)</td><td>ابن عاشور توفي 1973</td><td class="ok">رجع</td></tr>
+<tr><td>إعراب وبلاغة درويش (<code>books/darwish</code>) + تبويبين الإعراب والبلاغة</td><td>نفس المكان + <code>app.js</code> (التبويبات بتظهر لو الكتاب موجود)</td><td>حقوق دار النشر</td><td class="ok">رجع</td></tr>
+<tr><td>credit درويش في «حول التطبيق»</td><td><code>index.html</code> <code>data-nobook="darwish"</code></td><td>بيختفي مع الكتاب</td><td class="ok">رجع، وبقى فيه الإعراب والبلاغة (عربي و EN)</td></tr>
+<tr><td>طبعة الحرمين: الصفحات و <code>tjpages</code> (طبقة التجويد) و <code>editions/harmain-w</code></td><td><code>build-win.py:91-92</code> + <code>app.js:212</code> (NO_HARMAIN: مسح EDS.harmain وكل <code>[data-ed=harmain]</code>)</td><td>صور دار مصر، ومفيش إذن مكتوب</td><td class="no">فاضلة متشالة (زي ما طلبت)</td></tr>
+<tr><td>Play In-App Updates (<code>android/src-play/PlayUpdate.java</code>، Play Core، صف التحديث)</td><td><code>build-win.py:40-56, 123, 144</code> + <code>app.js</code> isPlay()</td><td>مش حاجة متشالة، دي ميزة خاصة بـ Play</td><td class="na">زي ما هي</td></tr>
+<tr><td><code>build-aab-win.py</code></td><td>من غير أي منطق PLAY غير اسم الملف <code>-play</code></td><td>—</td><td class="na">من غير تغيير</td></tr>
+<tr><td>نصوص المتجر</td><td><code>store/listing-play.md:3-4, 44, 78</code> و <code>PLAY-UPLOAD-GUIDE.md</code></td><td>كانت بتقول «من غير أذان ولا درويش ولا ابن عاشور»</td><td class="ok">اتحدّثت (الأذان بصوت تسعة مؤذنين)</td></tr>
+<tr><td>سياسة الخصوصية و Data safety</td><td><code>store/privacy-policy.html</code> و <code>store/data-safety.md</code></td><td>مش بيذكروا المحتوى ده</td><td class="na">مش محتاجين تغيير (مفيش بيانات جديدة)</td></tr>
+</table>
+
+<h2>2) اللي اتغيّر</h2>
+<ul>
+<li><b>الـ default</b> (precedent: <code>build-win.py:86</code>): <code>PLAY_KEEP</code> بقى default بتاعه <code>adhan,tanwir,darwish</code>. مجموعة <code>keep</code> لسه هي المصدر الوحيد للملفات و <code>flags.js</code>. لو حصلت شكوى وعايزين نشيل بسرعة: <code>PLAY_KEEP=""</code> بيشيل الأربعة. والحرمين اتسابت زي ما هي.</li>
+<li><b>«حول التطبيق»</b> بالفصحى و EN: سطر لإعراب وبلاغة درويش، وسطر لـ«التحرير والتنوير» للطاهر ابن عاشور، وسطر لأصوات الأذان من مشروع Athan-MP3 (abodehq). كل سطر جوه <code>data-nobook</code> أو <code>data-noadhan</code>، فلو المحتوى بتاعه اتشال، الـ credit بيختفي معاه. (الـ hook بتاع <code>data-noadhan</code> كان موجود في <code>app.js</code> بس مكانش مستخدم.)</li>
+<li><b>الإصدار:</b> 5.50 و versionCode 98 (آخر رقم على Play 91، اللي هو 5.43)، وكاش <code>sw.js</code> بقى <code>quran-v94</code>. الإصدار ده فيه كمان commit التحميل المسبق <code>7edffb8</code> من session الحصري.</li>
+</ul>
+
+<h2>3) الـ bug: الأذان كان هيبقى ساكت في نسخة Play</h2>
+<p><b>السبب:</b> <code>Alarms.java:98</code> و <code>AppBridge.java:162</code> كانوا بيدوّروا على الملف بـ <code>getIdentifier("adhan_"+voice, "raw", getPackageName())</code>. في نسخة Play، اسم الـ package هو <code>com.lawh.quran</code>، بس جدول الـ resources جوه الـ APK فاضل <code>com.quran.karim</code>، لأن <code>--rename-manifest-package</code> بيغيّر الـ manifest بس. فالنتيجة كانت 0.
+<br><b>ليه محدش شافه قبل كده:</b> الأذان كان دايمًا متشال من نسخة Play.
+<br><b>الحل:</b> دالة واحدة <code>Alarms.adhanRaw()</code> بتسأل Android عن package الـ resources نفسه (<code>getResourcePackageName(R.drawable.ic_notif)</code>)، من غير ما نكتب الاسم بإيدينا. والـ precedent إن الـ widgets بتستخدم <code>R.layout</code> مباشرة وشغّالة في Play.</p>
+<table><tr><th>على الـ emulator (Phone_API35)، نفس الاختبار</th><th>Play من غير الحل</th><th>Play بالحل</th><th>GitHub بالحل</th></tr>
+<tr><td>معاينة المؤذن (makkah، refaat) بتشغّل MediaPlayer</td><td class="no">ساكت</td><td class="ok">شغّال</td><td class="ok">شغّال</td></tr>
+<tr><td>التنبيه بييجي كإشعار في قناة <code>adhan_refaat</code></td><td class="no">لأ، بييجي بنغمة المنبّه</td><td class="ok">آه</td><td class="ok">آه</td></tr>
+<tr><td>صوت القناة = ملف المؤذن (<code>0x7f060007 = raw/adhan_refaat</code>)</td><td class="no">—</td><td class="ok">آه</td><td class="ok">آه</td></tr>
+<tr><td>صوت التنبيه اشتغل فعلًا (player جديد، USAGE_ALARM)</td><td class="na">نغمة المنبّه</td><td class="ok">آه</td><td class="ok">آه</td></tr>
+<tr><td>المجموع</td><td class="no">10 / 4 FAIL</td><td class="ok">14 / 0</td><td class="ok">14 / 0</td></tr></table>
+<p>السكريبت: <code>tools/qa/play-emu.js</code>. بيشتغل على emulator-5554 بس، ومن غير ما يلمس الموبايل. واستخدمنا نسخ DEBUGGABLE علشان CDP، وكلها اتمسحت.</p>
+
+<h2>4) QA</h2>
+<table><tr><th>الفحص</th><th>النتيجة</th></tr>
+<tr><td><code>flags.js</code> جوه الـ build (APK و AAB)</td><td class="ok">NO_BOOKS=[]، NO_ADHAN_AUDIO=false، NO_HARMAIN=true</td></tr>
+<tr><td><code>res/raw/adhan_*</code></td><td class="ok">٩ ملفات في الـ APK و ٩ في الـ AAB</td></tr>
+<tr><td>ui.js على نسخة GitHub (<code>web/</code>، طبعة الحرمين)</td><td class="ok">711 / 0</td></tr>
+<tr><td>ui.js على نسخة Play زي ما اتبنت (kfgqpc، kfold، shamarly)</td><td class="na">711، و 22 FAIL في كل طبعة</td></tr>
+<tr><td>سبب الـ 22</td><td>20 منهم من بيئة الاختبار: الكتب في نسخة Play مضغوطة <code>.br</code> و <code>MainActivity</code> (Java) هو اللي بيفكّها، فـ Chromium مش بيعرف يفتحها، وده بيأثر على كل الكتب حتى ابن كثير. وكمان صور الصفحات بتتحمّل كـ zip. والاتنين التانيين اختبار كان مفترض إن زرار الحرمين موجود.</td></tr>
+<tr><td>إعادة الـ 9 groups اللي فشلت على نسخة Play، بعد فك الكتب (طلعت <b>مطابقة byte-for-byte</b> لـ <code>web/books</code>) وربط صور الصفحات</td><td class="ok">101 × 3، و 2 FAIL بس، وهما اختبار الحرمين</td></tr>
+<tr><td>تصليح الاختبار: <code>ui.js</code> G10 بيختار طبعة تانية لو زرار الحرمين مش موجود</td><td class="ok">Play 7/0 × 3، و GitHub kfgqpc 7/0، و harmain 8/0</td></tr>
+<tr><td><code>data.py</code></td><td class="ok">28 / 0</td></tr>
+<tr><td><code>tools/qa/play-restore.js</code> (جديد) على نسخة Play</td><td class="ok">16 / 0</td></tr>
+<tr><td>نفس السكريبت على <code>web/</code> (control)</td><td class="ok">فشل في 3 بس، وهما فحوصات الحرمين. يعني الاختبار فعلًا بيفرّق بين النسختين.</td></tr>
+</table>
+<p>اللي <code>play-restore.js</code> بيفحصه: الـ flags. والقايمة فيها ٩ مؤذنين + المنبّه + صامت. وزرار المعاينة بيبعت صوت المؤذن (refaat). ومواعيد الأذان بصوت المؤذن المختار. والتحرير والتنوير وإعراب درويش وبلاغته بيفتحوا على 2:255 و 18:10 و 112:1 بنص حقيقي (من 1,844 لـ 19,917 حرف). وطبعة الحرمين مش موجودة: لا زرار ولا credit ولا ملفات، واللي كان مختارها بيفتح على طبعة الملك فهد. والـ credits موجودة بالعربي و EN.
+<br>وعلى الـ emulator كمان، التحرير والتنوير وإعراب درويش فتحوا على نفس الـ 3 آيات من ملفات الـ <code>.br</code> الحقيقية.</p>
+
+<h2>5) الملفات الجاهزة</h2>
+<table><tr><th>الملف</th><th>الـ package / الإصدار</th><th>التوقيع</th><th>الحجم / md5</th></tr>
+<tr><td><code>quran-karim-v5.50-play.aab</code> (لـ Play)</td><td>com.lawh.quran، 98 / 5.50</td><td class="ok">upload key ‏71:18:F1…</td><td>57,853,114 B، md5 91506ad3…</td></tr>
+<tr><td><code>quran-karim-v5.50.apk</code> (لـ GitHub)</td><td>com.quran.karim، 98 / 5.50</td><td class="ok">7d8b31d2…</td><td>70,266,435 B، md5 bc428226…</td></tr>
+<tr><td><code>quran-karim-v5.50-play.apk</code> (للتجربة بس)</td><td>com.lawh.quran، 98 / 5.50</td><td>7d8b31d2…</td><td>69,591,218 B</td></tr></table>
+<p>حجم الـ AAB زاد من 40.9 MB (في 5.43) لـ 57.9 MB، بسبب الأذان والكتابين.</p>
+
+<h2>6) لسه مستني موافقتك</h2>
+<ul>
+<li>commit + push (‏<code>chore/backlog-cleanup</code>) + GitHub release v5.50 على <code>quran-karim-builds</code>، ومعاهم تحديث QA-history و qa-items.</li>
+<li>الرفع على Play Console: إنت اللي هتعمله. الـ AAB في <code>quran-karim/quran-karim-v5.50-play.aab</code>.</li>
+<li>Goal check: نسخة Play بقت زي نسخة GitHub بالظبط من غير الحرمين، يعني تطبيق أكمل لمستخدمين Play.</li>
+</ul>
+</body></html>

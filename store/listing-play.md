@@ -1,7 +1,7 @@
 # Google Play – texts to paste (Play build, 5.20 / versionCode 68)
 
-Everything here matches the **PLAY=1 build**: no Haramain edition, no adhan recordings (phone alarm tone / silent only),
-no Darwish i'rab-balagha, no Ibn Ashur tanwir. Lengths checked with `len()` (Play counts characters).
+Everything here matches the **PLAY=1 build**. Since 5.50 (owner decision 2026-12-14, `licences-status.md`) it has the adhan
+recordings (9 muezzins), Darwish i'rab-balagha and Ibn Ashur's tanwir, like the GitHub APK; only the Haramain edition is left out. Lengths checked with `len()` (Play counts characters).
 Graphics: `store/play/` (icon-512 RGBA, feature graphic 1024×500 RGB, 7 phone shots 1080×1920, 4 tablet shots 1440×2560).
 Data safety: `store/data-safety.md`. Privacy policy: `https://drmalek1987.github.io/quran-karim/privacy-policy.html`
 (after GitHub Pages is on, see the guide).
@@ -41,7 +41,7 @@ Data safety: `store/data-safety.md`. Privacy policy: `https://drmalek1987.github
 كل يوم
 • خطة ختمة بعدد الأيام الذي تختاره، وعلامات للصفحات والآيات.
 • أذكار الصباح والمساء والسبحة.
-• مواقيت الصلاة مع تنبيه في وقت الأذان بنغمة المنبّه، واتجاه القبلة، وإمساكية رمضان.
+• مواقيت الصلاة مع الأذان بصوت تسعة مؤذنين، واتجاه القبلة، وإمساكية رمضان.
 • ويدجت «آية اليوم» و«الصلاة القادمة» على الشاشة الرئيسية.
 
 الخصوصية
@@ -75,7 +75,7 @@ Listening and memorisation
 Every day
 • A khatma plan over the number of days you choose, plus page and verse bookmarks.
 • Morning and evening adhkar and a tasbih counter.
-• Prayer times with an alert at adhan time (phone alarm tone), Qibla direction and a Ramadan timetable.
+• Prayer times with the adhan in the voice of nine muezzins, Qibla direction and a Ramadan timetable.
 • "Verse of the day" and "Next prayer" home-screen widgets.
 
 Privacy
