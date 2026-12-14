@@ -1927,3 +1927,8 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
   Resume: owner reviews the 4 files + answers the 12 questions -> 5.51 release (pending owner OK) -> S1 (write detailed TDD plan for S1 first) and م0 research in parallel.
 - Checkpoint 5.51 built: full QA 2848 (1 flaky, rerun pass), data.py 28/0, play-restore Play 26/0. Files: quran-karim-v5.51.apk (com.quran.karim, 99, 7d8b31d2, md5 a8544606), quran-karim-v5.51-play.aab (com.lawh.quran, upload key, NO_MAJLIS=true, md5 c476b1cd). Commits local (686d101), not pushed.
   Resume: owner OK -> git push + gh release v5.51 (MSA notes) ; owner uploads the AAB himself.
+
+## 2026-12-14 Council v2 (owner: «الغ المداولات اللتي حدثت، واستدع المجلس القديم باعضاؤه مع اضافة الاعضاء الجدد، ونفذ نفس قواعد الجلسات السابقة»)
+- v1 files moved to plans/cancelled-2026-12-14/ (not deleted). New list v2 saved to plans/edits-2026-12-14.md (أ20 deferred, ب8 new: journey simulation per user type). Roster = old council (المايسترو silent until the end, المُسجّل, الخبير القرآني, خبير UX, خبير UI, المهندس, محامي الشيطان = the critic, «الزبون الغبي»: المبتدئ/العائد/القارئ) + owner-named members + added roles (QA, Play/licences, performance, owner rep). Rules: old rounds + fatal flaw per draft + dumb customer rejects first draft + maestro decides from the transcript only, plus the per-item rules (opinion/risk/alternative, 4 decision types, P/S-M-L/metric/track).
+  Resume: qk-scout majlis-journey inventory running -> session 1 -> session 2 (ب8 journeys) -> session 3 -> roadmap -> stop and send.
+  v5.51 published 2026-12-14: branch pushed, gh release v5.51 (APK sha256 dbbf22e4…). Play AAB quran-karim-v5.51-play.aab waits for the owner's upload.
