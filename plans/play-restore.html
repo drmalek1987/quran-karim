@@ -75,7 +75,18 @@ th{background:#eee}.ok{color:#0a6b2e;font-weight:600}.no{color:#a11;font-weight:
 <tr><td><code>quran-karim-v5.50-play.apk</code> (للتجربة بس)</td><td>com.lawh.quran، 98 / 5.50</td><td>7d8b31d2…</td><td>69,591,218 B</td></tr></table>
 <p>حجم الـ AAB زاد من 40.9 MB (في 5.43) لـ 57.9 MB، بسبب الأذان والكتابين.</p>
 
-<h2>6) لسه مستني موافقتك</h2>
+<h2>6) تجربة الأذان على الموبايل (bee81250، Xiaomi، Android 12)</h2>
+<p>نسخة Play اللي على الموبايل هي 5.43 من المتجر، وموقّعة بمفتاح Google. ولو كنت سطّبت فوقها، كان لازم أشيلها، وده كان هيمسح بياناتك. علشان كده سطّبت نسخة اختبار جنبها باسم <code>com.lawh.quran.test</code>. النسخة دي بتغيّر اسم الـ manifest بنفس طريقة Play بالظبط، والـ resources بتفضل <code>com.quran.karim</code>، فهي بتعمل نفس الموقف اللي كان فيه الـ bug. اتحكمت فيها بـ CDP من غير ولا tap، وكنت بشيّك قبل كل خطوة إن مفيش مكالمة. وفي الآخر شلت نسخة الاختبار.</p>
+<table><tr><th>الفحص</th><th>النتيجة</th></tr>
+<tr><td>معاينة المؤذن (makkah، refaat) على الموبايل</td><td class="ok">الصوت بيشتغل (MediaPlayer started)</td></tr>
+<tr><td>التحرير والتنوير وإعراب درويش على 3 آيات</td><td class="ok">بيفتحوا</td></tr>
+<tr><td>التنبيه بيوصل كإشعار في قناة <code>adhan_refaat</code>، وصوت القناة ملف المؤذن</td><td class="ok">آه (<code>raw/adhan_refaat</code>)</td></tr>
+<tr><td>التنبيه طلّع صوت فعلًا</td><td class="na">لأ، لأن الموبايل كان على الصامت (Ringer mode = SILENT). وأنا ما غيّرتش إعداداتك.</td></tr>
+</table>
+<p><b>ملاحظة مهمة:</b> صوت تنبيه الأذان جاي من صوت قناة الإشعار. فلو الموبايل على الصامت، Xiaomi مش بيشغّله. ده نفس السلوك في كل النسخ، مش حاجة جديدة في 5.50. هل الأذان المفروض يرن حتى والموبايل صامت (زي المنبّه)؟ ده قرار ليك.</p>
+<p>بعد التجربة: نسخة الاختبار اتشالت. التطبيقين بتوعك زي ما هما (Play 5.43 versionCode 91، و GitHub 5.49). مفيش مكالمة حصلت، والموبايل على الشاشة الرئيسية.</p>
+
+<h2>7) لسه مستني موافقتك</h2>
 <ul>
 <li>commit + push (‏<code>chore/backlog-cleanup</code>) + GitHub release v5.50 على <code>quran-karim-builds</code>، ومعاهم تحديث QA-history و qa-items.</li>
 <li>الرفع على Play Console: إنت اللي هتعمله. الـ AAB في <code>quran-karim/quran-karim-v5.50-play.aab</code>.</li>
