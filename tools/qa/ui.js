@@ -1397,6 +1397,16 @@ async function fresh(ctx, vp) {
       c.checked = true; c.onchange(); delete window.AppBridge;
       return [age, bk.length, days, t && t.getHours(), bk[0] && bk[0].hash, off]; });
     return assert(r[0] === 'آخر نسخة اليوم' && r[1] === 1 && r[2] === 30 && r[3] === 20 && r[4] === '#/backup' && r[5] === 0, JSON.stringify(r)); });
+  await check(G518, '5.51: «تشغيل الأذان في الوضع الصامت» في الإعدادات: مقفول من الأول، ولما يتفتح أحداث الأذان بتتعلّم loud، ويتحفظ', async () => {
+    const r = await ev(() => { const got = []; window.AppBridge = { fake551: 1, setAlarms: j => got.push(JSON.parse(j)) };
+      localStorage.setItem('q.qiblaLoc', JSON.stringify([30.0444, 31.2357, 'القاهرة']));
+      localStorage.setItem('q.prayer', JSON.stringify({ method: 'egypt', hanafi: false, adhan: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true }, voice: { isha: 'silent' }, pre: {} }));
+      const btn = v => document.querySelector('#adhanLoudSet button[data-v=' + v + ']'), first = btn('on').classList.contains('on'), label = document.getElementById('adhanLoudRow').textContent.trim();
+      btn('on').click(); const on = got[got.length - 1].filter(e => e.kind === 'adhan'), saved = localStorage.getItem('q.adhanLoud'), shown = btn('on').classList.contains('on');
+      btn('off').click(); const off = got[got.length - 1].filter(e => e.kind === 'adhan');
+      delete window.AppBridge;
+      return { first, shown, label: label.slice(0, 40), n: on.length, allLoud: on.every(e => e.loud === 1), offLoud: off.some(e => e.loud), saved, after: localStorage.getItem('q.adhanLoud') }; });
+    return assert(r.first === false && r.shown && /تشغيل الأذان في الوضع الصامت/.test(r.label) && r.n > 0 && r.allLoud && !r.offLoud && r.saved === 'true' && r.after === 'false', JSON.stringify(r)); });
   await check(G518, 'S10: النسخة المتأخرة تذكيرها النهارده أو بكرة، و#/backup بيفتح الإعدادات', async () => {
     const r = await ev(d => { localStorage.setItem('q.lastBackup', JSON.stringify(d)); const due = QA_bkDue(), now = Math.floor(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) / 864e5);
       return now - due; }, dAgo(45));

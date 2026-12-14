@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>نسخة Play ‏5.50 وخيار «الأذان يرن والهاتف صامت»</title>
+<title>نسخة Play ‏5.50 وخيار «تشغيل الأذان في الوضع الصامت»</title>
 <style>
 body{font-family:"Segoe UI",Tahoma,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;line-height:1.75;color:#1b1b1b;background:#fafaf7}
 h1{font-size:1.45em}h2{border-bottom:1px solid #ccc;padding-bottom:4px;margin-top:30px;font-size:1.2em}
@@ -8,7 +8,7 @@ table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.93em}th,td{bo
 th{background:#eee}.ok{color:#0a6b2e;font-weight:600}.no{color:#a11;font-weight:600}.na{color:#8a5a00;font-weight:600}
 .box{border:1px solid #bbb;border-radius:6px;padding:10px 14px;background:#fff;margin:12px 0}code{direction:ltr;unicode-bidi:embed;background:#eee;padding:0 3px}
 </style></head><body>
-<h1>نسخة Play ‏5.50: إعادة الأذان و«التحرير والتنوير» وكتاب درويش، وخيار «الأذان يرن والهاتف صامت»</h1>
+<h1>نسخة Play ‏5.50: إعادة الأذان و«التحرير والتنوير» وكتاب درويش، وخيار «تشغيل الأذان في الوضع الصامت»</h1>
 <p>الرابع عشر من ديسمبر 2026. يُنفّذ هذا العمل قرار صاحب المشروع: «رجّع الأذان لكل المؤذنين، والتحرير والتنوير، والكتاب التاني، وأي حاجة تانية كانت مستنية النشر، غير نسخة الحرمين». وقد سُجّل القرار بنصّه في <code>store/licences-status.md</code>.</p>
 
 <div class="box"><b>الخلاصة</b>
@@ -17,7 +17,7 @@ th{background:#eee}.ok{color:#0a6b2e;font-weight:600}.no{color:#a11;font-weight:
 <li><b>اكتُشف خلل قبل النشر وأُصلح:</b> كان الأذان سيصدر <b>صامتًا</b> في نسخة Play، إذ لم تكن معاينة المؤذن تُصدر صوتًا، وكان التنبيه يرنّ بنغمة المنبّه بدل صوت المؤذن. (القسم 3)</li>
 <li>نجح فحص الجودة كاملًا على نسخة Play نفسها وعلى نسخة GitHub، ونجحت التجربة على المحاكي وعلى الهاتف.</li>
 <li>نُشر الإصدار 5.50 على GitHub، وملف AAB جاهز ليرفعه صاحب المشروع إلى Play بنفسه.</li>
-<li><b>خيار جديد بعد 5.50:</b> «الأذان يرن والهاتف صامت» في الإعدادات. جُرّب على هاتف Xiaomi وهو على الصامت فنجح (القسم 7). لم يُنشر بعد، وهو مرشّح للإصدار 5.51.</li>
+<li><b>خيار جديد بعد 5.50:</b> «تشغيل الأذان في الوضع الصامت» في الإعدادات. جُرّب على هاتف Xiaomi وهو على الصامت فنجح (القسم 7). لم يُنشر بعد، وهو مرشّح للإصدار 5.51.</li>
 </ul></div>
 
 <h2>1) جرد كل ما يُحذف أو يُخفى من نسخة Play</h2>
@@ -86,11 +86,11 @@ th{background:#eee}.ok{color:#0a6b2e;font-weight:600}.no{color:#a11;font-weight:
 </table>
 <p>بعد التجربة: أُزيلت نسخة الاختبار، وبقي التطبيقان على حالهما (Play ‏5.43 بـ versionCode 91، وGitHub ‏5.49)، ولم تحدث أي مكالمة. ولم تُغيَّر إعدادات الهاتف؛ إذ غيّر صاحب الهاتف وضع الرنين بنفسه.</p>
 
-<h2>7) الخيار الجديد: «الأذان يرن والهاتف صامت» (مرشّح لـ 5.51)</h2>
+<h2>7) الخيار الجديد: «تشغيل الأذان في الوضع الصامت» (مرشّح لـ 5.51)</h2>
 <p><b>الطلب:</b> أن يرنّ الأذان والهاتف على الصامت كما يرنّ المنبّه، مع خيار في الإعدادات يمكن تشغيله وإيقافه.
 <br><b>السبب الفني:</b> صوت تنبيه الأذان هو صوت قناة الإشعار، ويكتمه وضع الصامت في Xiaomi. أما الصوت الذي يُشغَّل على مسار المنبّه (USAGE_ALARM) فيتبع مستوى صوت المنبّه ولا يكتمه وضع الرنين، كما هو الحال في المنبّه.</p>
 <ul>
-<li><b>الواجهة</b> (السابقة: صفّ «تنبيه الأخطاء» <code>errAlertSet</code>): صفّ في الإعدادات › «الصوت والتلاوة» بعنوان «الأذان يرن والهاتف صامت»، وتحته: «مثل المنبّه: يُسمع صوت المؤذن بمستوى صوت المنبّه حتى إذا كان الهاتف على الصامت.» وبالإنجليزية: “Adhan rings in silent mode” و“Like an alarm clock: the muezzin is heard at alarm volume even when the phone is on silent.” الخيار مطفأ افتراضيًّا، ويُحفظ في <code>q.adhanLoud</code>.</li>
+<li><b>الواجهة</b> (السابقة: صفّ «تنبيه الأخطاء» <code>errAlertSet</code>): صفّ في الإعدادات › «الصوت والتلاوة» بعنوان «تشغيل الأذان في الوضع الصامت» من غير سطر شرح، وبالإنجليزية “Play the adhan in silent mode”. الخيار مطفأ افتراضيًّا، ويُحفظ في <code>q.adhanLoud</code>.</li>
 <li><b>المسار</b> (السابقة: حقل <code>v</code> في أحداث الأذان): يضيف <code>syncAlarms</code> الحقل <code>loud: 1</code> إلى أحداث الأذان، فيبدأ <code>Alarms.notify</code> خدمة جديدة <code>AdhanService</code>.</li>
 <li><b>AdhanService</b> (السابقة: <code>RadioService</code>): خدمة أمامية من نوع mediaPlayback تشغّل ملف المؤذن على USAGE_ALARM حتى آخره. لها إشعار واحد في قناة <code>adhan_loud</code> بلا صوت قناة (فلا يتكرر الصوت)، وفيه زر «إيقاف الأذان»، ويوقف السحبُ الصوتَ أيضًا. إذا كان المؤذن المختار «نغمة المنبّه» تتوقف بعد دقيقة، ويبقى «إشعار بدون صوت» صامتًا.</li>
 <li><b>مسار احتياطي:</b> إذا رفض Android بدء الخدمة (مثلًا من غير إذن المنبّهات الدقيقة) يعمل الأذان كما كان من قبل.</li>

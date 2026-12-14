@@ -1,11 +1,14 @@
 // Play build on the emulator (com.lawh.quran, a DEBUGGABLE=1 copy for WebView CDP): the adhan really sounds
 // (preview + a scheduled alert), and tanwir / Darwish open from the .br books MainActivity serves.
 // Usage: node tools/qa/play-emu.js   (emulator-5554; PKG=com.quran.karim for the GitHub build)
+// LOUD=1: the «تشغيل الأذان في الوضع الصامت» path (event loud:1 -> AdhanService). On the emulator the ringer is set to SILENT for the
+// alert and back to NORMAL after, and «إيقاف الأذان» is pressed through uiautomator. LOUD=0 SILENT=1 is the control (channel sound).
 // A real phone only with DEV=<serial> and a separate test package (APP_ID=com.lawh.quran.test): no taps, the run stops
 // if a call is active, and the test notification is cancelled right away so the adhan does not ring on.
 const cp = require('child_process');
 const { cdpPage } = require('./fs-motion/measure.js');
-const PKG = process.env.PKG || 'com.lawh.quran', DEV = process.env.DEV || 'emulator-5554';   // PKG=com.quran.karim for the GitHub build
+const PKG = process.env.PKG || 'com.lawh.quran', DEV = process.env.DEV || 'emulator-5554', EMU = /^emulator-/.test(DEV);
+const LOUD = process.env.LOUD === '1', SILENT = LOUD || process.env.SILENT === '1';   // PKG=com.quran.karim for the GitHub build
 const sh = c => cp.execSync('adb -s ' + DEV + ' ' + c, { encoding: 'utf8', maxBuffer: 64 << 20 });
 // only the player lines: a phone's full dumpsys audio (with its history) is many MB
 const players = () => sh('shell "dumpsys audio | grep AudioPlaybackConfiguration"');
@@ -60,8 +63,11 @@ function playing() {
   // 3) a scheduled adhan alert 45 s from now with the muezzin's voice (Alarms -> notification channel sound, USAGE_ALARM)
   // app in the background first, like a real alert: going to the background re-syncs the real alarms, so the test event comes after
   safe('alert'); sh('shell input keyevent KEYCODE_HOME'); await sleep(2500);
+  if (SILENT && EMU) sh('shell cmd audio set-ringer-mode SILENT');   // the emulator only: the owner's phone settings are never changed
+  const ringer = ((sh('shell "dumpsys audio | grep -m1 \'mode (internal)\'"').match(/= (\w+)/) || [])[1] || '?');
   const at = Date.now() + 45000;
-  await ev(at => AppBridge.setAlarms(JSON.stringify([{ at, kind: 'adhan', v: 'refaat', title: 'صلاة اختبار', text: 'اختبار الأذان', hash: '#/prayer' }])), at);
+  await ev(o => AppBridge.setAlarms(JSON.stringify([{ at: o.at, kind: 'adhan', v: 'refaat', loud: o.loud, title: 'صلاة اختبار', text: 'اختبار الأذان', hash: '#/prayer' }])), { at, loud: LOUD ? 1 : 0 });
+  console.log('MODE\tloud=' + (LOUD ? 1 : 0) + ' ringer=' + ringer);
   await sleep(1000);
   const stored = sh('shell "run-as ' + PKG + ' cat shared_prefs/alarms.xml"');
   report('حدث الاختبار متخزن في Alarms', stored.includes(String(at)), stored.includes(String(at)) ? 'at=' + at : stored.slice(0, 200).replace(/\s+/g, ' '));
@@ -74,9 +80,28 @@ function playing() {
   const dn = sh('shell dumpsys notification --noredact'), esc = PKG.replace(/\./g, '\\.');
   const posted = new RegExp('pkg=' + esc + ' [^\\n]*\\n?[^\\n]*channel=adhan_refaat').test(dn) || new RegExp('key=0\\|' + esc + '\\|2\\|[^\\n]*channel=adhan_refaat').test(dn);
   const chSound = (dn.match(/mId='adhan_refaat'[^}]*?mSound=([^,]*)/) || [])[1] || '';
-  report('تنبيه الأذان وصل كإشعار في قناة adhan_refaat', posted, posted ? 'posted' : 'none');
-  report('قناة الأذان بصوت ملف المؤذن (مش نغمة المنبّه)', new RegExp('^android\\.resource://' + esc + '/\\d+$').test(chSound), chSound);
-  report('صوت التنبيه اشتغل فعلًا (USAGE_ALARM، player جديد)', heard.length > 0, heard[0] || 'no new alarm player');
+  if (!LOUD) {
+    report('تنبيه الأذان وصل كإشعار في قناة adhan_refaat', posted, posted ? 'posted' : 'none');
+    report('قناة الأذان بصوت ملف المؤذن (مش نغمة المنبّه)', new RegExp('^android\\.resource://' + esc + '/\\d+$').test(chSound), chSound);
+    report('صوت التنبيه اشتغل فعلًا (USAGE_ALARM، player جديد)' + (SILENT ? ' [control: الهاتف صامت]' : ''), heard.length > 0, heard[0] || 'no new alarm player');
+  } else {
+    const u = uid(), mine = heard.filter(l => new RegExp('u/pid:' + u + '/').test(l));
+    const loudPosted = new RegExp('key=0\\|' + esc + '\\|2\\|[^\\n]*channel=adhan_loud').test(dn) || /channel=adhan_loud/.test(dn);
+    report('الهاتف صامت وقت التنبيه', ringer === 'SILENT', ringer);
+    report('«تشغيل الأذان في الوضع الصامت»: الأذان اشتغل من التطبيق على USAGE_ALARM', mine.length > 0, mine[0] || heard[0] || 'no new alarm player');
+    report('«تشغيل الأذان في الوضع الصامت»: إشعار واحد في قناة adhan_loud (من غير صوت قناة)', loudPosted && !/channel=adhan_refaat/.test(dn.split('NotificationRecord').filter(s => s.includes(PKG)).join('')), loudPosted ? 'posted' : 'none');
+    if (EMU) {   // press «إيقاف الأذان» in the shade (emulator only)
+      sh('shell cmd statusbar expand-notifications'); await sleep(1500);
+      sh('shell uiautomator dump /sdcard/ui.xml'); const x = sh('shell cat /sdcard/ui.xml');
+      const m = x.match(/text="(?:إيقاف الأذان|Stop adhan)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i) || x.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*text="(?:إيقاف الأذان|Stop adhan)"/i);
+      if (m) { sh('shell input tap ' + ((+m[1] + +m[3]) >> 1) + ' ' + ((+m[2] + +m[4]) >> 1)); await sleep(1500); }
+      const still = players().split('\n').filter(l => new RegExp('u/pid:' + u + '/').test(l) && /state:started/.test(l));
+      const gone = !new RegExp('channel=adhan_loud').test(sh('shell dumpsys notification --noredact').split('NotificationRecord').filter(s => s.includes(PKG)).join(''));
+      report('زر «إيقاف الأذان» بيوقف الصوت ويشيل الإشعار', !!m && still.length === 0 && gone, (m ? 'tapped' : 'button not found') + ' players=' + still.length + ' gone=' + gone);
+      sh('shell cmd statusbar collapse');
+    }
+  }
+  if (SILENT && EMU) sh('shell cmd audio set-ringer-mode NORMAL');
   sh('shell am force-stop ' + PKG);   // removes the test notification, which stops its adhan sound
   console.log('CHANNEL_SOUND_ID\t' + (chSound.split('/').pop() || ''));
   console.log('TOTAL\t' + pass + ' PASS, ' + fail + ' FAIL');

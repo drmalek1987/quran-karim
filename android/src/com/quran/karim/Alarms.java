@@ -104,6 +104,12 @@ final class Alarms {
         // Each muezzin gets its own channel, since Android fixes a channel's sound once it exists.
         String voice = e.optString("v", "alarm");
         int raw = adhan ? adhanRaw(c, voice) : 0;
+        // «تشغيل الأذان في الوضع الصامت»: a service plays it on the alarm stream (channel sounds are muted by silent mode)
+        boolean loud = adhan && e.optInt("loud") == 1 && !"silent".equals(voice);
+        if (loud && Build.VERSION.SDK_INT >= 26 && AdhanService.start(c, raw, e.optString("title"), e.optString("text"), e.optString("hash", ""))) {
+            try { RadioService.pauseFor(c, adhanMs(c, raw) + 5000); } catch (Throwable ignored) { }
+            return;   // the service's notification replaces the regular one, so there is no double sound
+        }
         Uri sound = raw != 0 ? Uri.parse("android.resource://" + c.getPackageName() + "/" + raw) : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         String ch = adhan ? (raw != 0 ? CH_ADHAN + "_" + voice : "silent".equals(voice) ? CH_ADHAN + "_silent" : CH_ADHAN) : CH_REM;
         if (Build.VERSION.SDK_INT >= 26) {
