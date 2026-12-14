@@ -1925,3 +1925,5 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - C4: plans/roadmap-two-tracks.html (Track 1 S1 5.52 bugs/trust, S2 5.53 accuracy+tasmee, S3 5.54 linking/content/UI, S4 5.55 profiles alone, S5 5.56 insertions/riwayat; Track 2 م0 now, م1 after S1, م2 after S2, م3 after S4, then Play gate; 12 owner questions). RTL checked at 375 px (no page overflow; tables scroll in .tw). No web/ or android/ edits, no build/push.
   Goal check: P0 order (أ3, أ6, أ10 then أ1, أ5) raises trust in recognition first; majlis builds on the fixed engine.
   Resume: owner reviews the 4 files + answers the 12 questions -> 5.51 release (pending owner OK) -> S1 (write detailed TDD plan for S1 first) and م0 research in parallel.
+- Checkpoint 5.51 built: full QA 2848 (1 flaky, rerun pass), data.py 28/0, play-restore Play 26/0. Files: quran-karim-v5.51.apk (com.quran.karim, 99, 7d8b31d2, md5 a8544606), quran-karim-v5.51-play.aab (com.lawh.quran, upload key, NO_MAJLIS=true, md5 c476b1cd). Commits local (686d101), not pushed.
+  Resume: owner OK -> git push + gh release v5.51 (MSA notes) ; owner uploads the AAB himself.
