@@ -161,13 +161,13 @@
     "التطبيق لا يجمع أي بيانات ولا يرسلها لأي جهة، ولا يحتاج حسابًا، وليس فيه إعلانات. الموقع يُستخدم على الجهاز فقط لحساب اتجاه القبلة ولا يُحفظ ولا يُرسل. الإنترنت يُستخدم فقط لتحميل صوت القارئ من everyayah.com أو من خادم التطبيق (lawh-audio.pages.dev)، ثم يُحفظ على الجهاز. العلامات والختمة والإعدادات محفوظة على جهازك فقط.":
       "The app collects no data and sends nothing to anyone; it needs no account and has no ads. Your location is used on the device only, to find the qibla, and is never stored or sent. The internet is used only to download recitation audio from everyayah.com or the app's own server (lawh-audio.pages.dev), which is then kept on the device. Bookmarks, khatma and settings stay on your device.",
     // reciters
-    "مشاري راشد العفاسي": "Mishary Rashid Alafasy", "محمود خليل الحصري": "Mahmoud Khalil Al-Husary", "الحصري (المصحف المعلم)": "Al-Husary (teaching mushaf)",
+    "مشاري راشد العفاسي": "Mishary Rashid Alafasy", "محمود خليل الحصري": "Mahmoud Khalil Al-Husary", "الحصري (المصحف المعلم)": "Al-Husary (teaching mushaf)", "الحصري (الإذاعة المصرية)": "Al-Husary (Egyptian Radio)",
     "محمد صديق المنشاوي (مرتل)": "Muhammad Siddiq Al-Minshawi (murattal)", "محمد صديق المنشاوي (مجود)": "Muhammad Siddiq Al-Minshawi (mujawwad)",
     "عبد الباسط عبد الصمد (مرتل)": "Abdul Basit Abdul Samad (murattal)", "عبد الباسط عبد الصمد (مجود)": "Abdul Basit Abdul Samad (mujawwad)",
     "محمد محمود الطبلاوي": "Muhammad Mahmoud Al-Tablawi", "مصطفى إسماعيل": "Mustafa Ismail", "محمود علي البنا": "Mahmoud Ali Al-Banna",
     "عبد الرحمن السديس": "Abdul Rahman Al-Sudais", "سعود الشريم": "Saud Al-Shuraim", "ماهر المعيقلي": "Maher Al-Muaiqly", "سعد الغامدي": "Saad Al-Ghamdi",
     "ياسر الدوسري": "Yasser Al-Dosari", "أبو بكر الشاطري": "Abu Bakr Al-Shatri", "علي الحذيفي": "Ali Al-Hudhaifi", "ناصر القطامي": "Nasser Al-Qatami",
-    "محمد أيوب": "Muhammad Ayyub", "أحمد ديبان": "Ahmed Dayban", "محمد جبريل": "Muhammad Jibreel",
+    "محمد أيوب": "Muhammad Ayyub", "أحمد ديبان": "Ahmed Dayban", "محمد جبريل": "Muhammad Jibreel", "علي جابر": "Ali Jaber",
     // page and text view
     "وضع الحفظ": "Memorise mode", "وضع الحفظ والمراجعة": "Memorise & review mode", "إنهاء وضع الحفظ": "End memorise mode",
     "علامة على هذه الصفحة": "Bookmark this page", "دليل ألوان التجويد": "Tajweed colour key", "السابقة": "Previous", "التالية": "Next",

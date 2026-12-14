@@ -2347,17 +2347,18 @@
   }
 
   // ---------- التلاوة الصوتية ----------
-  // Ayah-by-ayah recordings from everyayah.com, plus the Lawh-hosted recording of Sheikh Ahmed Dayban (optional 3rd element = audio base URL). In the app, MainActivity serves these URLs from its own copy once an ayah
+  // Ayah-by-ayah recordings from everyayah.com, plus Lawh-hosted recordings (Sheikh Ahmed Dayban, and Al-Husary's Egyptian Radio murattal cut per ayah) (optional 3rd element = audio base URL). In the app, MainActivity serves these URLs from its own copy once an ayah
   // has been heard (or the surah saved), so listening works offline afterwards; the fetched blob is what gets played.
   var RECITERS = [
     ["Alafasy_128kbps", "مشاري راشد العفاسي"], ["Husary_128kbps", "محمود خليل الحصري"], ["Husary_Muallim_128kbps", "الحصري (المصحف المعلم)"],
+    ["Husary_Radio_Hafs_96kbps", "الحصري (الإذاعة المصرية)", "https://lawh-audio.pages.dev/"],
     ["Minshawy_Murattal_128kbps", "محمد صديق المنشاوي (مرتل)"], ["Minshawy_Mujawwad_192kbps", "محمد صديق المنشاوي (مجود)"],
     ["Abdul_Basit_Murattal_192kbps", "عبد الباسط عبد الصمد (مرتل)"], ["Abdul_Basit_Mujawwad_128kbps", "عبد الباسط عبد الصمد (مجود)"],
     ["Mohammad_al_Tablaway_128kbps", "محمد محمود الطبلاوي"], ["Mustafa_Ismail_48kbps", "مصطفى إسماعيل"], ["mahmoud_ali_al_banna_32kbps", "محمود علي البنا"],
     ["Abdurrahmaan_As-Sudais_192kbps", "عبد الرحمن السديس"], ["Saood_ash-Shuraym_128kbps", "سعود الشريم"], ["MaherAlMuaiqly128kbps", "ماهر المعيقلي"],
     ["Ghamadi_40kbps", "سعد الغامدي"], ["Yasser_Ad-Dussary_128kbps", "ياسر الدوسري"], ["Abu_Bakr_Ash-Shaatree_128kbps", "أبو بكر الشاطري"],
     ["Hudhaify_128kbps", "علي الحذيفي"], ["Nasser_Alqatami_128kbps", "ناصر القطامي"], ["Muhammad_Ayyoub_128kbps", "محمد أيوب"],
-    ["Muhammad_Jibreel_128kbps", "محمد جبريل"],
+    ["Muhammad_Jibreel_128kbps", "محمد جبريل"], ["Ali_Jaber_64kbps", "علي جابر"],
     ["Dayban_Hafs_96kbps", "أحمد ديبان", "https://lawh-audio.pages.dev/"]
   ];
   var reciter = load("reciter", RECITERS[0][0]);
