@@ -2403,7 +2403,11 @@
         if (my !== seq) return;
         audio.src = u; setRate(); return audio.play();
       }).then(function () {
-        var n = next(s, a); if (n && cur.step === "a") get(n[0], n[1]).catch(function () {});   // fetch the next ayah ahead
+        // Fetch what plays next while this plays, so an unsaved ayah does not leave a silence: during the basmala that is the
+        // ayah itself; during an ayah it is the next one, plus the basmala when the next one opens a surah.
+        var n = cur.step === "b" ? [s, a] : next(s, a), skip = function () {};
+        if (n) get(n[0], n[1]).catch(skip);
+        if (n && cur.step === "a" && hasBasmala(n[0], n[1])) get(1, 1).catch(skip);
       }).catch(function () {
         if (my !== seq) return;
         playing = false; show();
