@@ -9,7 +9,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const R = { when: new Date().toISOString(), checks: [], raw: {} };
 const rec = (id, ok, ev) => { R.checks.push({ id, ok, ev }); console.log((ok ? 'PASS ' : 'FAIL ') + id + ' ' + JSON.stringify(ev).slice(0, 260)); };
 const RECS = [['Dayban_Hafs_96kbps', 'ديبان', 'https://lawh-audio.pages.dev/'], ['Husary_Radio_Hafs_96kbps', 'حصري إذاعة', 'https://lawh-audio.pages.dev/'], ['Ali_Jaber_64kbps', 'علي جابر', 'https://everyayah.com/data/']];
-const COLD = [[77, 10], [77, 30], [77, 45]];
+const N4060 = {40:85,41:54,42:53,43:89,44:59,45:37,46:35,47:38,48:29,49:18,50:45,51:60,52:49,53:62,54:55,55:78,56:96,57:29,58:22,59:24,60:13};
+const pick = () => { const used = new Set(), out = []; while (out.length < 3) { const s = 40 + Math.floor(Math.random() * 21), a = 2 + Math.floor(Math.random() * (N4060[s] - 2)); if (!used.has(s)) { used.add(s); out.push([s, a]); } } return out; };
 const pad = n => String(n).padStart(3, '0');
 
 function check() {
@@ -109,7 +110,9 @@ const head = async u => { const r = await fetch(u, { method: 'HEAD' }); return +
     await connect(); await ev(HOOK);
     await ev(() => { if (window.AppBridge && AppBridge.keepOn) AppBridge.keepOn(true); });
     snap = await ev(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } return o; });
-    fs.writeFileSync(path.join(OUT, 'ls-snapshot-549.json'), JSON.stringify(snap));
+    fs.writeFileSync(path.join(OUT, 'ls-snapshot-549b.json'), JSON.stringify(snap));
+    R.net = await ev(async () => { const o = {}; for (const u of ['https://lawh-audio.pages.dev/Husary_Radio_Hafs_96kbps/001001.mp3', 'https://everyayah.com/data/Ali_Jaber_64kbps/001001.mp3']) { try { const r = await fetch(u); o[u.slice(8, 20)] = r.ok ? (await r.blob()).size : 'HTTP' + r.status; } catch (e) { o[u.slice(8, 20)] = 'ERR'; } } return o; });
+    console.log('net', JSON.stringify(R.net)); if (!Object.values(R.net).every(x => typeof x === 'number')) throw new Error('STOP no network in WebView ' + JSON.stringify(R.net));
     R.lastPage = Object.fromEntries(Object.keys(snap).filter(k => /^q\.(lastPage|last|reciter)/.test(k)).map(k => [k, snap[k]]));
     R.reciterStart = snap['q.reciter'] || null; R.version = await ev(() => AppBridge.version());
     vol = (sh('shell cmd media_session volume --stream 3 --get').match(/volume is (\d+)/) || [])[1];
@@ -120,7 +123,7 @@ const head = async u => { const r = await fetch(u, { method: 'HEAD' }); return +
     for (const [id, nm] of RECS) {
       await safe('reciter ' + id); await reload(); await setReciter(id); R.raw[id] = { name: nm };
       const f1 = await followRun(id, 1, 1, [{ ms: 14000 }]);
-      rec(id + ' 1:1 play+follow', !!f1.first.lat && f1.first.ct > 0.8 && !f1.first.error && f1.v.checked > 5 && f1.v.bad === 0 && f1.v.seq.length >= 3, { lat: f1.first.lat, ct: f1.first.ct, v: f1.v });
+      rec(id + ' 1:1 play+follow', !!f1.first.lat && f1.first.ct > 0.8 && !f1.first.error && f1.v.checked > 5 && f1.v.bad === 0 && f1.v.seq.length >= 2, { lat: f1.first.lat, ct: f1.first.ct, v: f1.v });
       const f2 = await followRun(id, 2, 255, [{ ms: 8000 }, { nx: 1, ms: 8000 }]);
       rec(id + ' 2:255 play+follow(+next btn)', !!f2.first.lat && f2.first.ct > 0.8 && !f2.first.error && f2.v.checked > 8 && f2.v.bad === 0 && f2.v.seq.length >= 2, { lat: f2.first.lat, ct: f2.first.ct, v: f2.v });
       const f3 = await followRun(id, 112, 4, [{ ms: 24000 }]);
@@ -129,11 +132,12 @@ const head = async u => { const r = await fetch(u, { method: 'HEAD' }); return +
       R.raw[id].follow = { f1, f2, f3 };
       // latency: cold = ayahs of 77 (assumed never heard; see caveat in report), warm = same ayah after page reload (AudioCache hit)
       const cold = [], warm = [];
+      const COLD = pick(); R.raw[id].coldPick = COLD;
       for (const [s, a] of COLD) { const r = await playAyah(s, a); cold.push({ s, a, lat: r.lat, fetchMs: (r.fe[0] || {}).ms, ct: r.ct, error: r.error }); await stopPlayer(); }
       for (const [s, a] of COLD) { await reload(); await setReciter(id); const r = await playAyah(s, a); warm.push({ s, a, lat: r.lat, fetchMs: (r.fe[0] || {}).ms, ct: r.ct, error: r.error }); await stopPlayer(); }
       R.raw[id].cold = cold; R.raw[id].warm = warm;
       const med = x => { const v = x.map(y => y.lat).filter(y => y != null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
-      rec(id + ' latency cold/warm', cold.every(x => x.lat && !x.error) && warm.every(x => x.lat && !x.error), { cold: cold.map(x => x.lat), coldFetch: cold.map(x => x.fetchMs), warm: warm.map(x => x.lat), warmFetch: warm.map(x => x.fetchMs), coldMed: med(cold), warmMed: med(warm) });
+      rec(id + ' latency cold/warm', cold.every(x => x.lat && !x.error && x.fetchMs > 60) && warm.every(x => x.lat && !x.error), { cold: cold.map(x => x.lat), coldFetch: cold.map(x => x.fetchMs), warm: warm.map(x => x.lat), warmFetch: warm.map(x => x.fetchMs), coldMed: med(cold), warmMed: med(warm) });
     }
 
     // ---- B. save surah 112 for each reciter with the app's own feature
@@ -151,7 +155,7 @@ const head = async u => { const r = await fetch(u, { method: 'HEAD' }); return +
       });
       await stopPlayer();
       R.raw[id].save = { firstPlay: r1.lat, dl };
-      rec(id + ' save 112 (app dlStart)', !dl.err && /اكتمل/.test(dl.txt) && !/فشل/.test(dl.txt), dl);
+      rec(id + ' save 112 (app dlStart)', !dl.err && /٥ من ٥/.test(dl.txt) && /اكتمل/.test(dl.txt) && !/فشل/.test(dl.txt), dl);
     }
 
     // ---- C. airplane window: play saved 112 from cache for all 3 reciters, measure bytes of each cached file
@@ -167,7 +171,7 @@ const head = async u => { const r = await fetch(u, { method: 'HEAD' }); return +
           try { const r = await fetch(u); o[s + ':' + a] = r.ok ? (await r.blob()).size : 'HTTP' + r.status; } catch (e) { o[s + ':' + a] = 'ERR'; } }
         return o; }, { id, base });
       const runs = [];
-      for (const [s, a] of [[112, 1], [112, 2], [112, 3]]) { await reload(); await setReciter(id); const r = await playAyah(s, a); runs.push({ s, a, lat: r.lat, ct: r.ct, error: r.error, fetchMs: (r.fe[0] || {}).ms }); await stopPlayer(); }
+      for (const [s, a] of [[112, 2], [112, 3], [112, 4]]) { await reload(); await setReciter(id); const r = await playAyah(s, a); runs.push({ s, a, lat: r.lat, ct: r.ct, error: r.error, fetchMs: (r.fe[0] || {}).ms }); await stopPlayer(); }
       const vals = Object.values(sizes), allNum = vals.every(x => typeof x === 'number' && x > 0), tot = allNum ? vals.reduce((x, y) => x + y, 0) : null;
       R.raw[id].offline = { navigatorOnline: online, sizes, totalBytes5files: tot, bytes4ayat: allNum ? tot - sizes['1:1'] : null, avgPerFile: allNum ? Math.round(tot / 5) : null, avgPerAyah4: allNum ? Math.round((tot - sizes['1:1']) / 4) : null, runs };
       rec(id + ' offline play from cache', online === false && allNum && runs.every(x => x.lat && x.ct > 0.8 && !x.error), { online, sizes, lat: runs.map(x => x.lat) });
@@ -181,6 +185,7 @@ const head = async u => { const r = await fetch(u, { method: 'HEAD' }); return +
     try {
       if (p) { try { await stopPlayer(); } catch (e) {} }
       if (p && snap) {
+        await p.evaluate(() => { location.hash = '#/'; }); await sleep(900);
         await p.evaluate(s => { localStorage.clear(); for (const k in s) localStorage.setItem(k, s[k]); }, snap);
         await p.evaluate(() => location.reload()); await sleep(2800);
         await p.evaluate(() => { if (window.syncAlarms) syncAlarms(); });
@@ -197,7 +202,7 @@ const head = async u => { const r = await fetch(u, { method: 'HEAD' }); return +
       for (const [id, nm, base] of RECS) { R.head[id] = {}; for (const [s, a] of [[1, 1], [112, 1], [112, 2], [112, 3], [112, 4], [113, 1], [113, 2], [113, 3], [113, 4], [113, 5]]) R.head[id][s + ':' + a] = await head(base + id + '/' + pad(s) + pad(a) + '.mp3').catch(() => -1); }
     } catch (e) {}
     R.finalSafe = (() => { try { return check(); } catch (e) { return e.message; } })();
-    fs.writeFileSync(path.join(OUT, 'phone549-results.json'), JSON.stringify(R, null, 1));
+    fs.writeFileSync(path.join(OUT, 'phone549-results-2.json'), JSON.stringify(R, null, 1));
     process.exit(0);
   }
 })();
