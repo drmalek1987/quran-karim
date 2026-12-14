@@ -321,6 +321,7 @@
     document.querySelectorAll("#keepSet button").forEach(function (b) { b.classList.toggle("on", (b.dataset.v === "on") === keepOn); });
     document.querySelectorAll("#paceSet button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === asrPace); });
     document.querySelectorAll("#errAlertSet button").forEach(function (b) { b.classList.toggle("on", (b.dataset.v === "on") === errAlertOn); });
+    document.querySelectorAll("#adhanLoudSet button").forEach(function (b) { b.classList.toggle("on", (b.dataset.v === "on") === load("adhanLoud", false)); });
     document.querySelectorAll("#fsStatSet button").forEach(function (b) { b.classList.toggle("on", (b.dataset.v === "on") === fsStatus); });
     bridgeSet(window.AppBridge, "keepOn", keepOn); bridgeSet(window.AppBridge, "fsStatus", fsStatus); bridgeSet(window.NvBridge, "setMic", micId);
     document.querySelectorAll("#brightSet button").forEach(function (b) { b.classList.toggle("on", (b.dataset.v === "on") === brightSwipe); });
@@ -872,6 +873,11 @@
   });
   document.querySelectorAll("#errAlertSet button").forEach(function (b) {
     b.addEventListener("click", function () { errAlertOn = b.dataset.v === "on"; save("errAlert", errAlertOn); applySettings(); });
+  });
+  // The adhan as an alarm clock: rings even when the phone is on silent (native AdhanService; off by default). The adhan
+  // events carry loud:1 (syncAlarms), so the change reaches the scheduled alarms at once.
+  document.querySelectorAll("#adhanLoudSet button").forEach(function (b) {
+    b.addEventListener("click", function () { save("adhanLoud", b.dataset.v === "on"); applySettings(); syncAlarms(); });
   });
   document.querySelectorAll("#keepSet button").forEach(function (b) {
     b.addEventListener("click", function () { keepOn = b.dataset.v === "on"; save("keepOn", keepOn); applySettings(); });
@@ -5123,7 +5129,7 @@
   }
   function syncAlarms() {
     if (!window.AppBridge || !AppBridge.setAlarms) return;
-    var ev = [], rc = remCfg(), cfg = prayerCfg(), loc = load("qiblaLoc", null), k = load(edKey("khatma"), null), base = new Date(), hp = load("hzProg", null);
+    var ev = [], rc = remCfg(), cfg = prayerCfg(), loc = load("qiblaLoc", null), k = load(edKey("khatma"), null), base = new Date(), hp = load("hzProg", null), loud = load("adhanLoud", false) ? 1 : 0;
     for (var d = 0; d < 30; d++) {
       var day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d);
       function at(t) { var p = t.split(":"); return new Date(day.getFullYear(), day.getMonth(), day.getDate(), +p[0], +p[1]).getTime(); }
@@ -5160,7 +5166,7 @@
         var t = prayerTimes(day, loc[0], loc[1], cfg.method, cfg.hanafi);
         PRAYERS.forEach(function (p) {
           if (p[0] === "sunrise") return;
-          if (cfg.adhan[p[0]]) ev.push({ at: t[p[0]].getTime(), kind: "adhan", v: voiceOf(cfg, p[0]), title: "صلاة " + p[1], hash: "#/prayer",
+          if (cfg.adhan[p[0]]) ev.push({ at: t[p[0]].getTime(), kind: "adhan", v: voiceOf(cfg, p[0]), loud: loud, title: "صلاة " + p[1], hash: "#/prayer",
             text: window.LANG === "en" ? "It is time for the " + T(p[1]) + " adhan" + (loc[2] ? " (" + T(loc[2]) + " time)" : "") + "." : "حان الآن موعد أذان " + p[1] + (loc[2] ? " حسب توقيت " + loc[2] : "") + "." });
           var pm = cfg.pre[p[0]]; if (pm) ev.push({ at: t[p[0]].getTime() - pm * 60000, kind: "rem", title: "باقي " + ar(pm) + " دقيقة على " + p[1], text: "أذان " + p[1] + " الساعة " + hm(t[p[0]]) + "، استعد للصلاة.", hash: "#/prayer" });
         });
