@@ -1,0 +1,12 @@
+<ar>
+• الأذان بأصوات تسعة مؤذنين، مع خيار تشغيله في الوضع الصامت كالمنبّه.
+• تفسير «التحرير والتنوير» لابن عاشور، و«إعراب القرآن وبيانه» لدرويش: الإعراب والبلاغة.
+• قرّاء جدد: الحصري (الإذاعة المصرية)، وعلي جابر، وأحمد ديبان.
+• يبدأ صوت التلاوة أسرع.
+</ar>
+<en-US>
+• The adhan in nine muezzins' voices, with an option to play it in silent mode like an alarm clock.
+• Ibn Ashur's al-Tahrir wal-Tanwir, and Darwish's i'rab and balagha.
+• New reciters: Al-Husary (Egyptian Radio), Ali Jaber and Ahmed Dayban.
+• Recitation audio starts faster.
+</en-US>
