@@ -1897,3 +1897,6 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
 - Checkpoint C3: release files built + verified: quran-karim-v5.50.apk (com.quran.karim 98/5.50, signer 7d8b31d2, md5 bc428226…), quran-karim-v5.50-play.aab (com.lawh.quran 98, upload key 71:18:F1, 9 adhan, tanwir+darwish, no harmain, md5 91506ad3…), quran-karim-v5.50-play.apk (test only). Debug copies deleted. Report plans/play-restore.html.
   Goal check: Play = GitHub minus Haramain -> more complete app on Play.
   Resume: owner OK -> QA-history + qa-items (play-restore.js, play-emu.js) + qa_render, commit (only my files; other session's pngs/fg-options stay out), push chore/backlog-cleanup, gh release v5.50 on quran-karim-builds; owner uploads the AAB to Play himself.
+- 2026-12-14 Release 5.50 DONE (owner OK «أيوه، انشر»): commit b085aff pushed (chore/backlog-cleanup); gh release v5.50 on quran-karim-builds (Latest), asset quran-karim-v5.50.apk 70,266,435 B, sha256 9bbcd805… = local, signer 7d8b31d2. APK/AAB web files = committed files (md5 app.js d8e81417).
+  Play AAB ready for the owner: quran-karim/quran-karim-v5.50-play.aab (57,853,114 B, md5 91506ad3…, upload key 71:18:F1, versionCode 98 > Play 91).
+  Resume: owner uploads the AAB to Play Console (Alpha) himself; then a real adhan on the phone with the Play build (emulator only so far).
