@@ -1874,3 +1874,5 @@ Resume: wait for user: more comments, or OK for Phase 2 prototype (P2.1-P2.4 per
   Resume: if QA stops, rerun tools/qa/run-parallel.js; then bump 5.49 / versionCode 97 / sw quran-v93 (precedent 215c016), build, verify signer 7d8b31d2, ask owner OK to release.
 - 2026-12-14 Full QA (Husary radio + Jaber): run-parallel 710 x4; new G7 checks PASS on all 4; C7 fajr check failed x4 = test time window (fajr..fajr+60, today's fajr alarm already past) -> ui.js skips today, hifz group rerun 177/0; C27b flaky once (kfold). data.py 28/0, REGISTRY OK.
   Resume: owner OK for release 5.49 -> bump manifest 97/5.49, index.html version, sw quran-v93, qa_render, QA-history, build-win.py, verify signer 7d8b31d2, commit + push, gh release on quran-karim-builds.
+- 2026-12-14 Release 5.49 DONE (owner OK «Approve»): commit 35d9e74 pushed (chore/backlog-cleanup); APK quran-karim-v5.49.apk 70,266,435 B, md5 a0e15f46…, signer 7d8b31d2, aapt2 97/5.49; gh release v5.49 on quran-karim-builds.
+  Resume: phone test of the new reciters (offline save + replay via AudioCache) when the phone is connected; Play AAB only with owner OK.
