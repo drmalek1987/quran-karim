@@ -211,6 +211,9 @@
   if (EDS.shamarly) { EDS.shamarly.crop = [3, 2, 6, 8.5]; EDS.shamarly.ar = 1.414; EDS.shamarly.cropFrom = 4; }
   // The Google Play build leaves out the scanned edition, which has no publishing licence (build.sh with PLAY=1 sets this in flags.js).
   if (window.NO_HARMAIN) { delete EDS.harmain; document.querySelectorAll('[data-ed="harmain"]').forEach(function (x) { x.remove(); }); }
+  // Owner decision 2026-12-14: the Play build holds back the hifz programme «مجلسك» (#/talqin/p, hzprog.js) until the owner says; build-win.py sets NO_MAJLIS in flags.js.
+  // The code and q.hzProg stay untouched; with the flag the programme is simply absent (home card, hub card, reminders, route, invitation).
+  function majlisOn() { return !window.NO_MAJLIS; }
   var edition = load("edition", "kfgqpc");
   if (!EDS[edition]) edition = EDS.kfgqpc ? "kfgqpc" : "harmain";
   function useEdition(id) {
@@ -1031,14 +1034,14 @@
   // a programme (st on/pause) -> «أكمل المقطع» if a piece was left on the page, else «مجلسك اليوم» + p.sum + the minutes; else «النهارده» (td) when something is memorised; else the invitation (hidden by its ✕ = q.hzHomeX)
   function homeHifzCard(td) {
     var p = load("hzProg", null), en = hzEn();
-    if (p && (p.st === "on" || p.st === "pause")) {
+    if (majlisOn() && p && (p.st === "on" || p.st === "pause")) {
       var pc = hzPgCard(); if (pc) return pc;
       var sm = (en && p.sumEn) || p.sum, mn = p.sumM > 0 ? p.sumM : 0;
       return '<div class="kcard hz-hc" id="hzHC" role="button" tabindex="0"><span class="kc-txt"><small>' + (en ? "Today's session" : "مجلسك اليوم") + "</small>" + (sm ? "<b>" + esc(sm) + "</b>" : "") +
         (mn ? "<small>" + (en ? "The session takes about " + hzCnt(mn, "min") : "المجلس نحو " + hzCnt(mn, "min")) + "</small>" : "") + '</span><button type="button" class="td-go" id="hzHCGo">' + (en ? "Enter the session" : "ادخل المجلس") + "</button></div>";
     }
     if (td) return td;
-    if (load("hzHomeX", 0)) return "";
+    if (!majlisOn() || load("hzHomeX", 0)) return "";
     return '<div class="kcard hz-hc" id="hzHC" role="button" tabindex="0"><span class="kc-txt"><small>' + (en ? "Memorisation" : "برنامج الحفظ") + "</small><b>" + (en ? "Start the memorisation programme" : "ابدأ برنامج الحفظ") + "</b><small>" +
       (en ? "Your session: a daily plan the shaykh follows with you" : "مجلسك: خطة يومية يتابعك فيها الشيخ") + '</small></span><button type="button" class="td-go" id="hzHCGo">' + (en ? "Start" : "ابدأ") +
       '</button><button type="button" class="hz-hcx" id="hzHCx" aria-label="' + (en ? "Hide" : "إخفاء") + '">' + ic("x") + "</button></div>";
@@ -4117,6 +4120,8 @@
     ["p1", "أول ورد محفوظ", "اجتزت أول ورد في برنامج الحفظ"], ["p7", "سبعة مجالس متتالية", "حضرت سبعة مجالس حفظ متتالية"],
     ["p30", "ثلاثون مجلسًا", "حضرت ثلاثين مجلسًا من برنامج الحفظ"], ["pq", "عشرة أوراد من أول محاولة", "عشرة أوراد من أول محاولة بإتقان ٩٥٪ أو أكثر"],
     ["pend", "ختم المقدار", "أتممت حفظ مقدار الخطة كله"]];
+  // Play without the programme (NO_MAJLIS): its badges ("p…") would only advertise a session the reader cannot open.
+  if (!majlisOn()) BADGES = BADGES.filter(function (b) { return b[0].charAt(0) !== "p"; });
   function rewards() { var r = load("rewards", null) || {}; r.days = r.days || {}; r.khatmas = r.khatmas || 0; r.got = r.got || []; return r; }
   // Days in a row the portion was read, up to today (or yesterday, while today's is still to read).
   function streak(r) {
@@ -5129,7 +5134,7 @@
   }
   function syncAlarms() {
     if (!window.AppBridge || !AppBridge.setAlarms) return;
-    var ev = [], rc = remCfg(), cfg = prayerCfg(), loc = load("qiblaLoc", null), k = load(edKey("khatma"), null), base = new Date(), hp = load("hzProg", null), loud = load("adhanLoud", false) ? 1 : 0;
+    var ev = [], rc = remCfg(), cfg = prayerCfg(), loc = load("qiblaLoc", null), k = load(edKey("khatma"), null), base = new Date(), hp = majlisOn() ? load("hzProg", null) : null, loud = load("adhanLoud", false) ? 1 : 0;
     for (var d = 0; d < 30; d++) {
       var day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d);
       function at(t) { var p = t.split(":"); return new Date(day.getFullYear(), day.getMonth(), day.getDate(), +p[0], +p[1]).getTime(); }
@@ -5416,7 +5421,7 @@
   // Shown once (q.tourDone); automatically only on home, after the welcome, never under automation (QA forces it with window.__tour(true)).
   var tour = (function () {
     var DEFS = [
-      ['#tabbar button[data-h="#/hifz"]', "من تبويب الحفظ تصل إلى مجلسك وأدواتك."],
+      ['#tabbar button[data-h="#/hifz"]', window.NO_MAJLIS ? "من تبويب الحفظ تصل إلى أدوات الحفظ والمراجعة." : "من تبويب الحفظ تصل إلى مجلسك وأدواتك."],
       ['#tabbar button[data-h="#/more"]', "من «المزيد» تصل إلى الختمة وسائر الأدوات."],
       ["#btnSettings", "من الإعدادات تضبط القراءة والمظهر والصوت والتنبيهات."],
       ["#rdMic, #idxMic", "اضغط الميكروفون لتقرأ الآية بصوتك فيفتحها التطبيق ويتابع تلاوتك."],
@@ -6048,7 +6053,7 @@
     if (p.nn) return false;   // C22b: a placement-only plan is its declared (adopted) units only
     return hzKeyCmp(u.s0 + ":" + u.a0, p.to) <= 0 && hzKeyCmp(u.s1 + ":" + u.a1, p.from) >= 0;
   }
-  function hzProgOn() { var p = load("hzProg", null); return p && (p.st === "on" || p.st === "pause") ? p : null; }
+  function hzProgOn() { if (!majlisOn()) return null; var p = load("hzProg", null); return p && (p.st === "on" || p.st === "pause") ? p : null; }
   // today's due units: [all, those inside the running programme's scope]
   function hzDueSplit(p) {
     var due = hzDueList(0, hzSchedData()), n = 0;
@@ -6062,7 +6067,7 @@
     // C18 (Q5): the majlis scene under the first card's title in both states; hzSprite lives in app.js, so the hub still never loads hzprog.js
     hzSprite();
     var hubScene = '<svg class="hub-scn" viewBox="0 0 360 176" aria-hidden="true" focusable="false"><use href="#hz-scn" width="360" height="176"/></svg>';
-    var card = p
+    var card = !majlisOn() ? "" : p
       ? "<h3>" + L("مجلسك اليوم", "Today's session") + "</h3>" + ((en && p.sumEn) || p.sum ? '<p class="hint">' + ((en && p.sumEn) || p.sum) + "</p>" : "") +
         hubScene + '<button type="button" class="hz-btn block" data-go="#/talqin/p">' + L("ادخل المجلس", "Enter the session") + "</button>"
       : "<h3>" + L("ابدأ برنامج الحفظ", "Start the memorisation programme") + '</h3><p class="hint">' + L("مجلسك: خطة يومية يتابعك فيها الشيخ", "Your session: a daily plan the shaykh follows with you") +
@@ -6070,7 +6075,7 @@
     var T = [["#/talqin", "wave", "sun", "التلقين", "Talqin", "اسمع وردّد", "Listen and repeat"], ["#/hifztest", "eyeoff", "tjw", "اختبار الحفظ", "Memorisation test", "اختبر أي موضع", "Test any passage"],
       ["#/mutash", "list", "qra", "المتشابهات", "Similar verses", "فرّق المتشابه", "Tell similar verses apart"], ["#/hifzmap", "grid", "tjw", "خريطة الحفظ", "Memorisation map", "أين وصلت", "Where you are"],
       ["#/hifzlog", "check", "qib", "سجل المراجعة", "Review log", "كل المواعيد", "All due dates"]];
-    view.innerHTML = '<div class="hub-card">' + card + "</div>" +
+    view.innerHTML = (card ? '<div class="hub-card">' + card + "</div>" : "") +
       (out > 0 ? '<div class="hub-card"><div class="hub-row"><div><h3>' + (p ? L("مراجعة اليوم (خارج البرنامج): ", "Today's review (outside the programme): ") : L("مراجعة اليوم: ", "Today's review: ")) + hzCnt(out, "quarter") +
         '</h3></div><button type="button" class="hz-btn sm" data-go="#/hifzlog">' + L("راجع", "Review") + "</button></div></div>" : "") +
       '<section class="more-g"><h3 class="more-h">' + L("أدوات", "Tools") + '</h3><div class="tiles more tools">' + T.map(function (t, i) {
@@ -7086,7 +7091,7 @@
     // C12c: the ledger is written only here, by the reader's press (the live marks of finish() are not the ledger); no hzprog.js on this screen
     function addRev(marks, sc) { hzRecord(marks, sc, { rev: false, memo: function () { return a === 1 && b === cnt; }, sp: (function () { var o = {}; o[s] = sc; return o; })() }); syncAlarms(); }
     function invite(sc, host) {   // the one-time invitation after the 3rd passing result, for a reader without a running programme
-      if (sc < HZ_PASS) return;
+      if (sc < HZ_PASS || !majlisOn()) return;
       var n = load("tqPass", 0) + 1, pr = load("hzProg", null);
       save("tqPass", n);
       if (n < 3 || load("tqInv", 0) || (pr && (pr.st === "on" || pr.st === "pause"))) return;
@@ -7971,6 +7976,7 @@
     save("talqin", { s: m.s, a: m.a, b: m.b, n: m.n }); tqPgAuto = true; hzGo("#/talqin");
   }
   function hzPgCard() {   // the home / programme card «أكمل المقطع n من N»
+    if (!majlisOn()) return "";
     var p = load("hzProg", null), m = p && p.st === "on" && p.day && p.day.mp, en = hzEn();
     if (!m || m.d !== todayStr() || m.k === "tq") return "";   // (an old talqin-on-the-page note is ignored)
     return '<button type="button" class="continue hz-resume" id="hzPgRes" data-a="pgres">' + ic("book") + '<span class="hzr-t"><span>' + (en ? "Memorisation session" : "مجلس الحفظ") + "</span><b>" +
@@ -9699,7 +9705,7 @@
     } else if (h === "#/students") {
       showStudents();
     } else if (h === "#/talqin/p") {
-      showHzProg();
+      if (majlisOn()) showHzProg(); else location.replace("#/hifz");
     } else if ((m = h.match(/^#\/talqin(?:\/(\d+))?/))) {
       showTalqin(m[1] ? +m[1] : 0);
     } else if (h === "#/welcome") {

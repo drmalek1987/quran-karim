@@ -85,6 +85,8 @@ def main():
     # PLAY_KEEP=harmain,darwish,tanwir,adhan keeps the ones whose written permission has arrived.
     # Default (owner decision 2026-12-14, licences-status.md): keep adhan, tanwir, darwish; only Haramain stays out.
     # PLAY_KEEP="" (set but empty) still drops all four, as a quick way back if a rights complaint comes in.
+    # "majlis" is not a licence item: owner decision 2026-12-14 holds the hifz programme «مجلسك» (#/talqin/p) back from Play until the owner says.
+    # It is NOT in the default, so PLAY=1 alone hides it (window.NO_MAJLIS); PLAY_KEEP="adhan,tanwir,darwish,majlis" brings it back. The GitHub build always shows it.
     keep = set(filter(None, os.environ.get("PLAY_KEEP", "adhan,tanwir,darwish").split(",")))
     drop_books = [b for b in ("darwish", "tanwir") if b not in keep]
     no_adhan = PLAY and "adhan" not in keep
@@ -98,8 +100,8 @@ def main():
             res_dir = os.path.join(OUT, "res-play"); shutil.copytree(os.path.join(HERE, "android", "res"), res_dir)
             for f in glob.glob(os.path.join(res_dir, "raw", "adhan_*")): os.remove(f)
         with open(os.path.join(W, "flags.js"), "w", newline="\n") as f:
-            f.write("window.NO_HARMAIN = %s;\nwindow.NO_BOOKS = %s;\nwindow.NO_ADHAN_AUDIO = %s;\n" % (
-                "true" if "harmain" not in keep else "false", json.dumps(drop_books), "true" if no_adhan else "false"))
+            f.write("window.NO_HARMAIN = %s;\nwindow.NO_BOOKS = %s;\nwindow.NO_ADHAN_AUDIO = %s;\nwindow.NO_MAJLIS = %s;\n" % (
+                "true" if "harmain" not in keep else "false", json.dumps(drop_books), "true" if no_adhan else "false", "true" if "majlis" not in keep else "false"))
 
     # Page images are not in the APK: one zip per edition for the release the app downloads from (EdStore.java).
     ZD = os.path.join(OUT, "editions-zips"); os.makedirs(ZD)

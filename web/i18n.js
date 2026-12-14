@@ -101,7 +101,7 @@
     "حفظت # سورة (#٪ من القرآن)": "# surahs memorised (#% of the Quran)", "# آية": "# verses", "راجعتها من # يوم": "revised # days ago", "راجع اليوم": "Revise today", "اقرأ": "Read", "راجعتها ✓": "Revised ✓", "اختبرني": "Test me",
     "اضغط على السورة عندما تحفظها. وبعد أن تراجع سورة اضغط «راجعتها» ليرشّح لك التطبيق التالية.": "Tap a surah once you know it. After revising one, tap «Revised» so the app suggests the next.",
     "أدعية مختارة": "Selected duas", "اختبار الحفظ": "Memorisation test", "إمساكية رمضان": "Ramadan timetable", "شاشة الترحيب": "Welcome screen",
-    "من تبويب الحفظ تصل إلى مجلسك وأدواتك.": "From the Memorise tab you reach your session and your tools.", "من «المزيد» تصل إلى الختمة وسائر الأدوات.": "From «More» you reach the khatma and the other tools.",
+    "من تبويب الحفظ تصل إلى أدوات الحفظ والمراجعة.": "From the Memorise tab you reach the memorisation and review tools.", "من تبويب الحفظ تصل إلى مجلسك وأدواتك.": "From the Memorise tab you reach your session and your tools.", "من «المزيد» تصل إلى الختمة وسائر الأدوات.": "From «More» you reach the khatma and the other tools.",
     "من الإعدادات تضبط القراءة والمظهر والصوت والتنبيهات.": "Settings let you adjust reading, appearance, audio and reminders.",
     "اضغط الميكروفون لتقرأ الآية بصوتك فيفتحها التطبيق ويتابع تلاوتك.": "Tap the microphone and recite an ayah: the app opens it and follows your recitation.",
     "خريطة الحفظ تُريك ما حفظته وما يحتاج إلى مراجعة.": "The memorisation map shows what you have memorised and what needs revision.",

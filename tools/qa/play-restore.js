@@ -74,6 +74,35 @@ function report(name, ok, info) { ok ? pass++ : fail++; console.log((ok ? 'PASS'
   const ab = await p.evaluate(() => [...document.querySelectorAll('.about-box')].map(x => x.textContent).join(' '));
   report('حول التطبيق: درويش + ابن عاشور + Athan-MP3 (عربي و EN)', /درويش/.test(ab) && /ابن عاشور/.test(ab) && /Athan-MP3/.test(ab) && /Darwish/.test(ab) && /Ibn 'Ashur/.test(ab), '');
 
+  // The hifz programme «مجلسك» (#/talqin/p) is held back from Play (owner decision 2026-12-14, window.NO_MAJLIS); the rest of hifz stays.
+  await p.evaluate(() => { localStorage.setItem('q.edition', '"kfgqpc"'); localStorage.removeItem('q.hzProg'); });
+  const mj = await p.evaluate(() => window.NO_MAJLIS);
+  report('flags.js: NO_MAJLIS=true (برنامج مجلسك محجوب)', mj === true, String(mj));
+  async function majlisChecks(label) {
+    await p.goto(URL + '#/'); await p.reload(); await wait(900);
+    const hc = await p.evaluate(() => document.querySelectorAll('#hzHC, #hzPgRes').length);
+    report('الرئيسية بلا كرت المجلس (' + label + ')', hc === 0, String(hc));
+    await p.goto(URL + '#/hifz'); await wait(700);
+    const hub = await p.evaluate(() => ({ prog: document.querySelectorAll('[data-go="#/talqin/p"]').length, line: document.querySelectorAll('#hzProgLine').length,
+      tiles: ['#/hifztest', '#/hifzmap', '#/hifzlog', '#/mutash', '#/talqin'].filter(h => document.querySelector('.tile[data-h="' + h + '"]')).length }));
+    report('مركز الحفظ: بلا كرت البرنامج وأدواته باقية (' + label + ')', hub.prog === 0 && hub.line === 0 && hub.tiles === 5, JSON.stringify(hub));
+    await p.goto(URL + '#/talqin/p'); await wait(700);
+    const h = await p.evaluate(() => location.hash);
+    report('#/talqin/p يرجع إلى #/hifz (' + label + ')', h === '#/hifz', h);
+    await p.evaluate(() => { __calls.length = 0; syncAlarms(); });
+    const hashes = await p.evaluate(() => { const c = __calls.filter(c => c[0] === 'alarms').pop(); return c ? JSON.parse(c[1]).filter(e => e.hash === '#/talqin/p').length : -1; });
+    report('التنبيهات بلا #/talqin/p (' + label + ')', hashes === 0, String(hashes));
+  }
+  await majlisChecks('بلا برنامج');
+  await p.evaluate(() => { const d = new Date(Date.now() + 7 * 864e5), z = n => ('0' + n).slice(-2);
+    localStorage.setItem('q.hzProg', JSON.stringify({ st: 'on', rem: 'morning', days: [0, 1, 2, 3, 4, 5, 6], start: '2020-01-01', sum: 'ورد اليوم', sumM: 20, nn: 0,
+      ptNd: d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()), ptJ: 30, day: { d: '2020-01-01' } })); });
+  await majlisChecks('برنامج قائم');
+  // The programme's badges («سبعة مجالس متتالية» …) would advertise it in #/stats › المكافآت: none of them in Play.
+  await p.evaluate(() => { location.hash = '#/stats'; }); await p.waitForTimeout(800);
+  const bd = await p.evaluate(() => { const g = document.querySelector('.rw-grid'); return g ? { n: g.children.length, txt: g.textContent } : null; });
+  report('#/stats › المكافآت: مفيهاش أوسمة برنامج الحفظ (مجالس / أوراد محفوظة)', !!bd && bd.n > 0 && !/مجالس|مجلسًا|ورد محفوظ|ختم المقدار/.test(bd.txt), bd ? bd.n + ' badges' : 'no grid');
+
   await b.close();
   console.log('TOTAL\t' + pass + ' PASS, ' + fail + ' FAIL');
   process.exit(fail ? 1 : 0);

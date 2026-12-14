@@ -2,3 +2,4 @@
 window.NO_HARMAIN = false;
 window.NO_BOOKS = [];
 window.NO_ADHAN_AUDIO = false;
+window.NO_MAJLIS = false;

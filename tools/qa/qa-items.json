@@ -4662,6 +4662,35 @@
    "how": "manual",
    "ui_group": null,
    "device": "any"
+  },
+  {
+   "id": "FUN-PRAYER-ALARMS-05",
+   "char": "PLY",
+   "feature": "prayer.alarms",
+   "title_ar": "«تشغيل الأذان في الوضع الصامت»: الأذان يُسمع بمستوى صوت المنبّه والهاتف صامت",
+   "steps_ar": [
+    "الإعدادات › الصوت والتلاوة: فعّل «تشغيل الأذان في الوضع الصامت».",
+    "ضع الهاتف على الصامت، وشغّل LOUD=1 node tools/qa/play-emu.js (المحاكي يُوضع على الصامت تلقائيًّا؛ الهاتف الحقيقي يضعه صاحبه)."
+   ],
+   "expected_ar": "الأذان يعمل من التطبيق على USAGE_ALARM، وإشعار واحد في قناة adhan_loud، وزر «إيقاف الأذان» يوقف الصوت ويزيل الإشعار. والخيار مطفأ افتراضيًّا، وإطفاؤه يعيد السلوك القديم.",
+   "priority": "P0",
+   "how": "manual",
+   "ui_group": null,
+   "device": "any"
+  },
+  {
+   "id": "PLY-BUILD-MAJLIS-01",
+   "char": "PLY",
+   "feature": "hifz.programme",
+   "title_ar": "نسخة Play بلا برنامج الحفظ «مجلسك» (قرار صاحب المشروع 14 ديسمبر 2026) حتى يأذن بإعادته",
+   "steps_ar": [
+    "ابنِ PLAY=1 وشغّل play-restore.js على نسخة مفكوكة الكتب (QK_WEB)."
+   ],
+   "expected_ar": "NO_MAJLIS=true؛ لا كارت «مجلسك» في الرئيسية ولا في تبويب الحفظ؛ أدوات الحفظ الخمس باقية؛ ‎#/talqin/p يفتح ‎#/hifz؛ لا تذكيرات للبرنامج؛ لا أوسمة للبرنامج في المكافآت. وعلى web/ (GitHub) تفشل هذه الفحوص، أي أن الاختبار يميّز النسختين. لإعادته: PLAY_KEEP=adhan,tanwir,darwish,majlis.",
+   "priority": "P0",
+   "how": "manual",
+   "ui_group": null,
+   "device": "any"
   }
  ]
 }
