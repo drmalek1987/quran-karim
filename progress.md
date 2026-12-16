@@ -2040,3 +2040,4 @@ Resume: install quran-karim-v5.51-memA.apk on the phone when it is reconnected (
 Resume: ship A (memC code) in the next release with full QA; Play AAB/upload only on owner OK. Plan C stays backup.
 - 2026-12-16 owner: build next release (5.52) + full QA at next PC start. Scheduled task quran-karim-5-52-build-qa (one-time 18:00 or next app launch).
 Resume: the scheduled task builds 5.52 (Play AAB + GitHub APK), runs full QA, writes plans/report-5.52.html; then owner approval for GitHub release + Play upload.
+- 2026-12-16 naming fix (owner): one app «لوْح» in two builds, لوح (Play)=com.lawh.quran and لوح (GitHub)=com.quran.karim; «قرآن كريم» is only the project/package name. Fixed in plans/play-2027-02-requirements.md and the scheduled task title.
