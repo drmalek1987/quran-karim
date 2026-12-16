@@ -242,6 +242,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (nv != null) nv.foreground();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         web.onResume();
@@ -263,6 +269,13 @@ public class MainActivity extends Activity {
         nv.background();
         recite.background();
         super.onStop();
+    }
+
+    // Frees the recognition model under memory pressure (Play memory rule).
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (nv != null) nv.trim(level);
     }
 
     @Override

@@ -77,6 +77,13 @@ class NvAsr {
     private volatile long partMs = 0;
     private OrtEnvironment env;
     private OrtSession session;
+    // 2026-12-16 Play memory rule (anon RSS+swap P90): the session (~350 MB native) is closed 60 s after the app is hidden
+    // or at once under memory pressure; a reload costs ~1.6 s on M2007J3SY, so a quick trip out and back keeps it.
+    // The freed pages go back to the system at the allocator's next activity (trim, return), not at once: see
+    // plans/play-2027-02-requirements.md and plan C (plans/2026-12-16-asr-process-plan-C.md) if Play reports too much.
+    private static final long IDLE_RELEASE_MS = 60000;
+    private final android.os.Handler idle = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable idleRelease = new Runnable() { public void run() { release(); } };
     private String[] vocab;
     private volatile Thread rec;
     private volatile int micId = 0;   // 5.34 #39: the input the reader chose (AudioDeviceInfo id), 0 = the phone decides
@@ -120,6 +127,7 @@ class NvAsr {
     @JavascriptInterface
     public void start() {
         act.runOnUiThread(new Runnable() { public void run() {
+            idle.removeCallbacks(idleRelease);
             // Android 5.x has no runtime permissions (granted at install) and no checkSelfPermission.
             if (android.os.Build.VERSION.SDK_INT >= 23 && act.checkSelfPermission("android.permission.RECORD_AUDIO") != PackageManager.PERMISSION_GRANTED) {
                 act.requestPermissions(new String[] { "android.permission.RECORD_AUDIO" }, PERMISSION_REQUEST); return;
@@ -210,16 +218,36 @@ class NvAsr {
     public void stop() { stoppedGen = gen.get(); on = false; gen.incrementAndGet(); tell("", "state:stopped"); }
 
     /** The app left the screen: the microphone never stays open behind it. */
-    void background() { if (on) stop(); }
+    void background() {
+        if (on) stop();
+        idle.removeCallbacks(idleRelease); idle.postDelayed(idleRelease, IDLE_RELEASE_MS);
+    }
+
+    // Back on screen: the model stays loaded.
+    void foreground() { idle.removeCallbacks(idleRelease); }
+
+    // TRIM_MEMORY_UI_HIDDEN is deliberately ignored (it comes as soon as the app is hidden; the 60 s delay handles that
+    // case); release() itself skips while the mic is on.
+    void trim(int level) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+                || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+                || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            idle.removeCallbacks(idleRelease); release();
+        }
+    }
 
     // After a model update (Settings › Downloads) the next start() loads the new files instead of the open session.
     @JavascriptInterface
-    public void reload() {
-        work.execute(new Runnable() { public void run() {
-            if (on) return;
-            try { if (session != null) session.close(); } catch (Exception e) { }
-            session = null;
-        } });
+    public void reload() { release(); }
+
+    private void release() {
+        try {
+            work.execute(new Runnable() { public void run() {
+                if (on) return;
+                try { if (session != null) session.close(); } catch (Exception e) { }
+                session = null;
+            } });
+        } catch (java.util.concurrent.RejectedExecutionException e) { }
     }
 
     /** The mic test asked for the permission: on a yes the page runs the test again. */
@@ -298,6 +326,7 @@ class NvAsr {
 
     // The session is closed on the worker, after any decode still running (closing it under a running decode can crash natively).
     void shutdown() {
+        idle.removeCallbacks(idleRelease);
         on = false; gen.incrementAndGet();
         try {
             work.execute(new Runnable() { public void run() { try { if (session != null) session.close(); } catch (Exception e) { } session = null; } });
@@ -342,6 +371,7 @@ class NvAsr {
         session = env.createSession(model.getAbsolutePath(), o);
         tables();
     }
+
 
     private static String read(File f) throws Exception {
         InputStream in = new FileInputStream(f); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
