@@ -246,6 +246,10 @@ class NvAsr {
                 if (on) return;
                 try { if (session != null) session.close(); } catch (Exception e) { }
                 session = null;
+                // The native allocator keeps the freed pages (in swap, still counted by Play) until something trims it;
+                // `dumpsys meminfo` did (304 -> 69 MB on M2007J3SY): same calls as its app side, heap query then a GC.
+                android.os.Debug.getNativeHeapFreeSize();
+                Runtime.getRuntime().gc();
             } });
         } catch (java.util.concurrent.RejectedExecutionException e) { }
     }
