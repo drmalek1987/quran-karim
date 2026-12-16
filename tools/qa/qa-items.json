@@ -2048,6 +2048,23 @@
    "device": "phone"
   },
   {
+   "id": "PER-ASR-RECITE-03",
+   "char": "PER",
+   "feature": "asr.recite",
+   "title_ar": "ذاكرة التسميع بعد الخمول",
+   "steps_ar": [
+    "شغّل المايك (تشغيل بارد ~1.6 ث).",
+    "اخرج إلى الشاشة الرئيسية ٣٠ ث وارجع: المايك سريع (النموذج باقٍ).",
+    "اخرج ٧٠ ث واقرأ RssAnon + VmSwap من /proc/<pid>/status.",
+    "ارجع وشغّل المايك (إعادة تحميل ~1.6 ث)."
+   ],
+   "expected_ar": "بعد ٧٠ ث في الخلفية RssAnon + VmSwap أقل من 120 MB، والمايك يعمل بعد العودة.",
+   "priority": "P1",
+   "how": "manual",
+   "ui_group": null,
+   "device": "phone"
+  },
+  {
    "id": "PER-SEARCH-MAIN-01",
    "char": "PER",
    "feature": "search.main",

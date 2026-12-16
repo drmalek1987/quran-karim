@@ -1,5 +1,5 @@
 // Play-build checks after the 2026-12-14 owner decision (store/licences-status.md): the Play build keeps the adhan
-// recordings, Ibn Ashur's tanwir and Darwish's i'rab/balagha; only the Haramain edition is left out.
+// recordings, Ibn Ashur's tanwir and Darwish's i'rab/balagha; the Haramain edition is back since 2026-12-16 (Dar Misr permission).
 // Usage: QK_WEB=<build>/assets/web node tools/qa/play-restore.js   (QK_WEB = the web folder a PLAY=1 build staged)
 const path = require('path');
 const { chromium } = (() => { try { return require('playwright'); } catch (e) {
@@ -26,7 +26,7 @@ function report(name, ok, info) { ok ? pass++ : fail++; console.log((ok ? 'PASS'
   await p.reload(); await wait(800);
 
   const flags = await p.evaluate(() => ({ h: window.NO_HARMAIN, b: window.NO_BOOKS, a: window.NO_ADHAN_AUDIO }));
-  report('flags.js: NO_HARMAIN=true, NO_BOOKS=[], NO_ADHAN_AUDIO=false', flags.h === true && JSON.stringify(flags.b) === '[]' && flags.a === false, JSON.stringify(flags));
+  report('flags.js: NO_HARMAIN=false, NO_BOOKS=[], NO_ADHAN_AUDIO=false', flags.h === false && JSON.stringify(flags.b) === '[]' && flags.a === false, JSON.stringify(flags));
 
   // Muezzins: all nine voices + alarm + silent in the picker, preview sends the voice id, alarms carry the chosen voice.
   await p.goto(URL + '#/prayer'); await wait(900);
@@ -59,16 +59,14 @@ function report(name, ok, info) { ok ? pass++ : fail++; console.log((ok ? 'PASS'
     report('بلاغة درويش تفتح على ' + s + ':' + a, bl.length > 0 && !/no tab|still loading/.test(bl), bl.length + ' ' + bl.slice(0, 50));
   }
 
-  // Haramain stays out: not in the edition list and no edition files.
-  // the edition picker keeps its other buttons; Haramain's button, credits and files are gone
+  // Haramain is back: its button sits in the edition picker next to the others (its pages download as harmain.zip, like the rest).
   const ed = await p.evaluate(() => ({ btn: [...document.querySelectorAll('button[data-v]')].map(x => x.dataset.v).filter(v => /^(kfgqpc|kfold|shamarly|harmain)$/.test(v)),
     any: document.querySelectorAll('[data-ed="harmain"]').length }));
-  report('طبعة الحرمين مش ظاهرة (زرار الطبعة والـ credit والملفات)', ed.btn.includes('kfgqpc') && !ed.btn.includes('harmain') && ed.any === 0 && !require_exists(), JSON.stringify(ed));
-  // someone whose saved edition was Haramain does not land on it
+  report('طبعة الحرمين ظاهرة في اختيار الطبعة', ed.btn.includes('kfgqpc') && ed.btn.includes('harmain'), JSON.stringify(ed));
+  // someone whose saved edition is Haramain stays on it
   await p.evaluate(() => localStorage.setItem('q.edition', '"harmain"')); await p.goto(URL + '#/'); await p.reload(); await wait(900);
   const cur = await p.evaluate(() => [...document.querySelectorAll('button[data-v][data-ed="harmain"], #edPick .on, .seg .on')].map(x => x.dataset.v || x.textContent).join(','));
-  report('اللي كان مختار الحرمين ما بيفتحش عليها', !/harmain|الحرمين/.test(cur), cur);
-  function require_exists() { return require('fs').existsSync(path.join(WEB, 'editions', 'harmain-w')); }
+  report('اللي مختار الحرمين بيفتح عليها', /harmain|الحرمين/.test(cur), cur);
 
   // Credits in the About box: Darwish, Ibn Ashur, Athan-MP3 present (both languages' boxes).
   const ab = await p.evaluate(() => [...document.querySelectorAll('.about-box')].map(x => x.textContent).join(' '));

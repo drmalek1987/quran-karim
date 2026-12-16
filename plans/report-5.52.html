@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقرير الإصدار 5.52</title>
+<style>
+  body { font-family: "Segoe UI", Tahoma, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height: 1.8; color: #1d2a24; background: #fbfaf6; }
+  h1 { font-size: 1.6rem; margin-bottom: .2rem; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; border-bottom: 1px solid #d9d4c5; padding-bottom: .3rem; }
+  .sub { color: #5d6b63; margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+  th, td { border: 1px solid #d9d4c5; padding: .4rem .6rem; text-align: right; }
+  th { background: #efebdf; }
+  .ok { color: #1f7a45; font-weight: 600; }
+  .warn { color: #9a5b00; font-weight: 600; }
+  code, .ltr { direction: ltr; unicode-bidi: isolate; font-family: Consolas, monospace; font-size: .92em; }
+  .box { background: #fff; border: 1px solid #d9d4c5; border-radius: 6px; padding: .8rem 1rem; }
+</style>
+</head>
+<body>
+<h1>الإصدار 5.52 — البناء والفحص الكامل</h1>
+<p class="sub">16 ديسمبر 2026 · الفرع <code>chore/backlog-cleanup</code></p>
+
+<h2>ما الجديد</h2>
+<ul>
+  <li>يحرّر التطبيق نموذج التسميع (ONNX) بعد 60 ثانية من دخوله الخلفية، وعند ضغط الذاكرة (onTrimMemory)، ثم يعيد الصفحات المحرَّرة إلى النظام (<code>1f55050</code> و<code>ad878ae</code>).</li>
+  <li>عادت طبعة الحرمين إلى نسخة Play بعد إذن دار مصر الكتابي، بقرار المالك اليوم. صار الإعداد الافتراضي <code>PLAY_KEEP=adhan,tanwir,darwish,harmain</code>، ويبقى برنامج «مجلسك» محجوبًا (<code>NO_MAJLIS=true</code>).</li>
+</ul>
+
+<h2>ملفات البناء</h2>
+<table>
+  <tr><th>الملف</th><th>الحجم</th><th>التفاصيل</th></tr>
+  <tr><td class="ltr">quran-karim-v5.52-play.aab</td><td class="ltr">58,669,592 B (55.9 MB)</td><td>نسخة Play، <span class="ltr">com.lawh.quran</span>، موقَّعة بمفتاح الرفع. داخل <span class="ltr">flags.js</span>: <span class="ltr">NO_HARMAIN=false، NO_BOOKS=[]، NO_ADHAN_AUDIO=false، NO_MAJLIS=true</span></td></tr>
+  <tr><td class="ltr">quran-karim-v5.52.apk</td><td class="ltr">70,266,435 B (67.0 MB)</td><td>نسخة GitHub، <span class="ltr">com.quran.karim</span>، الإصدار 5.52 / 100، الموقِّع <span class="ltr">7d8b31d2…</span> <span class="ok">✓</span>، MD5 <span class="ltr">7E29A76B9C3C7CA33BB717457D558A8B</span></td></tr>
+  <tr><td>ملفات الطبعات (تُنزَّل من داخل التطبيق)</td><td colspan="2" class="ltr">harmain.zip 46.0 MB · kfgqpc.zip 51.6 MB · kfold.zip 45.0 MB · shamarly.zip 35.7 MB</td></tr>
+</table>
+
+<h2>نتائج الفحص</h2>
+<table>
+  <tr><th>الفحص</th><th>النتيجة</th></tr>
+  <tr><td>واجهة التطبيق <span class="ltr">ui.js</span> على طبعة الملك فهد (kfgqpc)</td><td class="ok">712 نجاح، 0 إخفاق</td></tr>
+  <tr><td>واجهة التطبيق على الطبعة القديمة (kfold)</td><td class="ok">712 نجاح، 0 إخفاق</td></tr>
+  <tr><td>واجهة التطبيق على طبعة الشمرلي (shamarly)</td><td class="ok">712 نجاح، 0 إخفاق</td></tr>
+  <tr><td>واجهة التطبيق على طبعة الحرمين (harmain)</td><td class="ok">712 نجاح، 0 إخفاق</td></tr>
+  <tr><td>البيانات <span class="ltr">data.py web</span></td><td class="ok">28 نجاح، 0 إخفاق</td></tr>
+  <tr><td>سجلّ الأثر <span class="ltr">impact.js --check-registry</span></td><td class="ok">REGISTRY OK</td></tr>
+  <tr><td>فحص نسخة Play <span class="ltr">play-restore.js</span></td><td class="ok">26 نجاح، 0 إخفاق</td></tr>
+</table>
+<p>المجموع: <b>2848 فحصًا للواجهة بلا إخفاق</b>، واستغرق 49.5 دقيقة.</p>
+<div class="box">
+  <b>ملاحظة عن فحص Play:</b> شُغّل أولًا على مجلّد الويب كما هو في البناء، فأخفقت 9 فحوص للكتب. السبب في بيئة الفحص وحدها: الكتب داخل البناء مضغوطة بـ <span class="ltr">.br</span>، ولا يفكّها إلا <span class="ltr">MainActivity</span> على الهاتف. أُعيد الفحص على مجلّد هجين (الكتب نفسها غير مضغوطة من <span class="ltr">web/books</span>) كما في 5.50 و5.51، فنجح 26/0. وعُكست فحوص الحرمين لتطابق القرار الجديد: الزر ظاهر، ومن اختار الحرمين يبقى عليها.
+</div>
+
+<h2>فحص الهاتف</h2>
+<p class="warn">لم يُجرَ: الهاتف bee81250 لم يكن موصولًا (<span class="ltr">adb devices</span> فارغة).</p>
+<p>البند الجديد <b>«ذاكرة التسميع بعد الخمول»</b> (<span class="ltr">PER-ASR-RECITE-03</span>) أُضيف إلى قائمة الفحص، ولم يُختبر بعد على هذا البناء. القياس السابق على الهاتف للكود نفسه: الذاكرة في الخلفية من 309 إلى 76 MB، وإعادة التحميل نحو 1.6 ثانية.</p>
+
+<h2>ملفات تغيّرت</h2>
+<ul>
+  <li>رقم الإصدار: <code>android/AndroidManifest.xml</code> و<code>web/index.html</code> و<code>web/sw.js</code> (<span class="ltr">quran-v96</span>).</li>
+  <li>ملاحظات الإصدار: <code>store/release-notes-5.52.txt</code> و<code>store/release-notes-5.52-en.txt</code>.</li>
+  <li>الحرمين في Play: <code>build-win.py</code> و<code>tools/qa/play-restore.js</code> و<code>store/licences-status.md</code>.</li>
+  <li>QA: <code>tools/qa/qa-items.json</code> و<code>QA-checklist.md</code> و<code>plans/qa-checklist.html</code> و<code>QA-history.md</code>.</li>
+</ul>
+
+<h2>ينتظر موافقتك</h2>
+<ol>
+  <li>نشر الإصدار على GitHub في المستودع الخاص <span class="ltr">drmalek1987/quran-karim-builds</span>. سأحذف من ملاحظاته سطر الحرمين، لأن نسخة GitHub فيها الحرمين دائمًا.</li>
+  <li>رفع <span class="ltr">quran-karim-v5.52-play.aab</span> إلى الاختبار المفتوح على Google Play.</li>
+</ol>
+</body>
+</html>

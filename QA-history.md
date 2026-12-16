@@ -860,6 +860,12 @@ On the phone:
 - Features: new reciter «الحصري (الإذاعة المصرية)» / "Al-Husary (Egyptian Radio)" (after the teaching mushaf; 6348 owner-reviewed per-ayah files on lawh-audio.pages.dev/Husary_Radio_Hafs_96kbps, 54 sampled URLs = 200 audio/mpeg with the local size); new reciter «علي جابر» / "Ali Jaber" from everyayah.com (Ali_Jaber_64kbps). Credits name the Radio recording (MSA + EN).
 - Release: versionCode 97, versionName 5.49, sw quran-v93. APK signer 7d8b31d2. Not tested on the phone: offline save + replay of the new reciters through AudioCache.
 
+## 5.52 (2026-12-16) — ASR model memory released in the background; Haramain back in the Play build
+- Automated: web/ run-parallel 712 x4 = 2848, 0 FAIL (49.5 min wall). data.py web 28/0. impact.js --check-registry OK. play-restore.js on the Play web (books decoded) 26/0, with its Haramain checks turned around (button shown, a saved Haramain edition stays on it, NO_HARMAIN=false).
+- Features: NvAsr releases the ONNX session 60 s after onStop and on onTrimMemory (BACKGROUND/RUNNING_LOW/CRITICAL), then gives the freed native pages back (1f55050, ad878ae; phone M2007J3SY before release: background 309 -> 76 MB, reload ~1.6 s). Owner decision 2026-12-16 after Dar Misr's written permission: the default PLAY_KEEP is now adhan,tanwir,darwish,harmain; «مجلسك» stays hidden on Play (NO_MAJLIS=true).
+- New phone item PER-ASR-RECITE-03 «ذاكرة التسميع بعد الخمول». Not tested on the phone in this run (bee81250 not connected).
+- Files: quran-karim-v5.52.apk (com.quran.karim, 100, 7d8b31d2), quran-karim-v5.52-play.aab (com.lawh.quran, upload key, NO_HARMAIN=false, NO_MAJLIS=true). sw quran-v96.
+
 ## 5.51 (2026-12-14) — adhan in silent mode (option); Play build without the hifz programme
 - Automated: web/ run-parallel 712 x4 = 2848, 1 FAIL (shamarly C27b, periodic-test score 90% instead of 50% under load; rerun 3/0, flaky). data.py 28/0. play-restore.js on the Play web (books decoded, page images linked) 26/0; on web/ it fails exactly the 3 Haramain + 9 majlis checks (tells the builds apart).
 - Features: «تشغيل الأذان في الوضع الصامت» (Settings › الصوت والتلاوة, off by default; AdhanService plays on USAGE_ALARM). Owner decision 2026-12-14: Play holds back the hifz programme «مجلسك» (NO_MAJLIS; PLAY_KEEP=...,majlis brings it back); GitHub keeps it.

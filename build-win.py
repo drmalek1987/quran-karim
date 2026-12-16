@@ -83,11 +83,12 @@ def main():
     # PLAY=1: the Google Play build, without content that has no publishing licence (store/licences-status.md):
     # the scanned Haramain edition + its tajweed layer, Darwish i'rab/balagha, Ibn Ashur's tanwir, the adhan recordings.
     # PLAY_KEEP=harmain,darwish,tanwir,adhan keeps the ones whose written permission has arrived.
-    # Default (owner decision 2026-12-14, licences-status.md): keep adhan, tanwir, darwish; only Haramain stays out.
+    # Default (owner decisions 2026-12-14 and 2026-12-16, licences-status.md): keep all four; Haramain came back after
+    # Dar Misr's written permission (2026-12-16).
     # PLAY_KEEP="" (set but empty) still drops all four, as a quick way back if a rights complaint comes in.
     # "majlis" is not a licence item: owner decision 2026-12-14 holds the hifz programme «مجلسك» (#/talqin/p) back from Play until the owner says.
-    # It is NOT in the default, so PLAY=1 alone hides it (window.NO_MAJLIS); PLAY_KEEP="adhan,tanwir,darwish,majlis" brings it back. The GitHub build always shows it.
-    keep = set(filter(None, os.environ.get("PLAY_KEEP", "adhan,tanwir,darwish").split(",")))
+    # It is NOT in the default, so PLAY=1 alone hides it (window.NO_MAJLIS); PLAY_KEEP="adhan,tanwir,darwish,harmain,majlis" brings it back. The GitHub build always shows it.
+    keep = set(filter(None, os.environ.get("PLAY_KEEP", "adhan,tanwir,darwish,harmain").split(",")))
     drop_books = [b for b in ("darwish", "tanwir") if b not in keep]
     no_adhan = PLAY and "adhan" not in keep
     res_dir = os.path.join(HERE, "android", "res")
