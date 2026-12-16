@@ -52,9 +52,17 @@
   <b>ملاحظة عن فحص Play:</b> شُغّل أولًا على مجلّد الويب كما هو في البناء، فأخفقت 9 فحوص للكتب. السبب في بيئة الفحص وحدها: الكتب داخل البناء مضغوطة بـ <span class="ltr">.br</span>، ولا يفكّها إلا <span class="ltr">MainActivity</span> على الهاتف. أُعيد الفحص على مجلّد هجين (الكتب نفسها غير مضغوطة من <span class="ltr">web/books</span>) كما في 5.50 و5.51، فنجح 26/0. وعُكست فحوص الحرمين لتطابق القرار الجديد: الزر ظاهر، ومن اختار الحرمين يبقى عليها.
 </div>
 
-<h2>فحص الهاتف</h2>
-<p class="warn">لم يُجرَ: الهاتف bee81250 لم يكن موصولًا (<span class="ltr">adb devices</span> فارغة).</p>
-<p>البند الجديد <b>«ذاكرة التسميع بعد الخمول»</b> (<span class="ltr">PER-ASR-RECITE-03</span>) أُضيف إلى قائمة الفحص، ولم يُختبر بعد على هذا البناء. القياس السابق على الهاتف للكود نفسه: الذاكرة في الخلفية من 309 إلى 76 MB، وإعادة التحميل نحو 1.6 ثانية.</p>
+<h2>فحص الهاتف (bee81250، Xiaomi M2007J3SY، 19:55–19:59)</h2>
+<p>ثُبّت <span class="ltr">quran-karim-v5.52.apk</span> فوق <span class="ltr">com.quran.karim</span> (الإصدار 100 / 5.52). المايك المستعمل هو مايك صفحة المصحف، لا مايك البحث. وقبل كل لمسة فُحصت حالة المكالمة (<span class="ltr">mCallState=0</span>) والتطبيق الظاهر والقفل.</p>
+<table>
+  <tr><th>الخطوة</th><th>النتيجة</th><th>المتوقع</th></tr>
+  <tr><td>تشغيل المايك أول مرة (تحميل النموذج)</td><td class="ok">النموذج في الذاكرة بعد نحو 1.7 ث من اللمسة (منها نحو 0.3 ث تأخر adb)</td><td>~1.6 ث</td></tr>
+  <tr><td>الخلفية 30 ث ثم العودة والمايك</td><td class="ok">بدأ المايك بلا إعادة تحميل (لا قفزة في RssAnon)، وظهر «ابدأ القراءة» خلال نحو ثانية</td><td>النموذج باقٍ</td></tr>
+  <tr><td>الخلفية 70 ث: <span class="ltr">RssAnon + VmSwap</span></td><td class="ok">63 MB (35 + 28)، وكانت قبل التحرير 370 MB</td><td>أقل من 120 MB</td></tr>
+  <tr><td>العودة والمايك (إعادة التحميل)</td><td class="ok">النموذج في الذاكرة بعد نحو 1.3 ث، والمايك سمع كلام الغرفة</td><td>~1.6 ث</td></tr>
+  <tr><td>موضع «متابعة القراءة»</td><td class="ok">بقي سورة البقرة · صفحة ٤ قبل الفحص وبعده</td><td>بلا تغيير</td></tr>
+</table>
+<p>البند <span class="ltr">PER-ASR-RECITE-03</span> «ذاكرة التسميع بعد الخمول»: <b class="ok">نجح</b>.</p>
 
 <h2>ملفات تغيّرت</h2>
 <ul>
@@ -64,9 +72,12 @@
   <li>QA: <code>tools/qa/qa-items.json</code> و<code>QA-checklist.md</code> و<code>plans/qa-checklist.html</code> و<code>QA-history.md</code>.</li>
 </ul>
 
+<h2>النشر</h2>
+<ul>
+  <li class="ok">نُشر إصدار GitHub v5.52 في المستودع الخاص <span class="ltr">drmalek1987/quran-karim-builds</span> بموافقة المالك، والـ APK بحجم مطابق.</li>
+</ul>
 <h2>ينتظر موافقتك</h2>
 <ol>
-  <li>نشر الإصدار على GitHub في المستودع الخاص <span class="ltr">drmalek1987/quran-karim-builds</span>. سأحذف من ملاحظاته سطر الحرمين، لأن نسخة GitHub فيها الحرمين دائمًا.</li>
   <li>رفع <span class="ltr">quran-karim-v5.52-play.aab</span> إلى الاختبار المفتوح على Google Play.</li>
 </ol>
 </body>
