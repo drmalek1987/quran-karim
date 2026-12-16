@@ -1,2 +1,2 @@
-• New: the Haramain mushaf (Dar Misr print), with the publisher's permission.
+• New: the Haramain mushaf (Dar Misr print).
 • Lower memory use after recitation recognition while the app is in the background, so your phone stays lighter and faster.
