@@ -361,18 +361,24 @@
     "js": [
      "showPagesV",
      "scrollUnderBar",
-     "hzV"
+     "hzV",
+     "capKeep",
+     "capHoldBtn",
+     "capHoldOff",
+     "hifzFollow"
     ],
     "keys": [],
     "java": [],
     "css": [
-     ".vread"
+     ".vread",
+     ".cap-go"
     ]
    },
    "ui_groups": [
     "مزايا نسخة 3.4",
     "نسخة 5.34",
-    "نسخة 5.28"
+    "نسخة 5.28",
+    "نسخة 5.53 (A9)"
    ],
    "phone": [],
    "risk": "med",
@@ -1203,7 +1209,8 @@
      "hzHidden",
      "hzWb",
      "hzWbMask",
-     "hifzFlip"
+     "hifzFlip",
+     "QA_hifzBar"
     ],
     "keys": [
      "q.hifzAyat",
@@ -1213,13 +1220,15 @@
     "java": [],
     "css": [
      ".hifz-mask",
-     "#hifzBar"
+     "#hifzBar",
+     ".hz-bad"
     ]
    },
    "ui_groups": [
     "الحفظ والمراجعة",
     "نسخة 5.27 (C)",
-    "W-track (W3/W4)"
+    "W-track (W3/W4)",
+    "نسخة 5.53 (A11)"
    ],
    "phone": [],
    "risk": "high",
@@ -1266,7 +1275,8 @@
     "مزايا نسخة 3.7",
     "نسخة 5.13 (باتش 2)",
     "نسخة 5.15 (Sprint A)",
-    "نسخة 5.26 (A)"
+    "نسخة 5.26 (A)",
+    "نسخة 5.53 (A11)"
    ],
    "phone": [],
    "risk": "high",

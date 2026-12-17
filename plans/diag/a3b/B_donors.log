@@ -1,0 +1,11 @@
+th -1000000000.0 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -40 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -20 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -12 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -8 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -5 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+done
+
+real	1m51.788s
+user	0m0.031s
+sys	0m0.000s

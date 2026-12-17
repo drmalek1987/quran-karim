@@ -1,0 +1,84 @@
+{
+ "method": "PC Java 17 (android Ctc.java forced+score, ctcM algorithm, group() excluded), median of 7 reps after 3 warm-ups per piece, cached piece logprobs of the pos runs. Extra = tB - tbase (new call: tB). \"affected\" = finals with an ayah-final trailing candidate. PC JIT-warm Java != phone ART cold/slow cores: multiply by roughly 5-15x for a rough phone figure.",
+ "main": {
+  "finals": 2252,
+  "today_ctc_calls": 203,
+  "trailing_candidates": 65,
+  "B_new_calls": 50,
+  "B_extra_unit_on_existing_call": 15,
+  "new_call_ms": {
+   "n": 50,
+   "median": 0.104,
+   "p95": 1.173
+  },
+  "extra_unit_ms": {
+   "n": 15,
+   "median": 0.03,
+   "p95": 0.08
+  },
+  "today_call_ms_sample": {
+   "n": 38,
+   "median": 0.098,
+   "p95": 0.758
+  },
+  "extra_per_final_ALL_ms": {
+   "median": 0.0,
+   "p95": 0.0,
+   "p99": 0.118,
+   "max": 1.408,
+   "mean": 0.0073
+  },
+  "extra_per_final_affected_ms": {
+   "n": 65,
+   "median": 0.09,
+   "p95": 1.151,
+   "max": 1.408
+  }
+ },
+ "donors": {
+  "finals": 1307,
+  "today_ctc_calls": 247,
+  "trailing_candidates": 9,
+  "B_new_calls": 9,
+  "B_extra_unit_on_existing_call": 0,
+  "new_call_ms": {
+   "n": 9,
+   "median": 0.27,
+   "p95": 1.151
+  },
+  "extra_unit_ms": {
+   "n": 0,
+   "median": null,
+   "p95": null
+  },
+  "today_call_ms_sample": {
+   "n": 32,
+   "median": 0.601,
+   "p95": 1.312
+  },
+  "extra_per_final_ALL_ms": {
+   "median": 0.0,
+   "p95": 0.0,
+   "p99": 0.0,
+   "max": 1.399,
+   "mean": 0.0032
+  },
+  "extra_per_final_affected_ms": {
+   "n": 9,
+   "median": 0.27,
+   "p95": 1.151,
+   "max": 1.399
+  }
+ },
+ "pooled": {
+  "extra_per_final_ALL_ms": {
+   "median": 0.0,
+   "p95": 0.0,
+   "p99": 0.096
+  },
+  "extra_per_final_affected_ms": {
+   "median": 0.094,
+   "p95": 1.172
+  }
+ }
+}

@@ -126,6 +126,45 @@ async function run(b) {
     await ev(() => localStorage.removeItem('q.hifzFlip'));
     out.I = { flipBtn, top0, fol, moved, nxOk, off };
   }
+  // J) 5.53 A3-a: a word shown green stays green when the final / a later piece judges it wrong; a never-green wrong word stays red
+  {
+    const f = await facts(whole); const w0 = f.w[0], k0 = f.it[0][0] + ':' + f.it[0][1], key = i => k0 + ':' + i, V = () => ev(() => Object.assign({}, window.__rec.V));
+    await startTest(whole);
+    const ext = f.w[1] ? f.w[1].slice(0, 1) : [];
+    await say(w0.concat(ext).join(' '), 'partial'); await wait(250);
+    const bad = w0.slice(); bad[1] = 'كتاب';
+    await say(bad.concat(ext).join(' '), 'final'); await wait(300);
+    const v1 = await V();
+    // J3: the next piece re-reads the first ayah with another word wrong -> earlier greens stay
+    const bad2 = w0.slice(); bad2[2] = 'كتاب';
+    await say(bad2.join(' '), 'partial'); await wait(150); await say(bad2.join(' '), 'final'); await wait(300);
+    const v3 = await V(); await stopTest(); await wait(300);
+    // J2: never shown green, wrong in the final -> red
+    await startTest(whole);
+    const bad3 = w0.slice(); bad3[1] = 'كتاب';
+    await say(bad3.join(' '), 'final'); await wait(300);
+    const v2 = await V(); await stopTest(); await wait(300);
+    out.J = { n: w0.length, j1: v1[key(1)], j3: v3[key(1)], j3b: v3[key(2)], j2: v2[key(1)] };
+  }
+  // K) 5.53 A3-b: the ASR drops the LAST word of a piece (the ayah's final word): a final CTC check (mocked NvBridge.ctcM, margin of that word)
+  // judges it in that piece: K1 margin -1 -> right (ayah complete, no red after the next piece), K2 0.5 -> unsure (2), K3 5 -> unjudged, then red (0) after the next piece as before
+  {
+    const f = await facts(whole), w0 = f.w[0], k0 = f.it[0][0] + ':' + f.it[0][1], kl = k0 + ':' + (w0.length - 1), k1 = f.it[1][0] + ':' + f.it[1][1];
+    const V = () => ev(() => Object.assign({}, window.__rec.V));
+    await ev(() => { window.nvSeq = 0; window.NvBridge = { ready: () => true, start() {}, stop() {}, setPace() {}, mics: () => '[]', vocab: () => JSON.stringify(['\u2581قل', 'هُو', '\u2581', 'ـ']), ctc: () => '[]', ctcSetup: () => true,
+      ctcM(seq, w) { const u = JSON.parse(w); return JSON.stringify(u.map((x, i) => i === (window.__kP === 2 ? 0 : u.length - 1) ? window.__kM : -5)); } }; });
+    const one = async m => {
+      await ev(m => { window.__kM = m; window.__kP = 1; }, m); await startTest(whole);
+      await ev(() => { window.nvSeq++; }); await say(w0.slice(0, -1).join(' '), 'final'); await wait(300);
+      const v1 = await V(), ptr1 = await ev(() => window.__rec.ptr), shown1 = await ev(k => !!window.hifz && !!window.hifz.shown && window.hifz.shown[k], k0);
+      await ev(() => { window.nvSeq++; window.__kP = 2; }); await say(f.w[1].join(' '), 'final'); await wait(300);
+      const v2 = await V(), reds = Object.keys(v2).filter(x => x.startsWith(k0 + ':') && v2[x] === 0);
+      await stopTest(); await wait(300);
+      return { last1: v1[kl], ptr1, ptrOk: ptr1 === k1 + ':0' || ptr1 === kl, last2: v2[kl], reds: reds.length };
+    };
+    out.K = { n: w0.length, k1: await one(-1), k2: await one(0.5), k3: await one(5) };
+    await ev(() => { delete window.NvBridge; });
+  }
   // H) decode time reaches the stats
   await ev(() => { window.nvMs = 420; window.nvLen = 3000; window.onRecite('بسم الله', 'partial'); });
   out.H = await ev(() => { const S = JSON.parse(localStorage.getItem('q.asrStats') || '{}'), d = Object.values(S).pop() || {}; return [d.dms, d.dn, d.dlen]; });

@@ -1,0 +1,407 @@
+{
+ "method": "p1b_port_eval ctc_up final verdict (shipped f1s9w5 gate, g3 d4, cached lp), app rLocal instrumented for per-word op (a3b_spans.js). A3-b neutral = final 0 AND (rLocal op d OR word outside every placed span) AND last expected word of its piece (placed: span end b-1; unplaced: clip end or last word of a gap before next placed piece) AND last word of its ayah in the expected text. neg = random same-length swap at neg_j (Random(1), identical to p1b_port_eval); endA = swap clip-final ayah-final word; endB = swap ayah-final word ending a mid-clip piece.",
+ "main": {
+  "neg": {
+   "ho_noisy10": {
+    "negatives": 310,
+    "caught_today": 308,
+    "deletion_type": 20,
+    "neutral_under_A3b": 6,
+    "neutral_strict_clipend_only": 6,
+    "caught_after": 302,
+    "drop_n": 6,
+    "drop_pct_of_caught": 1.95,
+    "caught_pct_today": 99.35,
+    "caught_pct_after": 97.42
+   },
+   "ho_noisy20": {
+    "negatives": 310,
+    "caught_today": 309,
+    "deletion_type": 14,
+    "neutral_under_A3b": 5,
+    "neutral_strict_clipend_only": 5,
+    "caught_after": 304,
+    "drop_n": 5,
+    "drop_pct_of_caught": 1.62,
+    "caught_pct_today": 99.68,
+    "caught_pct_after": 98.06
+   },
+   "ho_noisy5": {
+    "negatives": 310,
+    "caught_today": 305,
+    "deletion_type": 24,
+    "neutral_under_A3b": 10,
+    "neutral_strict_clipend_only": 10,
+    "caught_after": 295,
+    "drop_n": 10,
+    "drop_pct_of_caught": 3.28,
+    "caught_pct_today": 98.39,
+    "caught_pct_after": 95.16
+   },
+   "ho_reciters": {
+    "negatives": 160,
+    "caught_today": 160,
+    "deletion_type": 1,
+    "neutral_under_A3b": 1,
+    "neutral_strict_clipend_only": 1,
+    "caught_after": 159,
+    "drop_n": 1,
+    "drop_pct_of_caught": 0.62,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 99.38
+   },
+   "ho_retasy": {
+    "negatives": 150,
+    "caught_today": 150,
+    "deletion_type": 6,
+    "neutral_under_A3b": 5,
+    "neutral_strict_clipend_only": 5,
+    "caught_after": 145,
+    "drop_n": 5,
+    "drop_pct_of_caught": 3.33,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 96.67
+   },
+   "ho_retasy_wrong": {
+    "negatives": 100,
+    "caught_today": 100,
+    "deletion_type": 10,
+    "neutral_under_A3b": 3,
+    "neutral_strict_clipend_only": 3,
+    "caught_after": 97,
+    "drop_n": 3,
+    "drop_pct_of_caught": 3.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 97.0
+   },
+   "test_L1": {
+    "negatives": 169,
+    "caught_today": 168,
+    "deletion_type": 2,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 168,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 99.41,
+    "caught_pct_after": 99.41
+   },
+   "test_L2": {
+    "negatives": 194,
+    "caught_today": 188,
+    "deletion_type": 4,
+    "neutral_under_A3b": 1,
+    "neutral_strict_clipend_only": 1,
+    "caught_after": 187,
+    "drop_n": 1,
+    "drop_pct_of_caught": 0.53,
+    "caught_pct_today": 96.91,
+    "caught_pct_after": 96.39
+   },
+   "test_L3": {
+    "negatives": 203,
+    "caught_today": 200,
+    "deletion_type": 4,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 200,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 98.52,
+    "caught_pct_after": 98.52
+   },
+   "ALL": {
+    "negatives": 1906,
+    "caught_today": 1888,
+    "deletion_type": 85,
+    "neutral_under_A3b": 31,
+    "neutral_strict_clipend_only": 31,
+    "caught_after": 1857,
+    "drop_n": 31,
+    "drop_pct_of_caught": 1.64,
+    "caught_pct_today": 99.06,
+    "caught_pct_after": 97.43
+   }
+  },
+  "endA": {
+   "ho_noisy10": {
+    "negatives": 310,
+    "caught_today": 309,
+    "deletion_type": 35,
+    "neutral_under_A3b": 35,
+    "neutral_strict_clipend_only": 35,
+    "caught_after": 274,
+    "drop_n": 35,
+    "drop_pct_of_caught": 11.33,
+    "caught_pct_today": 99.68,
+    "caught_pct_after": 88.39
+   },
+   "ho_noisy20": {
+    "negatives": 310,
+    "caught_today": 307,
+    "deletion_type": 22,
+    "neutral_under_A3b": 22,
+    "neutral_strict_clipend_only": 22,
+    "caught_after": 285,
+    "drop_n": 22,
+    "drop_pct_of_caught": 7.17,
+    "caught_pct_today": 99.03,
+    "caught_pct_after": 91.94
+   },
+   "ho_noisy5": {
+    "negatives": 310,
+    "caught_today": 307,
+    "deletion_type": 54,
+    "neutral_under_A3b": 54,
+    "neutral_strict_clipend_only": 54,
+    "caught_after": 253,
+    "drop_n": 54,
+    "drop_pct_of_caught": 17.59,
+    "caught_pct_today": 99.03,
+    "caught_pct_after": 81.61
+   },
+   "ho_reciters": {
+    "negatives": 160,
+    "caught_today": 158,
+    "deletion_type": 5,
+    "neutral_under_A3b": 5,
+    "neutral_strict_clipend_only": 5,
+    "caught_after": 153,
+    "drop_n": 5,
+    "drop_pct_of_caught": 3.16,
+    "caught_pct_today": 98.75,
+    "caught_pct_after": 95.62
+   },
+   "ho_retasy": {
+    "negatives": 150,
+    "caught_today": 149,
+    "deletion_type": 9,
+    "neutral_under_A3b": 9,
+    "neutral_strict_clipend_only": 9,
+    "caught_after": 140,
+    "drop_n": 9,
+    "drop_pct_of_caught": 6.04,
+    "caught_pct_today": 99.33,
+    "caught_pct_after": 93.33
+   },
+   "ho_retasy_wrong": {
+    "negatives": 100,
+    "caught_today": 100,
+    "deletion_type": 11,
+    "neutral_under_A3b": 11,
+    "neutral_strict_clipend_only": 11,
+    "caught_after": 89,
+    "drop_n": 11,
+    "drop_pct_of_caught": 11.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 89.0
+   },
+   "test_L1": {
+    "negatives": 8,
+    "caught_today": 8,
+    "deletion_type": 0,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 8,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 100.0
+   },
+   "test_L2": {
+    "negatives": 4,
+    "caught_today": 4,
+    "deletion_type": 1,
+    "neutral_under_A3b": 1,
+    "neutral_strict_clipend_only": 1,
+    "caught_after": 3,
+    "drop_n": 1,
+    "drop_pct_of_caught": 25.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 75.0
+   },
+   "test_L3": {
+    "negatives": 2,
+    "caught_today": 2,
+    "deletion_type": 0,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 2,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 100.0
+   },
+   "ALL": {
+    "negatives": 1354,
+    "caught_today": 1344,
+    "deletion_type": 137,
+    "neutral_under_A3b": 137,
+    "neutral_strict_clipend_only": 137,
+    "caught_after": 1207,
+    "drop_n": 137,
+    "drop_pct_of_caught": 10.19,
+    "caught_pct_today": 99.26,
+    "caught_pct_after": 89.14
+   }
+  },
+  "endB": {
+   "test_L1": {
+    "negatives": 2,
+    "caught_today": 2,
+    "deletion_type": 0,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 2,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 100.0
+   },
+   "test_L2": {
+    "negatives": 9,
+    "caught_today": 9,
+    "deletion_type": 1,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 9,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 100.0
+   },
+   "test_L3": {
+    "negatives": 6,
+    "caught_today": 6,
+    "deletion_type": 2,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 6,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 100.0
+   },
+   "ALL": {
+    "negatives": 17,
+    "caught_today": 17,
+    "deletion_type": 3,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 17,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 100.0,
+    "caught_pct_after": 100.0
+   }
+  },
+  "ho_retasy_wrong_real": {
+   "clips": 100,
+   "red_words_today": 25,
+   "red_words_neutral": 7,
+   "red_words_neutral_strict": 7,
+   "clips_with_red_today": 14,
+   "clips_with_red_after": 12,
+   "clips_with_red_after_strict": 12
+  },
+  "positives_check": {
+   "final_red_words": 349,
+   "neutral_under_A3b": 96,
+   "neutral_strict": 96
+  }
+ },
+ "donors": {
+  "neg": {
+   "donors": {
+    "negatives": 1132,
+    "caught_today": 1124,
+    "deletion_type": 58,
+    "neutral_under_A3b": 14,
+    "neutral_strict_clipend_only": 14,
+    "caught_after": 1110,
+    "drop_n": 14,
+    "drop_pct_of_caught": 1.25,
+    "caught_pct_today": 99.29,
+    "caught_pct_after": 98.06
+   },
+   "ALL": {
+    "negatives": 1132,
+    "caught_today": 1124,
+    "deletion_type": 58,
+    "neutral_under_A3b": 14,
+    "neutral_strict_clipend_only": 14,
+    "caught_after": 1110,
+    "drop_n": 14,
+    "drop_pct_of_caught": 1.25,
+    "caught_pct_today": 99.29,
+    "caught_pct_after": 98.06
+   }
+  },
+  "endA": {
+   "donors": {
+    "negatives": 501,
+    "caught_today": 498,
+    "deletion_type": 24,
+    "neutral_under_A3b": 24,
+    "neutral_strict_clipend_only": 24,
+    "caught_after": 474,
+    "drop_n": 24,
+    "drop_pct_of_caught": 4.82,
+    "caught_pct_today": 99.4,
+    "caught_pct_after": 94.61
+   },
+   "ALL": {
+    "negatives": 501,
+    "caught_today": 498,
+    "deletion_type": 24,
+    "neutral_under_A3b": 24,
+    "neutral_strict_clipend_only": 24,
+    "caught_after": 474,
+    "drop_n": 24,
+    "drop_pct_of_caught": 4.82,
+    "caught_pct_today": 99.4,
+    "caught_pct_after": 94.61
+   }
+  },
+  "endB": {
+   "donors": {
+    "negatives": 112,
+    "caught_today": 111,
+    "deletion_type": 3,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 111,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 99.11,
+    "caught_pct_after": 99.11
+   },
+   "ALL": {
+    "negatives": 112,
+    "caught_today": 111,
+    "deletion_type": 3,
+    "neutral_under_A3b": 0,
+    "neutral_strict_clipend_only": 0,
+    "caught_after": 111,
+    "drop_n": 0,
+    "drop_pct_of_caught": 0.0,
+    "caught_pct_today": 99.11,
+    "caught_pct_after": 99.11
+   }
+  },
+  "ho_retasy_wrong_real": {
+   "clips": 0,
+   "red_words_today": 0,
+   "red_words_neutral": 0,
+   "red_words_neutral_strict": 0,
+   "clips_with_red_today": 0,
+   "clips_with_red_after": 0,
+   "clips_with_red_after_strict": 0
+  },
+  "positives_check": {
+   "final_red_words": 92,
+   "neutral_under_A3b": 7,
+   "neutral_strict": 7
+  }
+ }
+}

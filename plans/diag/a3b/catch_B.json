@@ -1,0 +1,438 @@
+{
+ "main": {
+  "positives": {
+   "clean": {
+    "clips": 876,
+    "words": 5283,
+    "red_today": 64,
+    "red_B": 60,
+    "to_right": 4,
+    "to_unsure": 0,
+    "extra_units": 10,
+    "pieces": 970,
+    "units": 5271,
+    "extra_letters": 57
+   },
+   "ho_retasy_wrong": {
+    "clips": 100,
+    "words": 415,
+    "red_today": 25,
+    "red_B": 23,
+    "to_right": 1,
+    "to_unsure": 1,
+    "extra_units": 4,
+    "pieces": 102,
+    "units": 401,
+    "extra_letters": 21
+   },
+   "noisy": {
+    "clips": 930,
+    "words": 6081,
+    "red_today": 247,
+    "red_B": 239,
+    "to_right": 6,
+    "to_unsure": 2,
+    "extra_units": 51,
+    "pieces": 1180,
+    "units": 5976,
+    "extra_letters": 277
+   },
+   "ALL": {
+    "clips": 1906,
+    "words": 11779,
+    "red_today": 336,
+    "red_B": 322,
+    "to_right": 11,
+    "to_unsure": 3,
+    "extra_units": 65,
+    "pieces": 2252,
+    "units": 11648,
+    "extra_letters": 355
+   }
+  },
+  "neg_random_swap": {
+   "ho_noisy10": {
+    "negatives": 310,
+    "caught_today": 308,
+    "caught_B": 308,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 99.35,
+    "caught_pct_B": 99.35
+   },
+   "ho_noisy20": {
+    "negatives": 310,
+    "caught_today": 308,
+    "caught_B": 308,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 99.35,
+    "caught_pct_B": 99.35
+   },
+   "ho_noisy5": {
+    "negatives": 310,
+    "caught_today": 304,
+    "caught_B": 304,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.06,
+    "caught_pct_B": 98.06
+   },
+   "ho_reciters": {
+    "negatives": 160,
+    "caught_today": 160,
+    "caught_B": 160,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   },
+   "ho_retasy": {
+    "negatives": 150,
+    "caught_today": 150,
+    "caught_B": 150,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   },
+   "ho_retasy_wrong": {
+    "negatives": 100,
+    "caught_today": 100,
+    "caught_B": 100,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   },
+   "test_L1": {
+    "negatives": 169,
+    "caught_today": 167,
+    "caught_B": 167,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.82,
+    "caught_pct_B": 98.82
+   },
+   "test_L2": {
+    "negatives": 194,
+    "caught_today": 187,
+    "caught_B": 187,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 96.39,
+    "caught_pct_B": 96.39
+   },
+   "test_L3": {
+    "negatives": 203,
+    "caught_today": 200,
+    "caught_B": 200,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.52,
+    "caught_pct_B": 98.52
+   },
+   "ALL": {
+    "negatives": 1906,
+    "caught_today": 1884,
+    "caught_B": 1884,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.85,
+    "caught_pct_B": 98.85
+   }
+  },
+  "neg_clip_final_ayah_final": {
+   "ho_noisy10": {
+    "negatives": 310,
+    "caught_today": 309,
+    "caught_B": 309,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 99.68,
+    "caught_pct_B": 99.68
+   },
+   "ho_noisy20": {
+    "negatives": 310,
+    "caught_today": 306,
+    "caught_B": 306,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.71,
+    "caught_pct_B": 98.71
+   },
+   "ho_noisy5": {
+    "negatives": 310,
+    "caught_today": 306,
+    "caught_B": 306,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.71,
+    "caught_pct_B": 98.71
+   },
+   "ho_reciters": {
+    "negatives": 160,
+    "caught_today": 158,
+    "caught_B": 158,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.75,
+    "caught_pct_B": 98.75
+   },
+   "ho_retasy": {
+    "negatives": 150,
+    "caught_today": 149,
+    "caught_B": 149,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 99.33,
+    "caught_pct_B": 99.33
+   },
+   "ho_retasy_wrong": {
+    "negatives": 100,
+    "caught_today": 100,
+    "caught_B": 100,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   },
+   "test_L1": {
+    "negatives": 8,
+    "caught_today": 7,
+    "caught_B": 7,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 87.5,
+    "caught_pct_B": 87.5
+   },
+   "test_L2": {
+    "negatives": 4,
+    "caught_today": 3,
+    "caught_B": 3,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 75.0,
+    "caught_pct_B": 75.0
+   },
+   "test_L3": {
+    "negatives": 2,
+    "caught_today": 2,
+    "caught_B": 2,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   },
+   "ALL": {
+    "negatives": 1354,
+    "caught_today": 1340,
+    "caught_B": 1340,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.97,
+    "caught_pct_B": 98.97
+   }
+  },
+  "neg_piece_end_ayah_final": {
+   "test_L1": {
+    "negatives": 2,
+    "caught_today": 2,
+    "caught_B": 2,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   },
+   "test_L2": {
+    "negatives": 9,
+    "caught_today": 9,
+    "caught_B": 9,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   },
+   "test_L3": {
+    "negatives": 6,
+    "caught_today": 6,
+    "caught_B": 6,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   },
+   "ALL": {
+    "negatives": 17,
+    "caught_today": 17,
+    "caught_B": 17,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 100.0,
+    "caught_pct_B": 100.0
+   }
+  },
+  "ho_retasy_wrong_real": {
+   "clips": 100,
+   "clips_flagged_today": 14,
+   "clips_flagged_B": 13,
+   "red_words_today": 25,
+   "red_words_B": 23
+  }
+ },
+ "donors": {
+  "positives": {
+   "donors": {
+    "clips": 1132,
+    "words": 15326,
+    "red_today": 84,
+    "red_B": 81,
+    "to_right": 1,
+    "to_unsure": 2,
+    "extra_units": 9,
+    "pieces": 1307,
+    "units": 15286,
+    "extra_letters": 45
+   },
+   "ALL": {
+    "clips": 1132,
+    "words": 15326,
+    "red_today": 84,
+    "red_B": 81,
+    "to_right": 1,
+    "to_unsure": 2,
+    "extra_units": 9,
+    "pieces": 1307,
+    "units": 15286,
+    "extra_letters": 45
+   }
+  },
+  "neg_random_swap": {
+   "donors": {
+    "negatives": 1132,
+    "caught_today": 1120,
+    "caught_B": 1120,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.94,
+    "caught_pct_B": 98.94
+   },
+   "ALL": {
+    "negatives": 1132,
+    "caught_today": 1120,
+    "caught_B": 1120,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 98.94,
+    "caught_pct_B": 98.94
+   }
+  },
+  "neg_clip_final_ayah_final": {
+   "donors": {
+    "negatives": 501,
+    "caught_today": 498,
+    "caught_B": 498,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 99.4,
+    "caught_pct_B": 99.4
+   },
+   "ALL": {
+    "negatives": 501,
+    "caught_today": 498,
+    "caught_B": 498,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 99.4,
+    "caught_pct_B": 99.4
+   }
+  },
+  "neg_piece_end_ayah_final": {
+   "donors": {
+    "negatives": 112,
+    "caught_today": 111,
+    "caught_B": 111,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 99.11,
+    "caught_pct_B": 99.11
+   },
+   "ALL": {
+    "negatives": 112,
+    "caught_today": 111,
+    "caught_B": 111,
+    "drop": 0,
+    "drop_pct_of_caught": 0.0,
+    "lost_to_right": 0,
+    "lost_to_unsure": 0,
+    "caught_pct_today": 99.11,
+    "caught_pct_B": 99.11
+   }
+  },
+  "ho_retasy_wrong_real": {
+   "clips": 0,
+   "clips_flagged_today": 0,
+   "clips_flagged_B": 0,
+   "red_words_today": 0,
+   "red_words_B": 0
+  }
+ }
+}

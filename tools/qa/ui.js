@@ -846,6 +846,8 @@ async function fresh(ctx, vp) {
     await G('phone #11: اختبار الكلمات: المايك بيحط النص تحت الشريط، والنص بينزل مع القارئ', R => assert(R.I.top0 < 120 && R.I.fol[0] > 0 && R.I.fol[0] < R.I.fol[1] * 0.75, JSON.stringify(R.I)));
     await G('phone #12: اختبار الكلمات («قلب تلقائي» شغال، 5.16d): آخر كلمة (partial) بتفتح الآيات اللي بعدها والمايك شغال، وكلامها بيتحسب', R => assert(R.I.flipBtn && R.I.moved[0] === 11 && R.I.moved[1] && R.I.moved[2] && R.I.nxOk[0] > 0 && R.I.nxOk[0] === R.I.nxOk[1] && R.I.nxOk[2] === 0, JSON.stringify(R.I)));
     await G('5.16d: اختبار الكلمات من غير «المراجعة» و«قلب تلقائي» مقفول: آخر الآيات بتنهي الاختبار بالنتيجة', R => assert(R.I.off[0] === 1 && !R.I.off[1] && /٪/.test(R.I.off[2]), JSON.stringify(R.I.off)));
+    await G('5.53 A3-a: كلمة ظهرت خضراء في الـ partial تفضل خضراء بعد الـ final وبعد قطعة جاية تقرأها غلط؛ والكلمة الغلط اللي ما كانتش خضراء تفضل حمراء', R => assert(R.J.n >= 4 && R.J.j1 === 1 && R.J.j3 === 1 && R.J.j2 === 0, JSON.stringify(R.J)));
+    // 5.54 (owner deferred A3-b, nOwn not passed in 5.53):     await G('5.53 A3-b: آخر كلمة في الآية سقطت من القطعة وCTC قرأها: صح (١) وبعدها القطعة الجاية ما تحمّرهاش؛ هامش صغير: مش متأكد (٢)؛ هامش كبير: ما اتحكمش عليها وبعد القطعة الجاية حمرا (٠) زي الأول', R => assert(R.K.n >= 4 && R.K.k1.last1 === 1 && R.K.k1.last2 === 1 && R.K.k1.reds === 0 && R.K.k1.ptr1 !== R.K.k3.ptr1 && R.K.k2.ptr1 === R.K.k1.ptr1 && R.K.k2.last1 === 2 && R.K.k2.last2 === 2 && R.K.k3.last1 === undefined && R.K.k3.last2 === 0, JSON.stringify(R.K)));
     await G('G7: زمن فك الكلام من الموديل بيتسجل في الإحصائيات', R => assert(R.H[0] === 420 && R.H[1] === 1 && R.H[2] === 3000, JSON.stringify(R.H)));
     await G('G7: مفيش أخطاء JavaScript في محاكاة التسميع', R => assert(!R.errs.length, R.errs.join(' | '))); }
   // ---------- 5.13: user patch 2 ----------
@@ -1684,6 +1686,68 @@ async function fresh(ctx, vp) {
     await recAyat(b2[0], b2[1], b2[1]); await wait(900); const lr = await ev(() => window.reciteLineRect());
     await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; localStorage.removeItem('q.turn'); }); await p.reload(); await wait(600);
     return assert(at[0] === after[0] && Math.abs(after[1] - at[1]) < 300 && after[2] === null && lr && lr.top > 0 && lr.bottom < 844, JSON.stringify([at, after, lr])); });
+  // ---------- 5.53 A9: a drag UP in the vertical view holds the auto-scroll until «تابِع» or the reading reaches the bottom ----------
+  const G553a = 'نسخة 5.53 (A9)';
+  await check(G553a, 'A9: القراءة العمودية بالمايك: سحب الصفحة لأعلى يوقف التمرير التلقائي أكثر من ٢ ث (الصفحة تبقى مكانها) ويظهر «تابِع»؛ الضغط عليه يرجع للسطر الحالي ويختفي الزر', async () => {
+    await ev(() => { localStorage.setItem('q.mode', '"pages"'); localStorage.setItem('q.turn', '"v"'); }); await p.reload(); await wait(900);
+    const gay = i => ev(i => { let c = 0; for (let s = 1; s <= 114; s++) { const n = window.QURAN.s[s - 1][3]; if (i < c + n) return [s, i - c + 1]; c += n; } }, i);
+    const P = [[2140, 2147]], b1 = await gay(P[0][0]);
+    await go('#/hifzmap', 500); await ev(P => window.hzTestStart({ k: 's', s: 18, w: 'r' }, 'm', P), P); await wait(2200);
+    await recAyat(b1[0], b1[1], b1[1] + 1); await wait(2300);
+    const y0 = await ev(() => scrollY), lr0 = await ev(() => window.reciteLineRect());
+    // a real drag: touchstart, then the page moves up under the finger (instant, not our smooth scroll)
+    await ev(() => { window.dispatchEvent(new Event('touchstart')); window.scrollBy(0, -1200); window.dispatchEvent(new Event('touchmove')); }); await wait(150);
+    const y1 = await ev(() => scrollY), btn1 = await ev(() => { const g = document.getElementById('capGo'); return g ? [g.getBoundingClientRect().width > 0, g.textContent, g.getAttribute('aria-label'), g.getBoundingClientRect().bottom <= (document.querySelector('.rd-cap') || document.getElementById('rdMic')).getBoundingClientRect().top] : null; });
+    await recAyat(b1[0], b1[1] + 2, b1[1] + 2); await wait(2500);   // > 2 s of reading with the finger lifted
+    const y2 = await ev(() => scrollY), held = await ev(() => !!document.getElementById('capGo'));
+    await ev(() => { const g = document.getElementById('capGo'); if (g) g.click(); }); await wait(1500);
+    const y3 = await ev(() => scrollY), gone = await ev(() => !document.getElementById('capGo')), lr3 = await ev(() => window.reciteLineRect());
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; localStorage.removeItem('q.turn'); }); await p.reload(); await wait(600);
+    return assert(y0 - y1 >= 250 && btn1 && btn1[0] && btn1[1] === 'تابِع' && btn1[2] === 'تابِع' && btn1[3] && Math.abs(y2 - y1) <= 5 && held && gone && y3 > y2 + 100 && lr3 && lr3.top > 0 && lr3.bottom < 844, JSON.stringify([y0, y1, y2, y3, btn1, held, gone, lr0, lr3])); });
+  await check(G553a, 'A9: بعد السحب لأعلى، لمّا القراءة توصل أسفل الشاشة يُرفع الإيقاف ويختفي «تابِع»؛ وإيقاف المايك يزيل الزر', async () => {
+    await ev(() => { localStorage.setItem('q.mode', '"pages"'); localStorage.setItem('q.turn', '"v"'); }); await p.reload(); await wait(900);
+    const gay = i => ev(i => { let c = 0; for (let s = 1; s <= 114; s++) { const n = window.QURAN.s[s - 1][3]; if (i < c + n) return [s, i - c + 1]; c += n; } }, i);
+    const P = [[2140, 2147]], b1 = await gay(P[0][0]);
+    await go('#/hifzmap', 500); await ev(P => window.hzTestStart({ k: 's', s: 18, w: 'r' }, 'm', P), P); await wait(2200);
+    await recAyat(b1[0], b1[1], b1[1] + 1); await wait(2300);
+    await ev(() => { window.dispatchEvent(new Event('touchstart')); window.scrollBy(0, -300); }); await wait(150);
+    const on1 = await ev(() => !!document.getElementById('capGo')); await wait(2200);
+    // the reading line comes back to the bottom band (the page moved down by the reader, the finger long lifted), then one more ayah is heard
+    await ev(() => { const lr = window.reciteLineRect(), cap = (document.querySelector('.rd-cap') || document.getElementById('rdMic')).getBoundingClientRect().top; window.scrollBy(0, lr.bottom - (cap - 6)); }); await wait(200);
+    await recAyat(b1[0], b1[1] + 2, b1[1] + 2); await wait(600);
+    const off1 = await ev(() => !document.getElementById('capGo'));
+    await ev(() => { window.dispatchEvent(new Event('touchstart')); window.scrollBy(0, -400); }); await wait(150);
+    const on2 = await ev(() => !!document.getElementById('capGo'));
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(500);
+    const off2 = await ev(() => !document.getElementById('capGo'));
+    await ev(() => { delete window.ReciteBridge; localStorage.removeItem('q.turn'); }); await p.reload(); await wait(600);
+    return assert(on1 && off1 && on2 && off2, JSON.stringify([on1, off1, on2, off2])); });
+  // ---------- 5.53 A11: the test counter «✗ ٤ · ✓ ١٢٣٤» and the long press on «ذكِّرني» ----------
+  const G553 = 'نسخة 5.53 (A11)';
+  await check(G553, 'A11: عدّاد الاختبار «✗ ٤ · ✓ ١٢٣٤» عند ٣٦٠px: الخطأ أولًا وظاهر كله ولا يتغطّى بزر «ذكِّرني»؛ والضغط المطوّل (لمس ٨٠٠ ms) على «ذكِّرني» يكشف كلمة واحدة بالضبط', async () => {
+    await p.setViewportSize({ width: 360, height: 780 });
+    await ev(() => { localStorage.setItem('q.mode', '"pages"'); localStorage.removeItem('q.turn'); }); await p.reload(); await wait(900);
+    await ev(() => { window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; });
+    await go('#/hifzmap', 500); await ev(() => { const n = 50, s = window.QURAN.p.findIndex(a => a.includes(n)) + 1, i = window.QURAN.p[s - 1].indexOf(n); window.hifzTestPages(s, i < 0 ? 1 : i + 1); }); await wait(1500);
+    const ui = await ev(() => {
+      window.__rec.words = 1238; window.__rec.wrong = ['112:1:1', '112:1:2', '112:2:1', '112:3:1']; window.QA_hifzBar();
+      const bad = document.querySelector('#hifzBar .hz-bad'), nx = document.querySelector('#hifzBar [data-c="nx"]'), bar = document.getElementById('hifzBar'), cnt = document.querySelector('#hifzBar .hz-cnt');
+      const r = bad.getBoundingClientRect(), n = nx.getBoundingClientRect(), c = cnt.getBoundingClientRect(), br = bar.getBoundingClientRect();
+      const hit = !(r.right <= n.left || r.left >= n.right || r.bottom <= n.top || r.top >= n.bottom), hit2 = !(c.right <= n.left || c.left >= n.right);
+      const t = cnt.textContent.replace(/\s+/g, ' ').trim();
+      window.__rec.words = 0; window.__rec.wrong = [];
+      return { t, hit, hit2, inside: r.left >= br.left - 0.5 && r.right <= br.right + 0.5 && c.left >= br.left - 0.5 && c.right <= br.right + 0.5, vis: r.width > 0 && getComputedStyle(cnt).display !== 'none', red: getComputedStyle(bad).color };
+    });
+    await ev(() => window.QA_hifzBar());
+    const cnt = () => ev(() => Object.keys(window.QA_hifz.wsh).length);
+    const c0 = await cnt();
+    const cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const pt = await ev(() => { const b = document.querySelector('#hifzBar [data-c="nx"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt[0], y: pt[1] }] }); await wait(800); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
+    const c1 = await cnt();
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; }); await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await wait(600);
+    return assert(/^✗ ٤ · ✓ ١٬?٢٣٤$|^✗ ٤ · ✓ ١٢٣٤$/.test(ui.t) && ui.vis && !ui.hit && !ui.hit2 && ui.inside && c1 - c0 === 1, JSON.stringify([ui, c0, c1])); });
   // ---------- 5.30 Sprint 4 (#51): the review ward by rub' al-hizb, ladder 1/3/7/14/30, pass line 80 ----------
   const G530 = 'نسخة 5.30 S4';
   await check(G530, 'T1: نجاح ≥٩٠٪ كل مرة عند موعده: ١ ← ٣ ← ٧ ← ١٤ ← ٣٠ ← ٣٠ (الحد الأقصى)', async () => {

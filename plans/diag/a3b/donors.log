@@ -1,0 +1,100 @@
+th -1000000000.0 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -40 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -20 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -12 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -8 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -5 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+{
+ "neg": {
+  "donors": {
+   "negatives": 1132,
+   "caught_today": 1124,
+   "deletion_type": 58,
+   "neutral_under_A3b": 14,
+   "neutral_strict_clipend_only": 14,
+   "caught_after": 1110,
+   "drop_n": 14,
+   "drop_pct_of_caught": 1.25,
+   "caught_pct_today": 99.29,
+   "caught_pct_after": 98.06
+  },
+  "ALL": {
+   "negatives": 1132,
+   "caught_today": 1124,
+   "deletion_type": 58,
+   "neutral_under_A3b": 14,
+   "neutral_strict_clipend_only": 14,
+   "caught_after": 1110,
+   "drop_n": 14,
+   "drop_pct_of_caught": 1.25,
+   "caught_pct_today": 99.29,
+   "caught_pct_after": 98.06
+  }
+ },
+ "endA": {
+  "donors": {
+   "negatives": 501,
+   "caught_today": 498,
+   "deletion_type": 24,
+   "neutral_under_A3b": 24,
+   "neutral_strict_clipend_only": 24,
+   "caught_after": 474,
+   "drop_n": 24,
+   "drop_pct_of_caught": 4.82,
+   "caught_pct_today": 99.4,
+   "caught_pct_after": 94.61
+  },
+  "ALL": {
+   "negatives": 501,
+   "caught_today": 498,
+   "deletion_type": 24,
+   "neutral_under_A3b": 24,
+   "neutral_strict_clipend_only": 24,
+   "caught_after": 474,
+   "drop_n": 24,
+   "drop_pct_of_caught": 4.82,
+   "caught_pct_today": 99.4,
+   "caught_pct_after": 94.61
+  }
+ },
+ "endB": {
+  "donors": {
+   "negatives": 112,
+   "caught_today": 111,
+   "deletion_type": 3,
+   "neutral_under_A3b": 0,
+   "neutral_strict_clipend_only": 0,
+   "caught_after": 111,
+   "drop_n": 0,
+   "drop_pct_of_caught": 0.0,
+   "caught_pct_today": 99.11,
+   "caught_pct_after": 99.11
+  },
+  "ALL": {
+   "negatives": 112,
+   "caught_today": 111,
+   "deletion_type": 3,
+   "neutral_under_A3b": 0,
+   "neutral_strict_clipend_only": 0,
+   "caught_after": 111,
+   "drop_n": 0,
+   "drop_pct_of_caught": 0.0,
+   "caught_pct_today": 99.11,
+   "caught_pct_after": 99.11
+  }
+ },
+ "ho_retasy_wrong_real": {
+  "clips": 0,
+  "red_words_today": 0,
+  "red_words_neutral": 0,
+  "red_words_neutral_strict": 0,
+  "clips_with_red_today": 0,
+  "clips_with_red_after": 0,
+  "clips_with_red_after_strict": 0
+ },
+ "positives_check": {
+  "final_red_words": 92,
+  "neutral_under_A3b": 7,
+  "neutral_strict": 7
+ }
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقرير 5.53</title>
+<style>
+:root { --bg:#faf8f3; --card:#fff; --text:#1f2a37; --muted:#5b6675; --line:#e4ddd0; --ok:#1e7a46; --bad:#c0392b; --acc:#1e3a5f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141a22; --card:#1c2430; --text:#e8edf3; --muted:#a3aebb; --line:#2c3644; --ok:#58c78a; --bad:#ef7b6e; --acc:#9cc0ea; } }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.75 "Segoe UI", Tahoma, sans-serif; }
+main { max-width:860px; margin:0 auto; padding:20px 16px 48px; }
+h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:19px; margin:28px 0 8px; color:var(--acc); }
+.sub { color:var(--muted); margin:0 0 18px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:12px 0; }
+.tag { display:inline-block; font-size:13px; padding:1px 9px; border-radius:20px; border:1px solid var(--line); color:var(--muted); margin-inline-start:6px; }
+.ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+table { width:100%; border-collapse:collapse; font-size:14.5px; } th, td { border-bottom:1px solid var(--line); padding:6px 4px; text-align:start; }
+.en { direction:ltr; unicode-bidi:isolate; font-family:Consolas, monospace; font-size:13.5px; }
+img { max-width:100%; border:1px solid var(--line); border-radius:10px; }
+.shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
+ul { padding-inline-start:20px; margin:6px 0; }
+</style>
+</head>
+<body><main>
+<h1>الإصدار 5.53 «ما تراه صحيح»</h1>
+<p class="sub">2026-12-17 · ثلاث قطع جاهزة للمراجعة · لم يُبنَ شيء ولم يُرفع شيء قبل موافقتك</p>
+
+<div class="card">
+<b>الخلاصة:</b> ثلاث قطع منفّذة ومختبرة آليًّا: <b>أ3-أ</b> و<b>أ11</b> و<b>أ9</b>.
+<b>أ3-ب</b> أُجِّل إلى 5.54 بقرارك، و<b>أ8</b> في 5.54 بحسب بطاقته.
+فحوص الواجهة للمجموعات المتأثرة: <span class="ok" id="tot">283 فحصًا، ولا فشل</span> (مع تعطيل أ3-ب).
+</div>
+
+<h2>أ3-أ · الكلمة الخضراء تبقى خضراء <span class="tag">جاهزة</span></h2>
+<div class="card">
+<p><b>السبب (بعد التشخيص):</b> حَكَمُ الـ CTC لا يُحوّل كلمة إلى حمراء أبدًا، بل يُنقذ الحمراء فقط. والانقلاب سببه <b>إعادة المطابقة</b>: نصّ التعرّف النهائي يختلف قليلًا عن النص الجزئي، أو تُعيد قطعةٌ لاحقة مطابقة كلمات حُكِم بصحتها.</p>
+<p><b>الإصلاح:</b> ما ظهر أخضر يُحفظ ولا يُكتب فوقه. يُستثنى آخر كلمة في النص الجزئي، لأنها قد تكون مقطوعة في منتصفها. والكلمة الخطأ التي لم تظهر خضراء قطّ تبقى حمراء كما هي.</p>
+<ul>
+<li>الالتقاط (<span class="en">wrong_word_caught</span>): لا يتغيّر، فمقياسه على النص النهائي وحده.</li>
+<li><b>قياس إضافي على النصوص الجزئية</b> (<span class="en">plans/diag/a3a/</span>): حاكينا الأحكام الجزئية بفكّ الصوت المقطوع كل نصف ثانية، كما يفعل الهاتف. <span class="ok">لم يضِع أي خطأ ملتقط</span> في كل المجموعات، ومنها 25 خطأ حقيقيًا في 14 مقطعًا بقيت كلها حمراء. <b>تنبيه صادق:</b> المكسب على المحاكاة شبه معدوم، إذ تحوّلت كلمة واحدة من 336 فقط، لأن النصوص الجزئية المحاكاة أنظف من نصوص الهاتف. فالانقلاب الذي رأيتَه لا يظهر إلا على الهاتف، <b>ويُتحقَّق منه هناك</b>.</li>
+<li>زمن الحكم: لا مطابقة إضافية، فلا يزيد.</li>
+<li>الفحص الجديد يفشل على الكود القديم وينجح الآن، و142 فحصًا في 13 مجموعة كلها ناجحة.</li>
+</ul>
+</div>
+
+<h2>أ11 · العدّاد المختصر والضغطة الطويلة <span class="tag">جاهزة</span></h2>
+<div class="card">
+<ul>
+<li>العدّاد صار <b><span class="bad">✗ ٤</span> · ✓ ١٢٣٤</b>، والأخطاء أولًا بلون أحمر. وكان العدّاد يختفي كليًّا على الشاشات الأضيق من 380px، والآن يظهر دائمًا. وعلى الهواتف حتى 430px يحلّ محلّ العنوان «جارٍ الاستماع…»، لأن زرّ المايك الأحمر يدلّ على الاستماع.</li>
+<li><b>الضغطة الطويلة: أُلغيت بقرارك.</b> لا معالج خاص لها. وفحص آلي يتأكد أنها لا تكشف أكثر من كلمة واحدة، وقد كشفت كلمة واحدة في المحاكاة. لم أستطع إعادة إنتاج «تظهر الصفحة كلها»، <b>فيُفحص على الهاتف</b>، فإن ظهر شُخّص هناك وأُصلح في 5.54.</li>
+<li>الإنجليزية: <span class="en">✗ 4 · ✓ 1234</span>.</li>
+</ul>
+<div class="shots"><img src="a11-shots/counter-360.png" alt="العدّاد بعرض 360"></div>
+</div>
+
+<h2>أ9 · السحب لأعلى يوقف التمرير التلقائي <span class="tag">جاهزة</span></h2>
+<div class="card">
+<ul>
+<li>في العرض الرأسي، وأثناء التسميع أو القراءة بالمايك: إذا سحبتَ الصفحة لأعلى بإصبعك توقّف التمرير التلقائي، وظهر زرّ <b>«تابِع»</b> فوق شريط الكلمات.</li>
+<li>يعود التمرير إذا ضغطتَ «تابِع»، أو وصلت قراءتك إلى أسفل الشاشة، أو أوقفتَ المايك، أو غيّرتَ الصفحة أو طريقة العرض.</li>
+<li>وُجد مصدر ثانٍ للتمرير في الحفظ (<span class="en">hifzFollow</span>) كان يشدّ الصفحة أيضًا، فصار يحترم الإيقاف.</li>
+<li>الفحص: سحبٌ لأعلى ثم 2.5 ثانية قراءة، فلا تتحرك الصفحة. ويفشل الفحص على الكود القديم، الذي كان يوقف التمرير ثانيتين فقط.</li>
+<li>الإنجليزية: <span class="en">Follow along</span>.</li>
+</ul>
+<div class="shots"><img src="a9-shots/a9-390-follow.png" alt="زر تابِع"></div>
+</div>
+
+<h2>أ3-ب · مؤجَّل إلى 5.54 (قرارك)</h2>
+<div class="card">
+<p>التشخيص: التوقف قبل آخر آية <b>لا يُنقص</b> النسبة اليوم. أما ما يُنقصها فهو أن يُسقط نموذجُ التعرّف آخرَ كلمة في القطعة، فتُحسب خطأ في القطعة التالية (في المحاكاة هبطت النسبة من 100٪ إلى 86٪).</p>
+<table>
+<tr><th>البديل</th><th>الأحمر الكاذب (مجموعات نظيفة)</th><th>الالتقاط</th><th>الزمن</th></tr>
+<tr><td>أ: حالة «لم يُسمَّع»</td><td class="ok">نحو 30 من 64</td><td class="bad">−10.2٪ عند آخر الآية</td><td>لا يتغيّر</td></tr>
+<tr><td>ب: يحكم الـ CTC على الكلمة الأخيرة</td><td>4 من 64</td><td class="ok">لا خسارة</td><td>+2.9٪ من الأحكام فيها استدعاء إضافي</td></tr>
+</table>
+<p>الكود والقياسات محفوظة لـ 5.54 في <span class="en">plans/diag/a3b/</span>، والبديل ب معطَّل بسطر واحد.</p>
+</div>
+
+<h2>قبل البناء</h2>
+<div class="card">
+<ul>
+<li>بعد موافقتك: QA كامل (<span class="en">run-parallel.js</span>)، ثم رفع رقم الإصدار، ثم البناء بالتوقيع 7d8b31d2 واسم APK فيه رقم الإصدار، ثم الـ push.</li>
+<li>على الهاتف: الضغطة الطويلة على «ذكِّرني»، والسحب لأعلى عشر ثوانٍ، والعدّاد على هاتفك، والواجهة الإنجليزية.</li>
+</ul>
+</div>
+</main></body></html>

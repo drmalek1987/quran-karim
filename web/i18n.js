@@ -17,7 +17,7 @@
   var WD = { "الأحد": "Sun", "الاثنين": "Mon", "الثلاثاء": "Tue", "الأربعاء": "Wed", "الخميس": "Thu", "الجمعة": "Fri", "السبت": "Sat" };
   var D = {
     // 5.19: toasts, confirm and text-field dialogs that had no English line
-    "استؤنف التمرير التلقائي": "Auto-scroll resumed", "جارٍ تجهيز النموذج…": "Getting the model ready…", "صدق الله العظيم": "Sadaqa Allahu al-'Azim",
+    "استؤنف التمرير التلقائي": "Auto-scroll resumed", "تابِع": "Follow along", "جارٍ تجهيز النموذج…": "Getting the model ready…", "صدق الله العظيم": "Sadaqa Allahu al-'Azim",
     "القراءة بالصوت تعمل في تطبيق الهاتف فقط": "Voice reading works in the phone app only", "ابدأ القراءة": "Start reading",
     "يلزم إذن الميكروفون": "Microphone permission is needed", "يلزم إذن الميكروفون للقراءة بالصوت": "Microphone permission is needed to read by voice",
     "اقرأ آية…": "Recite an ayah…", "لم أتعرّف على الآية، اقرأ بضع كلمات أخرى": "Couldn't tell the ayah, recite a few more words", "أكمل القراءة…": "Keep reading…",
@@ -321,7 +321,7 @@
     "السماء": "The sky", "الشمس والقمر": "Sun & moon", "الليل والنهار": "Night & day", "المطر والماء": "Rain & water", "البحار": "Seas", "الجبال": "Mountains", "خلق الإنسان": "Creation of man",
     "الفهرس مولَّد من جذور الكلمات ونص المصحف الموجود في التطبيق نفسه، فقد تفوته آية تتحدث عن الموضوع دون أن تذكر لفظه.": "The index is generated from the word roots and mushaf text inside the app, so it may miss a verse that speaks of a topic without using its word." };
   var D39 = { "اختبار الحفظ": "Memorisation test", "افتكرتها": "I remembered", "انتهيت": "Done", "جارٍ الاستماع…": "Listening…", "تذكّرت # · نسيت #": "Remembered # · forgot #",
-    "كلمات صح # · خطأ #": "Correct words # · wrong #", "نتيجة التسميع": "Recitation result", "آية": "verses", "كلمة صح": "correct words", "كلمة خاطئة": "wrong words",
+    "✗ #": "✗ #", "· ✓ #": "· ✓ #","نتيجة التسميع": "Recitation result", "آية": "verses", "كلمة صح": "correct words", "كلمة خاطئة": "wrong words",
     "الكلمات التي قيلت خطأً أو نُسيت:": "Words said wrong or skipped:", "ما شاء الله، لا توجد أي كلمة خاطئة.": "Masha'Allah, not a single wrong word.",
     "قد يخطئ التعرّف على الكلام في التلاوة المجوّدة، فإن كانت كلمة معلّمة وأنت متأكد منها فلا تقلق.": "Speech recognition can mishear tajweed recitation, so don't worry about a marked word you are sure of.",
     "تم": "Done", "إحصائية التسميع بالصوت": "Voice recitation stats", "# مرة · # كلمة · الدقة #٪": "# sessions · # words · #% accurate", "# آية · # خطأ": "# verses · # wrong",
@@ -414,7 +414,7 @@
   var DS2 = { "إلى الآية #": "To ayah #", "إلى الآية": "To ayah", "اختبار عشوائي": "Random test", "اختبار عشوائي (#–# آية، حتى نص صفحة)": "Random test (#–# verses, up to half a page)",
     "جرّب «اختبار عشوائي» أو مدى آخر.": "Try «Random test» or another range.", "لا توجد آيات خاطئة في هذا المدى. جرّب «اختبار عشوائي» أو مدى آخر.": "No wrong ayat in this range. Try «Random test» or another range.",
     "استئناف من المرة الماضية": "Resume from last time", "سورة @ · الآية #": "Surah @ · ayah #",
-    "ذكِّرني": "Remind me", "الكلمات التي تخطّيتها معلّمة بلون بنفسجي، ارجع واقرأها": "The words you skipped are marked in purple, go back and read them",
+    "ذكِّرني": "Remind me","الكلمات التي تخطّيتها معلّمة بلون بنفسجي، ارجع واقرأها": "The words you skipped are marked in purple, go back and read them",
     "اقرأ من حفظك. إذا نسيت كلمة اضغط عليها لتظهر، وينتهي الاختبار تلقائيًا عندما تظهر كل الكلمات. الآيات #–# من #.": "Recite from memory. If you forget a word, tap it to show it; the test ends by itself once every word is shown. Ayat #–# of #." };
   var D527 = { "شكل إخفاء الكلمات في الحفظ والمراجعة": "Look of hidden words in memorisation and review", "رمادي (الأصلي)": "Grey (original)", "ضباب بحواف ناعمة": "Haze with soft edges", "نقط بدل الكلمات": "Dots instead of words", "ذهبي بإطار": "Gold with a border", "وردي بنفسجي": "Mauve pink", "أخضر مزرق": "Teal green" };
   for (var c527 in D527) if (D[c527] === undefined) D[c527] = D527[c527];

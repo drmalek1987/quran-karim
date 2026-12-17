@@ -1,0 +1,107 @@
+{
+ "positives": {
+  "donors": {
+   "clips": 1132,
+   "words": 15326,
+   "red_today": 84,
+   "red_B": 81,
+   "to_right": 1,
+   "to_unsure": 2,
+   "extra_units": 9,
+   "pieces": 1307,
+   "units": 15286,
+   "extra_letters": 45
+  },
+  "ALL": {
+   "clips": 1132,
+   "words": 15326,
+   "red_today": 84,
+   "red_B": 81,
+   "to_right": 1,
+   "to_unsure": 2,
+   "extra_units": 9,
+   "pieces": 1307,
+   "units": 15286,
+   "extra_letters": 45
+  }
+ },
+ "neg_random_swap": {
+  "donors": {
+   "negatives": 1132,
+   "caught_today": 1120,
+   "caught_B": 1120,
+   "drop": 0,
+   "drop_pct_of_caught": 0.0,
+   "lost_to_right": 0,
+   "lost_to_unsure": 0,
+   "caught_pct_today": 98.94,
+   "caught_pct_B": 98.94
+  },
+  "ALL": {
+   "negatives": 1132,
+   "caught_today": 1120,
+   "caught_B": 1120,
+   "drop": 0,
+   "drop_pct_of_caught": 0.0,
+   "lost_to_right": 0,
+   "lost_to_unsure": 0,
+   "caught_pct_today": 98.94,
+   "caught_pct_B": 98.94
+  }
+ },
+ "neg_clip_final_ayah_final": {
+  "donors": {
+   "negatives": 501,
+   "caught_today": 498,
+   "caught_B": 498,
+   "drop": 0,
+   "drop_pct_of_caught": 0.0,
+   "lost_to_right": 0,
+   "lost_to_unsure": 0,
+   "caught_pct_today": 99.4,
+   "caught_pct_B": 99.4
+  },
+  "ALL": {
+   "negatives": 501,
+   "caught_today": 498,
+   "caught_B": 498,
+   "drop": 0,
+   "drop_pct_of_caught": 0.0,
+   "lost_to_right": 0,
+   "lost_to_unsure": 0,
+   "caught_pct_today": 99.4,
+   "caught_pct_B": 99.4
+  }
+ },
+ "neg_piece_end_ayah_final": {
+  "donors": {
+   "negatives": 112,
+   "caught_today": 111,
+   "caught_B": 111,
+   "drop": 0,
+   "drop_pct_of_caught": 0.0,
+   "lost_to_right": 0,
+   "lost_to_unsure": 0,
+   "caught_pct_today": 99.11,
+   "caught_pct_B": 99.11
+  },
+  "ALL": {
+   "negatives": 112,
+   "caught_today": 111,
+   "caught_B": 111,
+   "drop": 0,
+   "drop_pct_of_caught": 0.0,
+   "lost_to_right": 0,
+   "lost_to_unsure": 0,
+   "caught_pct_today": 99.11,
+   "caught_pct_B": 99.11
+  }
+ },
+ "ho_retasy_wrong_real": {
+  "clips": 0,
+  "clips_flagged_today": 0,
+  "clips_flagged_B": 0,
+  "red_words_today": 0,
+  "red_words_B": 0
+ }
+}

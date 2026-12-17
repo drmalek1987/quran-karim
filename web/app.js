@@ -466,7 +466,7 @@
     b.addEventListener("click", function () {
       var v = b.dataset.v, was = turnMode;
       if (v === "v") turnMode = "v"; else { turnMode = "h"; flipMode = v; save("flipMode", flipMode); }
-      save("turn", turnMode); applySettings();
+      save("turn", turnMode); capHoldOff(); applySettings();
       if (was !== turnMode && /^#\/p\//.test(location.hash)) routeKeepSheet();
     });
   });
@@ -1417,7 +1417,7 @@
         var bar = document.querySelector(".bar").offsetHeight, gap = 0;
         // 5.37 #27: while reciting / reading the line is kept in capKeep's band (30% of the free space under the bar); go straight there,
         // so capKeep (700 ms later) finds the line in place and does not scroll back up: one scroll owner, one movement.
-        if (recite.on || rd.on) { var lim = capTop() - 12; gap = Math.max(0, (lim - bar - 8 - 40) * 0.3) + 8; capBusy = Date.now(); }
+        if (recite.on || rd.on) { var lim = capTop() - 12; gap = Math.max(0, (lim - bar - 8 - 40) * 0.3) + 8; capBusy = Date.now(); capHoldOff(); }
         window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - bar - gap, behavior: "smooth" });
       };
     }
@@ -2606,7 +2606,7 @@
   var hifz = { on: false, shown: {}, wsh: {}, items: [], paint: null, next: null };   // Sprint 2 #11/#42: wsh = words revealed by a tap / «فكّرني» ("s:a:w" -> 1)
   var HZPG = null, hzPgRet = null, hzPgAuto = false;   // C12b: HZPG = the programme piece open on the mushaf page; hzPgRet = what the station restores when the page hands back; hzPgAuto = reopen it by itself (the home card)
   window.hifzToggle = function () { hifzToggle(); };
-  function hifzToggle() { hifz.on = !hifz.on; hzFsPend = hifz.on; if (!hifz.on) hzFs = false; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; recite.V = {}; recite.disp = null; recite.ptr = null; recite.ok = recite.words = 0; recite.wrong = []; if (!hifz.on) { hifz.test = null; reciteStop(); } var y = window.scrollY; route(); hifzBar(); window.scrollTo(0, y); }
+  function hifzToggle() { hifz.on = !hifz.on; hzFsPend = hifz.on; if (!hifz.on) hzFs = false; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; recite.V = {}; recite.held = {}; recite.disp = null; recite.ptr = null; recite.ok = recite.words = 0; recite.wrong = []; if (!hifz.on) { hifz.test = null; reciteStop(); } var y = window.scrollY; route(); hifzBar(); window.scrollTo(0, y); }
   function hifzMount(items, paint) { hifz.items = items; hifz.shown = {}; hifz.fk = null;
     // a test that starts at a chosen ayah (map › «ابدأ من الآية», 5.11 G6): the ayat before it stay open as context
     // (and in a random test, 5.14, the ayat before the place being tested)
@@ -2629,7 +2629,7 @@
   function hifzTestPages(s, a, rep) {
     hzResumeClear(); hzFsPend = true;   // Sprint 2 #1/#35 a new test replaces the old resume; #26 fullscreen
     hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: s, a: a, seen: {}, miss: {} };
-    recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.disp = null; recite.ptr = null;
+    recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.disp = null; recite.ptr = null;
     var h = mode === "pages" ? "#/p/" + pageOf(s, a) : "#/s/" + s + "/" + a;
     if (location.hash === h) setTimeout(route, 0); else if (rep) location.replace(h); else location.hash = h;   // 5.26: the vertical reader already rewrote ?r= away: the same hash must still re-render, after the caller set hifz.test.end (async like a hashchange)
   }
@@ -2825,7 +2825,7 @@
   }
   // While reciting a test on the pages, the next hidden ayah is kept in view (between the bar and 70% of the screen).
   function hifzFollow() {
-    if (!hifz.on || !recite.on || !hifz.box) return;
+    if (!hifz.on || !recite.on || !hifz.box || (capHold && turnMode === "v")) return;   // 5.53 A9: the reader dragged up: no second auto-scroller either
     var k = hifz.items.filter(function (x) { return !hifz.shown[x]; })[0]; if (!k || k === hifz.fk) return; hifz.fk = k;
     var sa = k.split(":"), b = Q.r[sa[0] - 1] && Q.r[sa[0] - 1][sa[1] - 1] && Q.r[sa[0] - 1][sa[1] - 1][0], bx = b && hifz.box(b[0]); if (!bx) return;
     var r = bx.getBoundingClientRect(), y = r.top + r.height * b[2] / 1000, top = (document.querySelector(".bar") || { offsetHeight: 0 }).offsetHeight + 8;
@@ -2870,7 +2870,7 @@
     else {
       var m = r.state;
       hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: m.s, a: m.a, seen: m.seen || {}, miss: m.miss || {}, fg: m.fg || {}, end: m.end, pc: m.pc || [], pn: m.pn, pt: m.pt, rv: m.rv };
-      recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.disp = null; recite.ptr = null;
+      recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.disp = null; recite.ptr = null;
       hzFsPend = true;
     }
     if (location.hash === r.hash) route(); else location.hash = r.hash;
@@ -2908,12 +2908,13 @@
     var n = hifz.items.filter(function (x) { return hifz.shown[x]; }).length, fl = load("hifzFlip", true);
     hifzFollow();
     var T = hifz.test, tm = T ? Object.keys(T.miss).filter(function (x) { return T.seen[x]; }).length : 0, ts = T ? Object.keys(T.seen).length : 0;   // Sprint 2 #42: an ayah with a word revealed counts as forgotten once it is all shown
-    bar.innerHTML = (T ? '<div class="hz-info"><b>' + (recite.on ? "جارٍ الاستماع…" : "اختبار الحفظ") + "</b><span>" + (recite.words ? "كلمات صح " + ar(recite.words - recite.wrong.length) + " · خطأ " + ar(recite.wrong.length) : "تذكّرت " + ar(ts - tm) + " · نسيت " + ar(tm)) + "</span></div>" :
+    bar.innerHTML = (T ? '<div class="hz-info"><b>' + (recite.on ? "جارٍ الاستماع…" : "اختبار الحفظ") + '</b><span class="hz-cnt">' + (recite.words ? '<i class="hz-bad">✗ ' + ar(recite.wrong.length) + "</i> · ✓ " + ar(recite.words - recite.wrong.length) : "تذكّرت " + ar(ts - tm) + " · نسيت " + ar(tm)) + "</span></div>" :
       '<div class="hz-info"><b>وضع الحفظ</b><span>' + ar(n) + " من " + ar(hifz.items.length) + " آية ظاهرة</span></div>") +
       '<div class="hz-btns"><button data-c="nx" class="hz-main">' + ic("eye") + (T ? (T.hz ? hzPgRemLbl() : "ذكِّرني") : "اكشف التالية") + "</button>" + (T ? '<button data-c="mic"' + (recite.on ? ' class="rec"' : "") + ' aria-label="سمّع بصوتك">' + ic("mic") + "</button>" : "") + (T ? "" : '<button data-c="pv" aria-label="أخفِ آخر آية">' + ic("eyeoff") + "</button>") +
       (T ? "" : '<button data-c="all">الكل</button><button data-c="none">إخفاء</button>') + (hifz.pages ? '<button data-c="flip" class="hz-flip' + (fl || (T && T.rv) ? " on" : "") + '" aria-pressed="' + !!(fl || (T && T.rv)) + '"' + (T && T.rv ? " disabled" : "") + ' aria-label="قلب الصفحة تلقائي">' + ic("book") + "<small>قلب تلقائي</small></button>" : "") + (T && T.hz ? "" : '<button data-c="x" aria-label="إنهاء وضع الحفظ">' + ic("x") + "</button>") + "</div>";   // C12b: no ✕ in a programme piece (the top bar has «رجوع» and «انتهيت»)
     document.body.style.setProperty("--hzbar", bar.offsetHeight + "px");   // 5.27 #2: the page keeps this much room under it
   }
+  window.QA_hifzBar = hifzBar; window.QA_hifz = hifz; window.QA_nextWord = hzNextWord; window.QA_hifzTest = function () { return hifz.test; };
 
   // ---------- التسميع بالصوت ----------
   // In the hifz test, the reader recites from memory and the phone's speech recogniser (ReciteBridge) hears it. Each heard
@@ -3056,16 +3057,23 @@
   // r = rLocal's result on a final piece; key(i) = "s:a:w" (w = place in rWords) of expected word i. Turns r.v's wrong
   // words right where CTC reads them. Returns the number of words turned.
   var CTC_UNSURE = 1.0;
-  function ctcJudge(r, key) {
+  // 5.53 A3-b: nOwn (optional) = number of the page's own keys. A FINAL piece whose last placed word is followed by the LAST word of
+  // an ayah of the page (the ASR often drops a piece's tail word, so rLocal's span stops before it) judges that one word too:
+  // CTC read it (margin < 0) -> right, nearly (margin < CTC_UNSURE) -> unsure, otherwise it stays unjudged as before.
+  function ctcJudge(r, key, nOwn) {
     if (!r || (Mic.cur || Mic.last) !== "nv" || !window.NvBridge || !NvBridge.ctc || window.nvSeq == null || !ctcReady()) return 0;
-    if (!Object.keys(r.v).some(function (i) { return r.v[i] === 0; })) return 0;
-    var us = [], own = {}, prev = null, i, turned = 0;
-    for (i = r.a; i < r.b; i++) {
-      var p = key(i).split(":"), k = p[0] + ":" + p[1], u = ctcUnits(k)[+p[2]], id = k + "/" + (u ? u[1] : "x" + i);
-      if (!u) return 0;
+    var tr = null;    // the trailing candidate: key + unit
+    if (nOwn != null && r.b < nOwn && r.v[r.b] == null) { var tp = key(r.b).split(":"), tk = tp[0] + ":" + tp[1]; if (+tp[2] === rWords(tk).length - 1) tr = [tp, tk]; }
+    if (!tr && !Object.keys(r.v).some(function (i) { return r.v[i] === 0; })) return 0;
+    var us = [], own = {}, prev = null, i, turned = 0, hasTr = false;
+    for (i = r.a; i < r.b + (tr ? 1 : 0); i++) {
+      var p = i < r.b ? key(i).split(":") : tr[0], k = p[0] + ":" + p[1], u = ctcUnits(k)[+p[2]], id = k + "/" + (u ? u[1] : "x" + i);
+      if (!u) { if (i === r.b) break; return 0; }
+      if (i === r.b) hasTr = true;
       if (id === prev) { own[i] = us.length - 1; continue; }
       us.push(u[0]); own[i] = us.length - 1; prev = id;
     }
+    if (!hasTr && !Object.keys(r.v).some(function (i) { return r.v[i] === 0; })) return 0;
     // S6 (5.16d): ctcM gives a skipped word's margin (best path - best path that reads it); a small one = the model
     // nearly read it, so the word shows «مش متأكد» (2, yellow) instead of red and is not counted wrong. Calibrated on the
     // L2 bench (s6_calib.py): m < 1 turns 10% of false reds, 1.9% of caught wrong words become yellow (not green).
@@ -3076,6 +3084,10 @@
       var x = res[own[i]];
       if (M ? x < 0 : x === 1) { r.v[i] = 1; turned++; }
       else if (M && x < CTC_UNSURE) { r.v[i] = 2; uns++; }
+    }
+    if (hasTr) {      // 5.53 A3-b: the trailing ayah-final word; only a verdict of right / unsure is written, and recite.ptr moves past it (r.b + 1)
+      var xt = res[own[r.b]], vt = (M ? xt < 0 : xt === 1) ? 1 : (M && xt < CTC_UNSURE) ? 2 : 0;
+      if (vt) { r.v[r.b] = vt; r.b++; if (vt === 1) turned++; else uns++; }
     }
     if (turned) asrStat("ctc", turned);
     if (uns) asrStat("unsure", uns);
@@ -3159,16 +3171,26 @@
     var hw = norm(text).split(" ").filter(Boolean); recite.heard = hw.length;
     if (recite.skip) { hw = hw.slice(recite.skip); if (fin) recite.skip = recite.heard = 0; } else if (fin) recite.heard = 0;
     var r = rLocal(hw.map(rSkel), E, p0), disp = {}, revealed = [];
-    if (fin) ctcJudge(r, function (i) { return keys[i]; });
+    if (fin) ctcJudge(r, function (i) { return keys[i]; });   // 5.53: A3-b (trailing word, pass nOwn) deferred to 5.54 by the owner
     Object.keys(recite.V).forEach(function (x) { disp[x] = recite.V[x]; });
+    // 5.53 A3-a: a word already shown green stays green: a partial's greens (not its last word, which may be cut mid-word)
+    // are held until the piece is committed, and committed greens (recite.V) are kept too; a later re-judge or the final
+    // ASR text may not turn them red/unsure (new reds on words never green are untouched)
+    function keepGreen(d) {
+      var h = recite.held || {};
+      Object.keys(h).forEach(function (x) { if (d[x] !== 1) d[x] = 1; });
+      Object.keys(recite.V).forEach(function (x) { if (recite.V[x] === 1 && d[x] !== 1) d[x] = 1; });
+    }
+    if (r && !fin) { recite.held = recite.held || {}; Object.keys(r.v).forEach(function (i) { if (r.v[i] === 1 && +i !== r.b - 1) recite.held[keys[i]] = 1; }); }
     if (r) Object.keys(r.v).forEach(function (i) { if (fin || r.v[i] === 1) disp[keys[i]] = r.v[i]; });
+    keepGreen(disp);
     hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     if (r) { var last = keys[r.b - 1].split(":"); recite.k = last[0] + ":" + last[1]; recite.pos = +last[2] + 1; }
     var skFresh = (recite.disp = disp, hzSkips(disp, keys, fin)), errFired = false;
     if (fin) reciteCommit(disp, r, keys);
     if (fin && skFresh >= 5 && hifz.on && !errFired) skipAlert();   // Android vibrate() replaces a running pattern: not both in one step
     function reciteCommit(disp, r, keys) {
-      recite.V = disp; recite.base = null;
+      keepGreen(disp); recite.V = disp; recite.held = {}; recite.base = null;
       if (r) recite.ptr = r.b < keys.length ? keys[r.b] : null;
       // the score: every judged word of the ayat that are done
       var by = {}; recite.ok = recite.words = 0; recite.wrong = [];
@@ -3197,6 +3219,7 @@
       // the page's own words get their verdicts; words already in the next page only when right (a partial's last word
       // can be cut in the middle, and the rest of this piece is skipped there)
       Object.keys(r.v).forEach(function (i) { if (+i < nOwn || r.v[i] === 1) disp[keys[i]] = r.v[i]; });
+      keepGreen(disp);
       fin = true; recite.disp = disp; reciteCommit(disp, r, keys); recite.skip = recite.heard; recite.cmt = true;
       hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     }
@@ -3205,6 +3228,7 @@
     var T4 = hifz.test;
     if (!fin && r && T4 && T4.end && !T4.fin && T4.pc && T4.pc.length && disp[T4.end + ":" + (rWords(T4.end).length - 1)] === 1) {
       Object.keys(r.v).forEach(function (i) { disp[keys[i]] = r.v[i]; });
+      keepGreen(disp);
       fin = true; recite.disp = disp; reciteCommit(disp, r, keys); recite.skip = recite.heard; recite.cmt = true;
       hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     }
@@ -3250,8 +3274,26 @@
   // 5.26 #38 (redesign): the caption stays where it is. In the vertical scroll view the page scrolls along with the reading so the
   // line being read (recite: its line rect; normal mic reading: the boxed word) is always above the caption; smooth, one scroll at a
   // time, and paused ~2 s after the reader's own touch / wheel. In the page-flip view the caption may cover the page's bottom.
-  var capUser = 0, capBusy = 0, capTimer = 0;
-  ["touchstart", "touchmove", "wheel", "mousedown", "keydown"].forEach(function (ev) { window.addEventListener(ev, function () { capUser = Date.now(); }, { passive: true, capture: true }); });
+  var capUser = 0, capBusy = 0, capTimer = 0, capHold = false, capY0 = 0;
+  // 5.53 A9: dragging the page UP (to look back at a missed ayah) holds the auto-scroll until «تابِع» is tapped or the reading
+  // reaches the bottom of the screen; capY0 = scrollY where the current drag began (a new gesture = touchstart / mousedown / 400 ms gap)
+  ["touchstart", "touchmove", "wheel", "mousedown", "keydown"].forEach(function (ev) { window.addEventListener(ev, function (e) {
+    var n = Date.now(); if (e.type === "touchstart" || e.type === "mousedown" || n - capUser > 400) capY0 = window.scrollY; capUser = n; }, { passive: true, capture: true }); });
+  window.addEventListener("scroll", function () {
+    var n = Date.now(); if (turnMode !== "v" || (!recite.on && !rd.on)) return;
+    if (!capHold && n - capUser < 800 && n - capBusy > 600 && capY0 - window.scrollY >= 40) { capHold = true; capHoldBtn(); }
+    else if (capHold && n - capUser > 2000) capKeep();   // the reading line was brought into the bottom band by a drag down: release
+  }, { passive: true });
+  function capHoldOff() { capHold = false; var g = document.getElementById("capGo"); if (g) g.remove(); }
+  function capHoldBtn() {   // floating «تابِع» just above the caption (or the mic), centred, never over the caption text
+    var g = document.getElementById("capGo");
+    if (!g) {
+      g = document.createElement("button"); g.id = "capGo"; g.className = "cap-go"; g.setAttribute("aria-label", "تابِع"); g.textContent = "تابِع";
+      g.addEventListener("click", function () { capHoldOff(); capUser = 0; capBusy = 0; capKeep(); });
+      document.body.appendChild(g);
+    }
+    g.style.top = Math.max(60, capTop() - 52) + "px";
+  }
   function capTop() {   // the screen y where the caption (or, with none, the mic) starts
     var c = document.querySelector(".rd-cap") || document.getElementById("rdMic");
     return c ? c.getBoundingClientRect().top : innerHeight;
@@ -3262,8 +3304,11 @@
     return recite.on ? reciteLineRect() : null;
   }
   function capKeep() {
-    if (turnMode !== "v" || (!recite.on && !rd.on)) return;
+    if (turnMode !== "v" || (!recite.on && !rd.on)) { if (capHold) capHoldOff(); return; }
     var lr = curLineRect(); if (!lr) return;
+    if (capHold) {   // 5.53 A9: held by the reader's drag up; released when the reading reaches the bottom band of the screen
+      if (lr.bottom >= capTop() - 12 && lr.top < innerHeight) capHoldOff(); else { capHoldBtn(); return; }
+    }
     var wait = capUser + 2000 - Date.now(), now = Date.now();
     if (wait > 0 || now - capBusy < 450) { clearTimeout(capTimer); capTimer = setTimeout(capKeep, Math.max(wait, capBusy + 450 - now) + 30); return; }
     var bar = (document.querySelector(".bar") || { offsetHeight: 0 }).offsetHeight + 8, lim = capTop() - 12;
@@ -3584,7 +3629,7 @@
     if (kind === "fallback") toast("الميكروفون المختار غير متصل، سيُستخدم ميكروفون الهاتف");
     else if (kind === "routed") window.micRouted = text;
   };
-  function rdStop() { if (!rd.on) return; rd.on = false; try { if (window.Asr) Asr.stop(); } catch (e) {} Mic.stop(); rdPaint(); setTimeout(function () { donateSend(); donatePaint(); }, 1000); }
+  function rdStop() { if (!rd.on) return; rd.on = false; capHoldOff(); try { if (window.Asr) Asr.stop(); } catch (e) {} Mic.stop(); rdPaint(); setTimeout(function () { donateSend(); donatePaint(); }, 1000); }
   function rdToggle() {
     if (rd.on) return rdStop();
     if (hifz.on) return reciteToggle();          // ayat hidden: recite from memory, they show as they are said
@@ -9617,7 +9662,7 @@
     hzPendFlush();   // C11: leaving the programme (a route change) settles a pending attempt; also runs at app start
     window.qkTurn = null;   // set again only by the mushaf page view (the strip turns pages there, not in vertical reading)
     var wasHome = homeShown; homeShown = false;   // only the home branch below restores it, so entering home from another screen resets the scroll
-    testMicOff();
+    testMicOff(); capHoldOff();
     // the backup reminder (S10): home, then Settings opened at the backup row
     if (location.hash === "#/backup") { history.replaceState(null, "", "#/"); setTimeout(function () {
       document.getElementById("btnSettings").click(); var b = document.getElementById("bkOut"); if (b) { setOpenFor(b); b.scrollIntoView({ block: "center" }); } }, 50); }

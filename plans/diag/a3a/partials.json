@@ -1,0 +1,651 @@
+{
+ "main": {
+  "method": "partials: argmax-greedy of the cached logprobs truncated to frames [0,t) (0.08 s/frame), t = 0.8 + 0.5j s per piece, no freeze (approximation: encoder context is the full piece, so partial text is slightly better than the phone's truncated-audio decode); each partial through app rLocal with p0 = previous final span end; held = rLocal v==1 except r.b-1; N1 = green in >=2 consecutive partials; N2 = k <= r.b-3; final = ctc_up + S6 as today; keepGreen also keeps committed greens across pieces.",
+  "positives": {
+   "clean": {
+    "clips": 876,
+    "words": 5283,
+    "red_today": 64,
+    "A": {
+     "red_after": 64,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N1": {
+     "red_after": 64,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N2": {
+     "red_after": 64,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    }
+   },
+   "ho_retasy_wrong": {
+    "clips": 100,
+    "words": 415,
+    "red_today": 25,
+    "A": {
+     "red_after": 25,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N1": {
+     "red_after": 25,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N2": {
+     "red_after": 25,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    }
+   },
+   "noisy": {
+    "clips": 930,
+    "words": 6081,
+    "red_today": 247,
+    "A": {
+     "red_after": 246,
+     "red_to_green": 1,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N1": {
+     "red_after": 247,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N2": {
+     "red_after": 247,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    }
+   },
+   "ALL": {
+    "clips": 1906,
+    "words": 11779,
+    "red_today": 336,
+    "A": {
+     "red_after": 335,
+     "red_to_green": 1,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N1": {
+     "red_after": 336,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N2": {
+     "red_after": 336,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    }
+   }
+  },
+  "neg_random_swap": {
+   "clean": {
+    "negatives": 876,
+    "caught_today": 864,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "ho_retasy_wrong": {
+    "negatives": 100,
+    "caught_today": 100,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "noisy": {
+    "negatives": 930,
+    "caught_today": 920,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "ALL": {
+    "negatives": 1906,
+    "caught_today": 1884,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   }
+  },
+  "neg_clip_final_ayah_final": {
+   "clean": {
+    "negatives": 324,
+    "caught_today": 319,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "ho_retasy_wrong": {
+    "negatives": 100,
+    "caught_today": 100,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "noisy": {
+    "negatives": 930,
+    "caught_today": 921,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "ALL": {
+    "negatives": 1354,
+    "caught_today": 1340,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   }
+  },
+  "neg_piece_end_ayah_final": {
+   "clean": {
+    "negatives": 17,
+    "caught_today": 17,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "ALL": {
+    "negatives": 17,
+    "caught_today": 17,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   }
+  },
+  "real_mistakes_ho_retasy_wrong": {
+   "clips": 100,
+   "red_words_today": 25,
+   "clips_flagged_today": 14,
+   "A": {
+    "red_words": 25,
+    "clips_flagged": 14
+   },
+   "N1": {
+    "red_words": 25,
+    "clips_flagged": 14
+   },
+   "N2": {
+    "red_words": 25,
+    "clips_flagged": 14
+   }
+  },
+  "held_words_total": {
+   "A": 9234
+  },
+  "held_word_instances_A": 70594,
+  "held_words_wrong_in_final_today": 1,
+  "avg_partials_per_clip": 11.6
+ },
+ "donors": {
+  "method": "partials: argmax-greedy of the cached logprobs truncated to frames [0,t) (0.08 s/frame), t = 0.8 + 0.5j s per piece, no freeze (approximation: encoder context is the full piece, so partial text is slightly better than the phone's truncated-audio decode); each partial through app rLocal with p0 = previous final span end; held = rLocal v==1 except r.b-1; N1 = green in >=2 consecutive partials; N2 = k <= r.b-3; final = ctc_up + S6 as today; keepGreen also keeps committed greens across pieces.",
+  "positives": {
+   "donors": {
+    "clips": 1132,
+    "words": 15326,
+    "red_today": 84,
+    "A": {
+     "red_after": 84,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N1": {
+     "red_after": 84,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N2": {
+     "red_after": 84,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    }
+   },
+   "ALL": {
+    "clips": 1132,
+    "words": 15326,
+    "red_today": 84,
+    "A": {
+     "red_after": 84,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N1": {
+     "red_after": 84,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    },
+    "N2": {
+     "red_after": 84,
+     "red_to_green": 0,
+     "unsure_to_green": 0,
+     "green_to_red_or_unsure": 0
+    }
+   }
+  },
+  "neg_random_swap": {
+   "donors": {
+    "negatives": 1132,
+    "caught_today": 1120,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "ALL": {
+    "negatives": 1132,
+    "caught_today": 1120,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   }
+  },
+  "neg_clip_final_ayah_final": {
+   "donors": {
+    "negatives": 501,
+    "caught_today": 498,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "ALL": {
+    "negatives": 501,
+    "caught_today": 498,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   }
+  },
+  "neg_piece_end_ayah_final": {
+   "donors": {
+    "negatives": 112,
+    "caught_today": 111,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   },
+   "ALL": {
+    "negatives": 112,
+    "caught_today": 111,
+    "A": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N1": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    },
+    "N2": {
+     "lost": 0,
+     "lost_pct_of_caught": 0.0,
+     "lost_by_1_partial": 0,
+     "lost_by_ge2_partials": 0,
+     "lost_also_green_in_other_final": 0,
+     "lost_via_committed_green_only": 0
+    }
+   }
+  },
+  "real_mistakes_ho_retasy_wrong": {
+   "clips": 0,
+   "red_words_today": 0,
+   "clips_flagged_today": 0,
+   "A": {
+    "red_words": 0,
+    "clips_flagged": 0
+   },
+   "N1": {
+    "red_words": 0,
+    "clips_flagged": 0
+   },
+   "N2": {
+    "red_words": 0,
+    "clips_flagged": 0
+   }
+  },
+  "avg_partials_per_clip": 15.5
+ }
+}
