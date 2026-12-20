@@ -1,0 +1,23 @@
+{
+ "base": {
+  "words": 15326,
+  "green": 14958,
+  "red": 319,
+  "none": 49,
+  "pieces": 1320,
+  "dropped": 0,
+  "clipsChanged": 0,
+  "ms": 7938.508500000001
+ },
+ "strict": {
+  "words": 15326,
+  "green": 14958,
+  "red": 319,
+  "none": 49,
+  "pieces": 1320,
+  "dropped": 0,
+  "clipsChanged": 0,
+  "ms": 7412.852599999994
+ },
+ "changed": []
+}

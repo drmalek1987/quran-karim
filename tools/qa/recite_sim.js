@@ -25,7 +25,8 @@ async function run(b) {
   out.pages = { whole, split };
 
   // A) recite: the page turns on a PARTIAL at its last word
-  const startTest = async n => { await go('#/hifzmap', 700); await ev(n => { const s = window.QURAN.p.findIndex(a => a.includes(+n)) + 1, i = window.QURAN.p[s - 1].indexOf(+n); window.hifzTestPages(s, i < 0 ? 1 : i + 1); }, n); await wait(1300); await p.click('#hifzBar [data-c="mic"]'); await wait(200); await say('', 'state:listening'); };
+  // (S, A) given: the test starts at that ayah (5.54 A5: reciting from mid-page over hidden ayat is a jump ahead and judges nothing)
+  const startTest = async (n, S, A) => { await go('#/hifzmap', 700); await ev(([n, S, A]) => { if (S) return window.hifzTestPages(S, A); const s = window.QURAN.p.findIndex(a => a.includes(+n)) + 1, i = window.QURAN.p[s - 1].indexOf(+n); window.hifzTestPages(s, i < 0 ? 1 : i + 1); }, [n, S, A]); await wait(1300); await p.click('#hifzBar [data-c="mic"]'); await wait(200); await say('', 'state:listening'); };
   // Sprint 2 #43: ✕ now saves the results (summary dialog / cheer), so those are dismissed here like ui.js does
   const stopTest = () => ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
   {
@@ -164,6 +165,83 @@ async function run(b) {
     };
     out.K = { n: w0.length, k1: await one(-1), k2: await one(0.5), k3: await one(5) };
     await ev(() => { delete window.NvBridge; });
+  }
+  // L) A1-a precondition: isti'adha / basmala heard BEFORE the first word must not be judged and must not redden word 1.
+  // Expect for each variant: first 4 words green (1), no red (0), unsure (2) none, pointer after word 4 (ptrOk), nothing else keyed
+  {
+    const f = await facts(whole), w0 = f.w[0], k0 = f.it[0][0] + ':' + f.it[0][1], V = () => ev(() => Object.assign({}, window.__rec.V));
+    const IST = ['أعوذ', 'بالله', 'من', 'الشيطان', 'الرجيم'], BSM = ['بسم', 'الله', 'الرحمن', 'الرحيم'], first4 = w0.slice(0, 4);
+    // snap = verdicts of this ayah as "idx=verdict" (words 0..8) + pointer; `trace` shows it after the FIRST piece's partial and final
+    const snap = async () => { const v = await V(), ptr = await ev(() => window.__rec.ptr); return Object.keys(v).filter(x => x.startsWith(k0 + ':')).map(x => x.split(':')[2] + '=' + v[x]).join(',') + ' ptr=' + ptr; };
+    const one = async (pieces, endPtr = 4) => {
+      await startTest(whole); const trace = [];
+      for (const pc of pieces) { await say(pc.join(' '), 'partial'); await wait(150); if (pieces.length > 1 && !trace.length) trace.push('partial: ' + await snap()); await say(pc.join(' '), 'final'); await wait(300); if (trace.length === 1) trace.push('final: ' + await snap()); }
+      const v = await V(), ptr = await ev(() => window.__rec.ptr), mine = Object.keys(v).filter(x => x.startsWith(k0 + ':'));
+      await stopTest(); await wait(300);
+      const cnt = c => mine.filter(x => v[x] === c).length, verd = mine.map(x => x.split(':')[2] + '=' + v[x]).join(',');
+      return { green: cnt(1), red: cnt(0), unsure: cnt(2), ptr, ptrOk: ptr === k0 + ':' + endPtr, verd, trace };
+    };
+    out.L = { n: w0.length, l1: await one([IST.concat(first4)]), l2: await one([IST.concat(BSM, first4)]), l3: await one([BSM.concat(first4)]), l4: await one([IST, first4]),
+      l4b: await one([IST, first4, w0.slice(4, 9)], 9),      // l4 + words 5-9 (index 4..8) read right: does the red word 4 turn green?
+      l5: await one([IST.concat(BSM), first4]) };
+    // l6 (guard): 16:98 «فإذا قرأت القرآن فاستعذ بالله من الشيطان الرجيم» holds its own isti'adha words: all 8 must be judged green, none dropped
+    let pg = null, g = null; for (let n = 270; n < 290 && pg == null; n++) { g = await facts(n); const ix = g.it.findIndex(x => x[0] === 16 && x[1] === 98); if (ix >= 0) pg = [n, ix]; }
+    if (pg) {
+      const w98 = g.w[pg[1]], k98 = '16:98:'; await startTest(pg[0], 16, 98); await say(w98.join(' '), 'partial'); await wait(150); await say(w98.join(' '), 'final'); await wait(300);
+      const v = await V(), mine = Object.keys(v).filter(x => x.startsWith(k98));
+      await stopTest(); await wait(300);
+      out.L.l6 = { n: w98.length, green: mine.filter(x => v[x] === 1).length, red: mine.filter(x => v[x] === 0).length };
+    } else out.L.l6 = 'page of 16:98 not found';
+    // l7 (guard): 1:1 + 1:2 recited from the basmala (page 1); l8: 27:29..27:31 through «إنه من سليمان وإنه بسم الله الرحمن الرحيم». Basmala words are the ayah's own: all green, none red, pointer on the next ayah
+    const guard = async (lo, hi, S, A) => {
+      let q = null, gg = null; for (let n = lo; n < hi && q == null; n++) { gg = await facts(n); const ix = gg.it.findIndex(x => x[0] === S && x[1] === A); if (ix >= 0) q = [n, ix]; }
+      if (!q) return 'page not found';
+      const idx = [q[1], q[1] + 1, q[1] + 2].filter(i => i < gg.it.length), ws = idx.map(i => gg.w[i]), all = [].concat(...ws), nx = gg.it[idx[idx.length - 1] + 1];
+      await startTest(q[0], S, A); await say(all.join(' '), 'partial'); await wait(150); await say(all.join(' '), 'final'); await wait(300);
+      const v = await V(), ptr = await ev(() => window.__rec.ptr), mine = Object.keys(v).filter(x => idx.some(i => x.startsWith(gg.it[i][0] + ':' + gg.it[i][1] + ':')));
+      await stopTest(); await wait(300);
+      return { ayat: idx.map(i => gg.it[i][0] + ':' + gg.it[i][1]).join(','), n: all.length, green: mine.filter(x => v[x] === 1).length, red: mine.filter(x => v[x] === 0).length, ptr, ptrOk: nx ? ptr === nx[0] + ':' + nx[1] + ':0' : null };
+    };
+    out.L.l7 = await guard(0, 3, 1, 1); out.L.l8 = await guard(370, 395, 27, 29);
+  }
+  // M) 5.54 A5+A13: «لا كشف ولا انتقال قبل أول كلمة مخفية». A piece that starts AFTER the first hidden word (the reader jumped
+  // ahead) judges and reveals nothing and the pointer stays; m1 jump from the start to ayah 3, m2 ayah 1 then ayah 3,
+  // m3 the same jump in a review test (hifz.test.rw = 1) still follows the reader (old behaviour), m4 one skipped word
+  // inside a piece is still caught (red), m5 «ذكِّرني» glows after ~3 s of silence at a hidden word and stops on speech
+  {
+    const f = await facts(whole), k = i => f.it[i][0] + ':' + f.it[i][1], V = () => ev(() => Object.assign({}, window.__rec.V));
+    const st = async i => { const v = await V(), sh = await ev(k => !!(window.QA_hifz.shown || {})[k], k(i)); return { judged: Object.keys(v).filter(x => x.startsWith(k(i) + ':')).length, shown: sh }; };
+    const ptr = () => ev(() => window.__rec.ptr);
+    const piece = async ws => { await say(ws.join(' '), 'partial'); await wait(150); await say(ws.join(' '), 'final'); await wait(300); };
+    await startTest(whole); await piece(f.w[2]);
+    out.M = { m1: Object.assign(await st(2), { ptr: await ptr() }) }; await stopTest(); await wait(300);
+    await startTest(whole); await piece(f.w[0]); await piece(f.w[2]);
+    out.M.m2 = Object.assign(await st(2), { a1: await st(0), ptr: await ptr(), want: k(1) + ':0' }); await stopTest(); await wait(300);
+    await startTest(whole); await ev(() => { window.QA_hifz.test.rw = 1; }); await piece(f.w[2]);
+    out.M.m3 = Object.assign(await st(2), { ptr: await ptr() }); await stopTest(); await wait(300);
+    await startTest(whole); const sk = f.w[0].filter((w, i) => i !== 1); await piece(sk);
+    const v4 = await V(); out.M.m4 = { n: f.w[0].length, w1: v4[k(0) + ':1'], red: Object.keys(v4).filter(x => x.startsWith(k(0) + ':') && v4[x] === 0).length }; await stopTest(); await wait(300);
+    const glow = () => ev(() => { const b = document.querySelector('#hifzBar .hz-main'); return b ? b.classList.contains('hz-glow') : null; });
+    await startTest(whole); const g0 = await glow(); await wait(3600); const g1 = await glow();
+    await say(f.w[0].slice(0, 2).join(' '), 'partial'); await wait(200); const g2 = await glow();
+    out.M.m5 = { before: g0, after3s: g1, onSpeech: g2 }; await say(f.w[0].slice(0, 2).join(' '), 'final'); await wait(300); await stopTest(); await wait(300);
+  }
+  // N) 5.54 A5+A13 in the words test (#/hifztest, the htv path shared with the talqin and the majlis): a piece read from ayah 5
+  // while ayah 1 is still hidden shows no word (n1); opened from the review page (hzFrom) the reader may jump (n2, old behaviour)
+  {
+    const W2 = (from, to) => ev(([f, t]) => { const o = []; for (let a = f; a <= t; a++) o.push(...window.QURAN.t[1][a - 1].split(' ').filter(w => /[ء-يٱ]/.test(w))); return o; }, [from, to]);
+    const a5 = await W2(5, 5);
+    const one = async rev => {
+      await ev(rev => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 1 })); localStorage.setItem('q.hifzFlip', 'false'); window.hzFromSet(!!rev); }, rev);
+      await go('#/hifzmap', 500); await ev(rev => window.hzFromSet(!!rev), rev); await go('#/hifztest/2', 900);
+      await p.click('#htMic'); await wait(200); await say('', 'state:listening');
+      await say(a5.join(' '), 'partial'); await wait(150); await say(a5.join(' '), 'final'); await wait(300);
+      const r = await ev(() => { const w = [...document.querySelectorAll('.ht-text [data-a="5"].ht-w')]; return { n: w.length, shown: w.filter(e => e.classList.contains('shown')).length, a1shown: document.querySelectorAll('.ht-text [data-a="1"].ht-w.shown').length }; });
+      if (await ev(() => document.querySelector('#htMic').classList.contains('rec'))) { await p.click('#htMic'); await wait(200); }
+      await ev(() => { window.hzFromSet(false); localStorage.removeItem('q.hifzFlip'); });
+      return r;
+    };
+    out.N = { n1: await one(false), n2: await one(true) };
   }
   // H) decode time reaches the stats
   await ev(() => { window.nvMs = 420; window.nvLen = 3000; window.onRecite('بسم الله', 'partial'); });

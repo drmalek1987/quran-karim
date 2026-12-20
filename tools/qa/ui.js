@@ -449,6 +449,17 @@ async function fresh(ctx, vp) {
     await p.click('#hifzBar [data-c=x]'); await wait(500); const sc = await ev(() => JSON.parse(localStorage.getItem('q.hifzScores') || '{}')[67]);
     // Sprint 2 #42: «فكّرني» and a tap on a mask each reveal one word as forgotten (both of 67:1 here), so the ayah is missed: 0%
     return assert(n > 5 && sc && sc.score === 0, JSON.stringify([n, sc])); });
+  // 5.54 A8: «المصحف» in the word test opens the mushaf test for the chosen range to its end (not the 10-ayah chunk); a random test's other places follow
+  await check(G15, '5.54 A8: «المصحف» من اختبار الكلمات: المدى المختار كله (٧٨:١–٤٠ يخفي الصفحة الأولى كلها)، واختبار عادي من الآية ١١ ينتهي عند ٧٨:٤٠، والعشوائي بيحمل باقي المواضع', async () => {
+    const inf = () => ev(() => { const i = window.hzTestInfo(); return i && { end: i.end, pc: (i.pc || []).length, m: i.masked.length ? i.masked[0] + '..' + i.masked[i.masked.length - 1] : '' }; });
+    const stop = () => ev(() => { try { if (window.hzTestInfo()) hifzToggle(); } catch (e) {} document.querySelectorAll('.dlg-back').forEach(d => d.remove()); });
+    const run = async (sc) => { await ev((sc) => { localStorage.setItem('q.hzScope', JSON.stringify(sc)); localStorage.removeItem('q.hifzTest'); }, sc); await go('#/hifzlog', 900); await p.click('#hzGoW'); await wait(1200); await p.click('#htPages'); await wait(1800); return inf(); };
+    const A = await run({ k: 'a', s: 78, n: 1, q: 1, a1: 1, a2: 40, w: 'o' }); await stop();
+    await ev(() => { localStorage.removeItem('q.hzScope'); localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 25, s: 78, from: 11 })); }); await go('#/hifztest/78', 900); await p.click('#htPages'); await wait(1800); const B = await inf(); await stop();
+    const C = await run({ k: 'a', s: 2, n: 1, q: 1, a1: 1, a2: 286, w: 'r' }); await stop();
+    await ev(() => { localStorage.removeItem('q.hzScope'); localStorage.removeItem('q.hifzTest'); });
+    // the first page of 78 ends at 78:30 (King Fahd) or 78:14 (Shamarly, Haramain): the whole first page is masked, beyond the old 10-ayah chunk
+    return assert(A && A.end === '78:40' && /^78:1\.\.78:(\d+)$/.test(A.m) && +A.m.split(':').pop() > 10 && B && B.end === '78:40' && B.m.startsWith('78:11') && C && C.pc >= 1, JSON.stringify([A, B, C])); });
   await check(G15, 'التسميع بالصوت: الآية تظهر لما تتقري والكلمة الغلط تتسجل', async () => { await ev(() => { localStorage.removeItem('q.reciteLog'); window.ReciteBridge = { start() {}, stop() {} }; }); await go('#/hifztest/112', 800); await p.click('#htPages'); await wait(1500);
     await p.click('#hifzBar [data-c=mic]'); await ev(() => { onRecite('قل هو الله', 'partial'); onRecite('قل هو الله احد', 'final'); onRecite('الله الصمد', 'final'); onRecite('لم يلد ولم يكتب', 'final'); }); await wait(300);
     const sh = await ev(() => document.querySelector('#hifzBar .hz-info').textContent); await p.click('#hifzBar [data-c=x]'); await wait(500); const dl = await ev(() => !!document.querySelector('.rc-stats'));
@@ -847,7 +858,13 @@ async function fresh(ctx, vp) {
     await G('phone #12: اختبار الكلمات («قلب تلقائي» شغال، 5.16d): آخر كلمة (partial) بتفتح الآيات اللي بعدها والمايك شغال، وكلامها بيتحسب', R => assert(R.I.flipBtn && R.I.moved[0] === 11 && R.I.moved[1] && R.I.moved[2] && R.I.nxOk[0] > 0 && R.I.nxOk[0] === R.I.nxOk[1] && R.I.nxOk[2] === 0, JSON.stringify(R.I)));
     await G('5.16d: اختبار الكلمات من غير «المراجعة» و«قلب تلقائي» مقفول: آخر الآيات بتنهي الاختبار بالنتيجة', R => assert(R.I.off[0] === 1 && !R.I.off[1] && /٪/.test(R.I.off[2]), JSON.stringify(R.I.off)));
     await G('5.53 A3-a: كلمة ظهرت خضراء في الـ partial تفضل خضراء بعد الـ final وبعد قطعة جاية تقرأها غلط؛ والكلمة الغلط اللي ما كانتش خضراء تفضل حمراء', R => assert(R.J.n >= 4 && R.J.j1 === 1 && R.J.j3 === 1 && R.J.j2 === 0, JSON.stringify(R.J)));
-    // 5.54 (owner deferred A3-b, nOwn not passed in 5.53):     await G('5.53 A3-b: آخر كلمة في الآية سقطت من القطعة وCTC قرأها: صح (١) وبعدها القطعة الجاية ما تحمّرهاش؛ هامش صغير: مش متأكد (٢)؛ هامش كبير: ما اتحكمش عليها وبعد القطعة الجاية حمرا (٠) زي الأول', R => assert(R.K.n >= 4 && R.K.k1.last1 === 1 && R.K.k1.last2 === 1 && R.K.k1.reds === 0 && R.K.k1.ptr1 !== R.K.k3.ptr1 && R.K.k2.ptr1 === R.K.k1.ptr1 && R.K.k2.last1 === 2 && R.K.k2.last2 === 2 && R.K.k3.last1 === undefined && R.K.k3.last2 === 0, JSON.stringify(R.K)));
+    await G('5.53 A3-b: آخر كلمة في الآية سقطت من القطعة وCTC قرأها: صح (١) وبعدها القطعة الجاية ما تحمّرهاش؛ هامش صغير: مش متأكد (٢)؛ هامش كبير: ما اتحكمش عليها وبعد القطعة الجاية حمرا (٠) زي الأول', R => assert(R.K.n >= 4 && R.K.k1.last1 === 1 && R.K.k1.last2 === 1 && R.K.k1.reds === 0 && R.K.k1.ptr1 !== R.K.k3.ptr1 && R.K.k2.ptr1 === R.K.k1.ptr1 && R.K.k2.last1 === 2 && R.K.k2.last2 === 2 && R.K.k3.last1 === undefined && R.K.k3.last2 === 0, JSON.stringify(R.K)));
+    // 5.54 A5+A13: «لا كشف ولا انتقال قبل أول كلمة مخفية» (recite_sim M, N); not in review (the reader may jump)
+    await G('5.54 A5: اختبار المصحف: القفز إلى الآية الثالثة قبل الأولى لا يكشف كلمة ولا يحرّك المؤشر، والقفز بعد الآية الأولى لا يكشف الثالثة', R => assert(R.M.m1.judged === 0 && !R.M.m1.shown && R.M.m2.judged === 0 && !R.M.m2.shown && R.M.m2.a1.shown && R.M.m2.ptr === R.M.m2.want, JSON.stringify(R.M)));
+    await G('5.54 A5: اختبار من «المراجعة» يتبع القارئ إذا قفز كما كان، والكلمة المتخطّاة داخل القطعة تبقى حمراء (لا ينقص الكشف)', R => assert(R.M.m3.judged > 0 && R.M.m3.shown && R.M.m4.w1 === 0, JSON.stringify([R.M.m3, R.M.m4])));
+    await G('5.54 A5: زر «ذكِّرني» يتوهّج بعد نحو ٣ ثوانٍ من الصمت عند كلمة مخفية، ويهدأ عند الكلام', R => assert(R.M.m5.before === false && R.M.m5.after3s === true && R.M.m5.onSpeech === false, JSON.stringify(R.M.m5)));
+    await G('5.54 A5: اختبار الكلمات (مسار التلقين والمجلس نفسه): القفز إلى الآية ٥ لا يكشف شيئًا، ومن «المراجعة» يُكشف كما كان', R => assert(R.N.n1.n > 0 && R.N.n1.shown === 0 && R.N.n2.shown === R.N.n2.n, JSON.stringify(R.N)));
+    await G('5.54 A1-a/A5: الاستعاذة والبسملة الخاصة بالآية (١٦:٩٨، ٢٧:٣٠، الفاتحة) تُحكم خضراء من بداية الاختبار عندها', R => assert(R.L.l6.green === R.L.l6.n && R.L.l7.ptrOk && R.L.l8.ptrOk && !R.L.l8.red, JSON.stringify([R.L.l6, R.L.l7, R.L.l8])));
     await G('G7: زمن فك الكلام من الموديل بيتسجل في الإحصائيات', R => assert(R.H[0] === 420 && R.H[1] === 1 && R.H[2] === 3000, JSON.stringify(R.H)));
     await G('G7: مفيش أخطاء JavaScript في محاكاة التسميع', R => assert(!R.errs.length, R.errs.join(' | '))); }
   // ---------- 5.13: user patch 2 ----------
@@ -1585,20 +1602,20 @@ async function fresh(ctx, vp) {
     }
     await ev(() => localStorage.removeItem('q.turn')); await p.reload(); await wait(600);
     return assert(out2.every(r => r && r[0] && r[1] && r[2]), JSON.stringify(out2)); });
-  await check(G526, '#29: تخطّي ٥ كلمات أو أكتر مرة واحدة = اهتزاز + صوت قصير مرة واحدة، وأقل من ٥ = لأ', async () => {
+  await check(G526, '#29: تخطّي ٥ كلمات أو أكتر مرة واحدة = اهتزاز + صوت قصير مرة واحدة، وأقل من ٥ = لأ (في «المراجعة»؛ وفي اختبار الحفظ لا قفز أصلًا منذ 5.54 أ5 فلا تخطٍّ ولا تنبيه)', async () => {
     await ev(() => { localStorage.setItem('q.mode', '"pages"'); window.__v = 0; window.__a = 0; window.__ac0 = window.AudioContext; window.__vb0 = navigator.vibrate; navigator.vibrate = () => { window.__v++; return true; }; if (window.AppBridge) { window.__bp0 = window.AppBridge.buzzPattern; window.AppBridge.buzzPattern = () => { window.__v++; }; }
       window.AudioContext = function () { this.destination = {}; this.currentTime = 0; this.createOscillator = () => ({ frequency: {}, connect() {}, start() { window.__a++; }, stop() {} }); this.createGain = () => ({ gain: {}, connect() {} }); this.close = () => {}; };
       window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; });
     const T = a => ev(a => window.QURAN.t[111][a - 1].split(' ').filter(w => /[\u0621-\u064A\u0671]/.test(w)).join(' '), a), res = [];
-    for (const seq of [[1, 2, 4], [1, 4]]) {
-      await go('#/hifzmap', 500); await ev(() => window.hzTestStart({ k: 'a', s: 112, a1: 1, a2: 4, w: 'o' }, 'm')); await wait(1200);
+    for (const [seq, rw] of [[[1, 2, 4], 1], [[1, 4], 1], [[1, 4], 0]]) {   // 5.54 A5: rw 1 = a review test (the reader may jump), 0 = strict
+      await go('#/hifzmap', 500); await ev(rw => { window.hzTestStart({ k: 'a', s: 112, a1: 1, a2: 4, w: 'o' }, 'm'); window.QA_hifz.test.rw = rw; }, rw); await wait(1200);
       await p.click('#hifzBar [data-c="mic"]'); await wait(200); await ev(() => window.onRecite('', 'state:listening')); await ev(() => { window.__v = 0; window.__a = 0; });
       for (const a of seq) { await ev(t => window.onRecite(t, 'final'), await T(a)); await wait(400); }
       res.push(await ev(() => [window.__v, window.__a, Object.keys(window.__rec.skp).length]));
       await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(300);
     }
     await ev(() => { window.AudioContext = window.__ac0; navigator.vibrate = window.__vb0; if (window.AppBridge) window.AppBridge.buzzPattern = window.__bp0; delete window.ReciteBridge; });
-    return assert(res[0][0] === 0 && res[0][1] === 0 && res[0][2] === 4 && res[1][0] === 1 && res[1][1] === 1 && res[1][2] === 6, JSON.stringify(res)); });
+    return assert(res[0][0] === 0 && res[0][1] === 0 && res[0][2] === 4 && res[1][0] === 1 && res[1][1] === 1 && res[1][2] === 6 && res[2][0] === 0 && res[2][1] === 0 && res[2][2] === 0, JSON.stringify(res)); });
   // ---- 5.27 group C (phone feedback 5.26) ----
   const G527 = 'نسخة 5.27 (C)';
   await check(G527, '#47: ضغطة طويلة على مربع الخريطة ماتعملش حاجة: مفيش <a href> (مفيش file:///)، contextmenu متمنوع، وCSS بيمنع الـcallout والتحديد', async () => {

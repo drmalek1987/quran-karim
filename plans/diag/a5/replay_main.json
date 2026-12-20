@@ -1,0 +1,31 @@
+{
+ "base": {
+  "words": 11779,
+  "green": 11284,
+  "red": 241,
+  "none": 254,
+  "pieces": 2301,
+  "dropped": 0,
+  "clipsChanged": 0,
+  "ms": 3026.832400000002
+ },
+ "strict": {
+  "words": 11779,
+  "green": 11282,
+  "red": 241,
+  "none": 256,
+  "pieces": 2301,
+  "dropped": 1,
+  "clipsChanged": 1,
+  "ms": 4342.555699999991
+ },
+ "changed": [
+  [
+   "ho-Mohammad-032027-DLIVING-5",
+   13,
+   0,
+   11,
+   0
+  ]
+ ]
+}

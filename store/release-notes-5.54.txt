@@ -1,0 +1,12 @@
+<ar>
+• في اختبار الحفظ والتلقين لا تظهر كلمة قبل أن تقرأها، ولا ينتقل التطبيق وحده إلى آية لم تبلغها. أما «المراجعة» فتتبعك حيث قرأت.
+• إذا سكتَّ عند كلمة مخفية يتوهّج زر «ذكِّرني» توهّجًا هادئًا.
+• لم تعد آخر كلمة في الآية تُحسَب خطأً ظلمًا، ولا تُخطِّئ الاستعاذةُ والبسملة أولَ الآية.
+• زر «المصحف» في اختبار الكلمات يُخفي المدى المختار كله.
+</ar>
+<en>
+• In the memorisation test and in guided recitation, no word appears before you recite it, and the app no longer jumps ahead to an ayah you have not reached. Review still follows wherever you read.
+• If you pause at a hidden word, the «Remind me» button glows softly.
+• The last word of an ayah is no longer wrongly marked as a mistake, and saying the isti'adha or basmala no longer marks the ayah's first words wrong.
+• The «Mushaf» button in the words test now hides the whole chosen range.
+</en>

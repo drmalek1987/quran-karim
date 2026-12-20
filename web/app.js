@@ -2860,7 +2860,7 @@
     if (i > lim) return;
     var x = gAy(i);
     hzResumeSet({ kind: "m", label: hzResumeLabel(x[0], x[1]), hash: mode === "pages" ? "#/p/" + pageOf(x[0], x[1]) : "#/s/" + x[0] + "/" + x[1],
-      state: { s: x[0], a: x[1], end: T.end, pc: T.pc, pn: T.pn, pt: T.pt, rv: T.rv, seen: T.seen, miss: T.miss, fg: T.fg, hzFrom: hzFrom } });
+      state: { s: x[0], a: x[1], end: T.end, pc: T.pc, pn: T.pn, pt: T.pt, rv: T.rv, rw: T.rw, seen: T.seen, miss: T.miss, fg: T.fg, hzFrom: hzFrom } });
   }
   function hzResumeGo() {
     var r = hzResumeGet(); if (!r) return;
@@ -2869,7 +2869,7 @@
     if (r.kind === "w") { save("hifzTest", r.state.ht); hzNoBtn = true; }
     else {
       var m = r.state;
-      hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: m.s, a: m.a, seen: m.seen || {}, miss: m.miss || {}, fg: m.fg || {}, end: m.end, pc: m.pc || [], pn: m.pn, pt: m.pt, rv: m.rv };
+      hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: m.s, a: m.a, seen: m.seen || {}, miss: m.miss || {}, fg: m.fg || {}, end: m.end, pc: m.pc || [], pn: m.pn, pt: m.pt, rv: m.rv, rw: m.rw };
       recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.disp = null; recite.ptr = null;
       hzFsPend = true;
     }
@@ -2912,6 +2912,7 @@
       '<div class="hz-info"><b>وضع الحفظ</b><span>' + ar(n) + " من " + ar(hifz.items.length) + " آية ظاهرة</span></div>") +
       '<div class="hz-btns"><button data-c="nx" class="hz-main">' + ic("eye") + (T ? (T.hz ? hzPgRemLbl() : "ذكِّرني") : "اكشف التالية") + "</button>" + (T ? '<button data-c="mic"' + (recite.on ? ' class="rec"' : "") + ' aria-label="سمّع بصوتك">' + ic("mic") + "</button>" : "") + (T ? "" : '<button data-c="pv" aria-label="أخفِ آخر آية">' + ic("eyeoff") + "</button>") +
       (T ? "" : '<button data-c="all">الكل</button><button data-c="none">إخفاء</button>') + (hifz.pages ? '<button data-c="flip" class="hz-flip' + (fl || (T && T.rv) ? " on" : "") + '" aria-pressed="' + !!(fl || (T && T.rv)) + '"' + (T && T.rv ? " disabled" : "") + ' aria-label="قلب الصفحة تلقائي">' + ic("book") + "<small>قلب تلقائي</small></button>" : "") + (T && T.hz ? "" : '<button data-c="x" aria-label="إنهاء وضع الحفظ">' + ic("x") + "</button>") + "</div>";   // C12b: no ✕ in a programme piece (the top bar has «رجوع» and «انتهيت»)
+    if (hzGlowOn) { var gb = bar.querySelector(".hz-main"); if (gb) gb.classList.add("hz-glow"); }   // 5.54 A5: innerHTML was rebuilt
     document.body.style.setProperty("--hzbar", bar.offsetHeight + "px");   // 5.27 #2: the page keeps this much room under it
   }
   window.QA_hifzBar = hifzBar; window.QA_hifz = hifz; window.QA_nextWord = hzNextWord; window.QA_hifzTest = function () { return hifz.test; };
@@ -3014,6 +3015,52 @@
     // a piece with no right word at all (a model slip, a cough, «نهاية» at a pause) judges nothing
     if (!Object.keys(v).some(function (x) { return v[x] === 1; })) return null;
     return { v: v, a: a, b: bi, sw: sw };
+  }
+  // 5.54 A5+A13: «لا كشف ولا انتقال قبل أول كلمة مخفية». A piece placed by rLocal whose first judged word (r.a) lies after the
+  // first word still hidden (fh) is a jump ahead: it is dropped (null = judges, reveals and moves nothing, as rLocal's own
+  // null). Not in review (free = true), where the reader may jump. rLocal itself stays unchanged: reading mode and the
+  // placement sweep still jump.
+  function rNoAhead(r, fh, free) { return r && !free && fh >= 0 && r.a > fh ? null : r; }
+  // index (in keys) of the first word still hidden among the own page's words (i < nOwn), -1 if none
+  function hzFirstHidden(keys, nOwn) {
+    var V = recite.V || {};
+    for (var i = 0; i < nOwn; i++) { var q = keys[i].lastIndexOf(":"); if (hzHidden(keys[i].slice(0, q), +keys[i].slice(q + 1), V)) return i; }
+    return -1;
+  }
+  // the test is a review (mushaf test from the review page / majlis review): the reader may jump
+  function hzFreeJump() { return !!(hifz.test && (hifz.test.rw || (hifz.test.hz && hifz.test.hz.k === "rev"))); }
+  // 5.54 A5: «ذكِّرني» breathes (class hz-glow) after ~3 s of silence at a hidden word while the mic listens in a strict mode.
+  // hzGlowArm restarts the count (mic start, any heard text, a press of the button); hzGlowStop ends it (mic stop). The state is
+  // checked when the timer fires; hifzBar() re-applies hzGlowOn after each repaint of its buttons.
+  var hzGlowT = 0, hzGlowOn = false;
+  function hzGlowBtns() { return document.querySelectorAll("#hifzBar .hz-main, #tqRemind"); }
+  function hzGlowStop() { clearTimeout(hzGlowT); hzGlowT = 0; hzGlowOn = false; [].forEach.call(hzGlowBtns(), function (b) { b.classList.remove("hz-glow"); }); }
+  function hzGlowArm() {
+    hzGlowStop();
+    hzGlowT = setTimeout(function () {
+      hzGlowT = 0;
+      var strictBar = recite.on && hifz.on && hifz.test && !hzFreeJump(), strictHtv = htv.on && !htv.free && htv.btn && document.body.contains(htv.btn);
+      if (!(strictBar && hzNextWord()) && !(strictHtv && htvFirstHidden() >= 0)) return;
+      hzGlowOn = true; [].forEach.call(hzGlowBtns(), function (b) { b.classList.add("hz-glow"); });
+    }, 3000);
+  }
+  // 5.54 A1-a: how many LEADING heard words (rSkel) are an isti'adha and/or a basmala, to drop before rLocal (else they get
+  // aligned to the ayah's first words and one lucky match reddens the rest). Words in order, at most 1 misheard; a partial
+  // holding only part of it drops all it has (judges nothing). Not dropped when E near p0 starts with the same two words
+  // (1:1, 27:30 «بسم الله الرحمن الرحيم»), nor for a basmala anywhere in E in full. «فاستعذ بالله» (16:98) never matches «أعوذ».
+  function rDropOpening(h, E, p0) {
+    var P = ["أعوذ بالله من الشيطان الرجيم", "بسم الله الرحمن الرحيم"].map(function (s) { return s.split(" ").map(rSkel); }), at = 0;
+    P.forEach(function (ph, pi) {
+      var k = 0, bad = 0, m = 0; if (at >= h.length) return;
+      for (; k < ph.length && at + k < h.length; k++) if (rSim(h[at + k], ph[k]) === 0 && ++bad > 1) return;
+      if (k < 2 || rSim(h[at], ph[0]) !== 1 || rSim(h[at + 1], ph[1]) !== 1) return;
+      for (var p = pi ? 0 : Math.max(0, p0 - 2); p <= (pi ? E.length - ph.length : p0 + 2); p++) {
+        for (m = 0; m < (pi ? ph.length : 2) && rSame(E[p + m], ph[m]); m++);
+        if (m === (pi ? ph.length : 2) || (pi && p >= p0 - 2 && p <= p0 + 2 && m >= 2)) return;
+      }
+      at += k;
+    });
+    return at;
   }
   // P1b: a final piece from the NVIDIA model is also checked on the model's own output (CTC forced alignment, NvBridge.ctc
   // on the piece's log-probs): the words of the stretch rLocal placed it on are read in the simple spelling the model
@@ -3159,6 +3206,7 @@
     // NvAsr flushes the piece open when the mic stopped as one last final (just after state:stopped): judge it once
     var tail = fin && !recite.on && recite.stopAt && Date.now() - recite.stopAt < tailMs(); if (tail) recite.stopAt = 0;
     if ((!recite.on && !tail) || !hifz.on) return;
+    if (text && text.trim()) hzGlowArm();   // 5.54 A5: speech restarts the 3 s count
     if (!recite.base) recite.base = { shown: JSON.stringify(hifz.shown) };
     var shownBefore = JSON.parse(recite.base.shown), keys = [], E = [];
     hifz.items.forEach(function (x) { hifz.shown[x] = !!shownBefore[x]; });
@@ -3170,8 +3218,8 @@
     var p0 = keys.indexOf(recite.ptr); if (p0 < 0) { var nk = rNext(); p0 = nk ? keys.indexOf(nk + ":0") : 0; }
     var hw = norm(text).split(" ").filter(Boolean); recite.heard = hw.length;
     if (recite.skip) { hw = hw.slice(recite.skip); if (fin) recite.skip = recite.heard = 0; } else if (fin) recite.heard = 0;
-    var r = rLocal(hw.map(rSkel), E, p0), disp = {}, revealed = [];
-    if (fin) ctcJudge(r, function (i) { return keys[i]; });   // 5.53: A3-b (trailing word, pass nOwn) deferred to 5.54 by the owner
+    var hs = hw.map(rSkel), hr = hs.slice(rDropOpening(hs, E, p0)), r = hr.length ? rNoAhead(rLocal(hr, E, p0), hifz.test ? hzFirstHidden(keys, nOwn) : -1, hzFreeJump()) : null, disp = {}, revealed = [];   // 5.54 A1-a, A5+A13
+    if (fin) ctcJudge(r, function (i) { return keys[i]; }, nOwn);   // 5.54 A3-b: also judge the piece's trailing ayah-final word (own page only)
     Object.keys(recite.V).forEach(function (x) { disp[x] = recite.V[x]; });
     // 5.53 A3-a: a word already shown green stays green: a partial's greens (not its last word, which may be cut mid-word)
     // are held until the piece is committed, and committed greens (recite.V) are kept too; a later re-judge or the final
@@ -3585,8 +3633,8 @@
     cur: null,
     nv: function () { return !!window.NvBridge && NvBridge.ready(); },
     last: null,          // the engine of the session just stopped: its flushed final is still judged on that engine (ctcJudge)
-    start: function () { recite.stopAt = htv.stopAt = mtv.stopAt = 0; Mic.last = null; Mic.cur = Mic.nv() ? "nv" : "phone"; if (Mic.cur === "nv") { if (window.NvBridge && NvBridge.setPace) NvBridge.setPace(load("asrPace", "normal")); NvBridge.start(); } else ReciteBridge.start(); },
-    stop: function () { var c = Mic.cur; Mic.last = c || Mic.last; Mic.cur = null; try { if (c === "nv") NvBridge.stop(); else if (window.ReciteBridge) ReciteBridge.stop(); } catch (e) {} }
+    start: function () { recite.stopAt = htv.stopAt = mtv.stopAt = 0; Mic.last = null; Mic.cur = Mic.nv() ? "nv" : "phone"; hzGlowArm(); if (Mic.cur === "nv") { if (window.NvBridge && NvBridge.setPace) NvBridge.setPace(load("asrPace", "normal")); NvBridge.start(); } else ReciteBridge.start(); },
+    stop: function () { var c = Mic.cur; Mic.last = c || Mic.last; Mic.cur = null; hzGlowStop(); try { if (c === "nv") NvBridge.stop(); else if (window.ReciteBridge) ReciteBridge.stop(); } catch (e) {} }
   };
   // ---------- 5.34 #39: the recitation mic. Only NvAsr records from a chosen input; the phone's own recogniser (ReciteBridge,
   // Google) takes whatever the system gives it, and the mic test uses the WebView's default mic. ----------
@@ -4884,9 +4932,10 @@
   function hzTestStart(c, how, P0) {
     var P = P0 || hzParts(c);
     if (!P.length) return toast("لا توجد آيات خاطئة في هذا المدى. جرّب «اختبار عشوائي» أو مدى آخر.");
+    var rw = c.k === "u" || location.hash === "#/hifzlog" || hzFrom;   // 5.54 A5+A13: a review test (the reader may jump), computed before hzFrom is reassigned
     hzFrom = location.hash === "#/hifzlog"; hzResumeClear();   // Sprint 2 #1/#35: a different test replaces the old resume
     var b = gAy(P[0][0]), e = gAy(P[0][1]), pc = P.slice(1), tot = P.length;
-    if (how === "m") { hifzTestPages(b[0], b[1]); hifz.test.rv = 1; hifz.test.end = e[0] + ":" + e[1]; hifz.test.pc = pc; hifz.test.pn = 1; hifz.test.pt = tot; if (tot > 1) toast(hzPlace(1, tot)); return; }
+    if (how === "m") { hifzTestPages(b[0], b[1]); hifz.test.rv = 1; hifz.test.rw = rw ? 1 : 0; hifz.test.end = e[0] + ":" + e[1]; hifz.test.pc = pc; hifz.test.pn = 1; hifz.test.pt = tot; if (tot > 1) toast(hzPlace(1, tot)); return; }
     var st = load("hifzTest", { lv: 25 });
     save("hifzTest", { lv: st.lv || 25, s: b[0], from: b[1], n: c.w === "r" || c.w === "x" || P0 ? P[0][1] - P[0][0] + 1 : 10, end: P[0][1], acc: { h: 0, m: 0 }, pc: pc, pn: 1, pt: tot });
     if (location.hash === "#/hifztest/" + b[0]) route(); else location.hash = "#/hifztest/" + b[0];
@@ -6416,7 +6465,12 @@
     var missed = 0, rec = null;
     document.getElementById("htQari").onclick = function () { player.playRange(s, from, to); };
     // 5.28 #13: the same range path as the map's «اختبرني» (app.js hzTestStart): hifz.test.end = the last ayah here, so only these ayat are masked and the mic stops after them
-    document.getElementById("htPages").onclick = function () { hzTestStart({ k: "a", s: s, a1: from, a2: to, w: "o" }, "m"); };
+    // 5.54 A8: the chosen range to its end, not the current 10-ayah chunk; a random test's other places follow
+    document.getElementById("htPages").onclick = function () {
+      var i0 = gIdx(s, from);
+      if (rg) hzTestStart({ k: "g", i0: i0, i1: rg.end, w: "o" }, "m", [[i0, rg.end]].concat(rg.pc));
+      else hzTestStart({ k: "a", s: s, a1: from, a2: last, w: "o" }, "m");
+    };
     // a peek at every hidden word (not counted as forgotten); tapped again hides them back
     document.getElementById("htPeek").onclick = function () {
       var t = view.querySelector(".ht-text"), on = t.classList.toggle("peek");
@@ -6471,7 +6525,7 @@
     function htvSetup(skip) {
       var ws = [].slice.call(view.querySelectorAll(".ht-w, .ht-v"));
       var nth = {}, hk = ws.map(function (e) { var a = e.dataset.a; nth[a] = (nth[a] || 0); return s + ":" + a + ":" + nth[a]++; });   // "s:a:w", w = place in rWords
-      htv = { on: true, ws: ws, sk: ws.map(function (e) { return rSkel(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: skip || 0,
+      htv = { on: true, free: !!hzFrom, ws: ws, sk: ws.map(function (e) { return rSkel(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: skip || 0,
         // the next ayat with the mic on (q.hifzFlip): this part is scored and saved, then the same mic goes on
         more: nx && (rg || load("hifzFlip", true)) ? function () { htv.carry = true; htFinish(); var t = document.getElementById("htRes").textContent; goNext(); return t; } : null,
         // a word's look for a verdict: 1 green, 0 red, null not judged yet (hidden again); words the reader tapped stay
@@ -6551,6 +6605,7 @@
   }
 
   // Every button of the hifz test (page and bar) flashes green when pressed, so the reader sees it took the tap.
+  document.addEventListener("click", function (e) { if (e.target.closest("#hifzBar .hz-main, #tqRemind")) hzGlowArm(); }, true);   // 5.54 A5: a press of «ذكِّرني» ends the glow, the 3 s count restarts
   document.addEventListener("click", function (e) {
     var b = e.target.closest(".ht button, .hifz-bar button, #rdMic"); if (!b || b.classList.contains("ht-w")) return;
     b.classList.remove("tap-ok"); void b.offsetWidth; b.classList.add("tap-ok");
@@ -6558,6 +6613,16 @@
   }, true);
   // The hifz test's voice mode (showHifzTest): heard words placed in the test's words (rLocal).
   var htv = { on: false }, hzResArm = false;
+  // 5.54 A5+A13: index of the first word still hidden in htv.ws (a .ht-w the reader has neither judged (htv.V) nor tapped / was
+  // reminded of (dataset.tap) nor shown as an opening cue / skipped), -1 if none. Both showHifzTest and tqSteps use .ht-w.
+  function htvFirstHidden() {
+    if (!htv.ws) return -1;
+    for (var i = 0; i < htv.ws.length; i++) {
+      var e = htv.ws[i];
+      if (e.classList.contains("ht-w") && !e.dataset.tap && !e.dataset.cue && !e.classList.contains("skp") && !(i in htv.V) && !htv.force[i]) return i;
+    }
+    return -1;
+  }
   var htvPrev = window.onRecite;
   window.onRecite = function (text, kind) {
     // NvAsr's flush final right after the stop button: marks the words once (no mic restart, page turn or test end)
@@ -6579,7 +6644,8 @@
     // the words of this piece heard before the next ayat opened (htv.more) belong to the last part: skipped
     var hw = norm(hyp).split(/\s+/).filter(Boolean), sk = htv.skip || 0, hn = hw.length;
     if (fin) htv.skip = 0;
-    var r = sk >= hw.length ? null : rLocal(hw.slice(sk).map(rSkel), htv.sk, htv.ptr), disp = {};
+    var r = sk >= hw.length ? null : rNoAhead(rLocal(hw.slice(sk).map(rSkel), htv.sk, htv.ptr), htvFirstHidden(), htv.free), disp = {};   // 5.54 A5+A13
+    if (hn) hzGlowArm();
     if (fin && !sk) ctcJudge(r, function (i) { return htv.keys[i]; });
     // the last word heard right while the piece is still going on: this part is done now, not at the pause (5.11 #12/#16)
     var endNow = !fin && r && r.v[n - 1] === 1;
@@ -7067,7 +7133,7 @@
     // the hifz test's voice path (window.onRecite › htv): the same matcher, verdict colours, «أنا قريت صح» and donation
     function htvOn(btn) {
       var nth = {}, hk = ws.map(function (e) { var y = e.dataset.a; nth[y] = nth[y] || 0; return s + ":" + y + ":" + nth[y]++; });
-      htv = { on: true, ws: ws, sk: ws.map(function (e) { return rSkel(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: 0, more: null,
+      htv = { on: true, free: !!opt.jump, ws: ws, sk: ws.map(function (e) { return rSkel(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: 0, more: null,
         set: function (i, v) {
           var e = ws[i]; if (e.dataset.tap || e.dataset.cue) return;
           if (htv.force[i]) v = 1;
@@ -8261,7 +8327,7 @@
     root.innerHTML = ""; document.getElementById("hzMsg").innerHTML = "";
     hzLabel2(z, null, c); hzLap("rv", true);
     z.rkEnd = 0;
-    z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, cue: true, remind: hzRemind("rev"), hint: "سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", onFinish: hzRevOnPiece, onObject: hzRevOnObject, objLeft: function () { return 2 - ((load("hzProg", null).day || {}).rfix || 0); } });
+    z.tq = tqSteps(root, c[0], c[1], c[2], N, { strict: true, cue: true, remind: hzRemind("rev"), jump: true, hint: "سمّع الموضع من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت».", onFinish: hzRevOnPiece, onObject: hzRevOnObject, objLeft: function () { return 2 - ((load("hzProg", null).day || {}).rfix || 0); } });
     z.tq.go(3);
     if (hzPgWant(z)) hzPgOpen();
   }

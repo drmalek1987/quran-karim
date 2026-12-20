@@ -1148,6 +1148,10 @@ html.en .ar-only, html:not(.en) .en-only { display: none !important; }
 .q-mic .ic { width: 22px; height: 22px; }
 .q-mic.on { animation: micPulse 1.2s infinite; }
 @keyframes micPulse { 0% { box-shadow: 0 0 0 0 #d6303166; } 70% { box-shadow: 0 0 0 14px #d6303100; } 100% { box-shadow: 0 0 0 0 #d6303100; } }
+/* 5.54 A5: «ذكِّرني» breathes softly after ~3 s of silence at a hidden word (slow, never a fast blink); reduced motion: colour only */
+@keyframes hzBreathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(240, 180, 41, 0); } 50% { box-shadow: 0 0 0 7px rgba(240, 180, 41, .45); } }
+.hz-glow { animation: hzBreathe 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hz-glow { animation: none; box-shadow: 0 0 0 3px rgba(240, 180, 41, .8); } }
 .q-mic.on { background: #d63031; }
 /* 4.2: reading aloud on the mushaf pages: corner mic, caption with the word being read, the word boxed on the scan */
 .rd-mic { position: fixed; z-index: 21; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 52px; height: 52px; border-radius: 50%; border: 0;

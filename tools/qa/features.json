@@ -1866,7 +1866,13 @@
      "ctcJudge",
      "ctcReady",
      "quranLocate",
-     "onRecite"
+     "onRecite",
+     "rNoAhead",
+     "hzFirstHidden",
+     "hzFreeJump",
+     "htvFirstHidden",
+     "hzGlowArm",
+     "hzGlowStop"
     ],
     "keys": [
      "q.asr"
@@ -1877,7 +1883,8 @@
     ],
     "css": [
      ".rd-cap",
-     ".rd-mic"
+     ".rd-mic",
+     ".hz-glow"
     ],
     "files": [
      "web/asr.js"
