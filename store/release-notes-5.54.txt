@@ -3,10 +3,12 @@
 • إذا سكتَّ عند كلمة مخفية يتوهّج زر «ذكِّرني» توهّجًا هادئًا.
 • لم تعد آخر كلمة في الآية تُحسَب خطأً ظلمًا، ولا تُخطِّئ الاستعاذةُ والبسملة أولَ الآية.
 • زر «المصحف» في اختبار الكلمات يُخفي المدى المختار كله.
+• تشغيل «قلب تلقائي» أو إطفاؤه أثناء التسميع يعمل فورًا دون إيقاف الميكروفون.
 </ar>
-<en>
-• In the memorisation test and in guided recitation, no word appears before you recite it, and the app no longer jumps ahead to an ayah you have not reached. Review still follows wherever you read.
-• If you pause at a hidden word, the «Remind me» button glows softly.
-• The last word of an ayah is no longer wrongly marked as a mistake, and saying the isti'adha or basmala no longer marks the ayah's first words wrong.
-• The «Mushaf» button in the words test now hides the whole chosen range.
-</en>
+<en-US>
+• Memorisation test and guided recitation: no word appears before you recite it, and the app no longer jumps to an ayah you have not reached. Review still follows you.
+• Pause at a hidden word and «Remind me» glows softly.
+• No more false mistakes on an ayah's last word or after the isti'adha or basmala.
+• «Mushaf» in the words test hides the whole chosen range.
+• «Auto page turn» switched on or off while reciting works at once, mic still on.
+</en-US>
