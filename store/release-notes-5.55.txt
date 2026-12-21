@@ -1,0 +1,10 @@
+<ar>
+• التسميع المتصل الطويل: لم تعد كلمة تضيع عند الحدّ الذي يقطع فيه التطبيق كل اثنتي عشرة ثانية، فلا تُحسَب خطأً وأنت قرأتها.
+• إعداد «سرعة القراءة: تلقائي» صار يعمل فعلًا؛ كان التطبيق يستمع بالوضع العادي وإن ظهر «تلقائي».
+• إذا قرأت حرف المضارعة على غير ما في المصحف (يعلمون بدل تعلمون) تظهر الكلمة صفراء «غير متأكد» ولا تمرّ صحيحة.
+</ar>
+<en-US>
+• Long, continuous recitation: a word said right at the app's 12-second cut is no longer lost and marked wrong.
+• «Reading speed: Auto» now really works; the app listened in Normal mode even when Auto was shown.
+• Reading a verb with the wrong first letter (yaʿlamūn instead of taʿlamūn) now shows the word yellow, «Not sure», instead of passing it as right.
+</en-US>
