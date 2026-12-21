@@ -460,6 +460,23 @@ async function fresh(ctx, vp) {
     await ev(() => { localStorage.removeItem('q.hzScope'); localStorage.removeItem('q.hifzTest'); });
     // the first page of 78 ends at 78:30 (King Fahd) or 78:14 (Shamarly, Haramain): the whole first page is masked, beyond the old 10-ayah chunk
     return assert(A && A.end === '78:40' && /^78:1\.\.78:(\d+)$/.test(A.m) && +A.m.split(':').pop() > 10 && B && B.end === '78:40' && B.m.startsWith('78:11') && C && C.pc >= 1, JSON.stringify([A, B, C])); });
+  // 5.54 (phone session 12-21): «قلب تلقائي» tapped WHILE reciting counts at the end of the part (it was read only at mic start)
+  await check(G15, '5.54: «قلب تلقائي» أثناء التسميع بالصوت في اختبار الكلمات: تشغيله يفتح الآيات التالية والمايك شغّال، وإيقافه ينهي الاختبار عند آخر المقطع', async () => {
+    const words = (f, t) => ev(([f, t]) => { const o = []; for (let a = f; a <= t; a++) o.push(...window.QURAN.t[1][a - 1].split(' ').filter(w => /[ء-يٱ]/.test(w))); return o.join(' '); }, [f, t]);
+    const one = async (flip0) => {
+      await ev(f => { window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 272 })); localStorage.setItem('q.hifzFlip', String(f)); }, flip0);
+      await go('#/hifzmap', 500); await go('#/hifztest/2', 1000);
+      const last = await ev(() => { const w = document.querySelectorAll('.ht-w'); return +w[w.length - 1].dataset.a; });
+      await p.click('#htMic'); await wait(200); await ev(() => window.onRecite('', 'state:listening'));
+      await p.click('#htFlip'); await wait(150);   // the reader changes it mid-recitation
+      const t = await words(272, last); await ev(t => { window.onRecite(t, 'partial'); window.onRecite(t, 'final'); }, t); await wait(1200);
+      const r = await ev(() => { const w = document.querySelector('.ht-w'), m = document.querySelector('#htMic'); return { first: w ? +w.dataset.a : 0, rec: !!(m && m.classList.contains('rec')) }; });
+      if (r.rec) await p.click('#htMic'); await wait(200);
+      return Object.assign(r, { last });
+    };
+    const on = await one(false), off = await one(true);
+    await ev(() => { delete window.ReciteBridge; localStorage.removeItem('q.hifzTest'); localStorage.removeItem('q.hifzFlip'); });
+    return assert(on.first === on.last + 1 && on.rec && off.first === 272 && !off.rec, JSON.stringify([on, off])); });
   await check(G15, 'التسميع بالصوت: الآية تظهر لما تتقري والكلمة الغلط تتسجل', async () => { await ev(() => { localStorage.removeItem('q.reciteLog'); window.ReciteBridge = { start() {}, stop() {} }; }); await go('#/hifztest/112', 800); await p.click('#htPages'); await wait(1500);
     await p.click('#hifzBar [data-c=mic]'); await ev(() => { onRecite('قل هو الله', 'partial'); onRecite('قل هو الله احد', 'final'); onRecite('الله الصمد', 'final'); onRecite('لم يلد ولم يكتب', 'final'); }); await wait(300);
     const sh = await ev(() => document.querySelector('#hifzBar .hz-info').textContent); await p.click('#hifzBar [data-c=x]'); await wait(500); const dl = await ev(() => !!document.querySelector('.rc-stats'));

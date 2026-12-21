@@ -6527,7 +6527,8 @@
       var nth = {}, hk = ws.map(function (e) { var a = e.dataset.a; nth[a] = (nth[a] || 0); return s + ":" + a + ":" + nth[a]++; });   // "s:a:w", w = place in rWords
       htv = { on: true, free: !!hzFrom, ws: ws, sk: ws.map(function (e) { return rSkel(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: skip || 0,
         // the next ayat with the mic on (q.hifzFlip): this part is scored and saved, then the same mic goes on
-        more: nx && (rg || load("hifzFlip", true)) ? function () { htv.carry = true; htFinish(); var t = document.getElementById("htRes").textContent; goNext(); return t; } : null,
+        // 5.54: «قلب تلقائي» is read when the part ends (like hzFlipOn in the mushaf), so a tap while reciting counts
+        more: nx ? function () { if (!rg && !load("hifzFlip", true)) return null; htv.carry = true; htFinish(); var t = document.getElementById("htRes").textContent; goNext(); return t; } : null,
         // a word's look for a verdict: 1 green, 0 red, null not judged yet (hidden again); words the reader tapped stay
         set: function (i, v) {
           var e = ws[i]; if (!e.classList.contains("ht-w") || e.dataset.tap) return;
@@ -6683,10 +6684,10 @@
     if (!tail && (fin || endNow) && r && (htv.ptr >= n - 1 || allSh)) {
       setTimeout(donateSend, 1000);
       // «قلب تلقائي» on and more ayat in the surah: score this part and open the next ones with the mic still on
-      if (htv.more) {
-        htv.carrySkip = fin ? 0 : hn; toast((htv.more() || "").split("،")[0] + " · أكمل");
-        return;
-      }
+      htv.carrySkip = fin ? 0 : hn;   // read by the next part's setup inside more()
+      var mt = htv.more ? htv.more() : null;   // null: «قلب تلقائي» off now -> this part ends here
+      if (mt != null) { toast(mt.split("،")[0] + " · أكمل"); return; }
+      htv.carrySkip = 0;
       htv.on = false; Mic.stop(); htv.btn.classList.remove("rec"); htv.btn.innerHTML = ic("mic") + " سمّع بالصوت";
       htv.done(); var rs = document.getElementById("htRes"); if (rs) rs.scrollIntoView({ block: "center", behavior: "smooth" });
     }
