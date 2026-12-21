@@ -882,6 +882,9 @@ async function fresh(ctx, vp) {
     await G('5.54 A5: زر «ذكِّرني» يتوهّج بعد نحو ٣ ثوانٍ من الصمت عند كلمة مخفية، ويهدأ عند الكلام', R => assert(R.M.m5.before === false && R.M.m5.after3s === true && R.M.m5.onSpeech === false, JSON.stringify(R.M.m5)));
     await G('5.54 A5: اختبار الكلمات (مسار التلقين والمجلس نفسه): القفز إلى الآية ٥ لا يكشف شيئًا، ومن «المراجعة» يُكشف كما كان', R => assert(R.N.n1.n > 0 && R.N.n1.shown === 0 && R.N.n2.shown === R.N.n2.n, JSON.stringify(R.N)));
     await G('5.54 A1-a/A5: الاستعاذة والبسملة الخاصة بالآية (١٦:٩٨، ٢٧:٣٠، الفاتحة) تُحكم خضراء من بداية الاختبار عندها', R => assert(R.L.l6.green === R.L.l6.n && R.L.l7.ptrOk && R.L.l8.ptrOk && !R.L.l8.red, JSON.stringify([R.L.l6, R.L.l7, R.L.l8])));
+    // 5.55 أ1-هـ: prefix swap (يعلمون / تعلمون) = «غير متأكد» (2, yellow) in the hifz path and the words test; «أيها» for «يا أيها» stays right (recite_sim O)
+    await G('5.55 أ1-هـ: تبديل حرف أول المضارع (تعلمون بدل يعلمون، ٢:١٣) = أصفر «غير متأكد» (٢) لا أحمر ولا أخضر، والباقي أخضر، في التسميع واختبار الكلمات', R => assert(R.O.iy >= 0 && R.O.o1.swap === 2 && R.O.o1.red === 0 && R.O.o1.yellow === 1 && R.O.o1.green === R.O.n - 1 && R.O.o3.uns.length === 1 && R.O.o3.uns[0] === R.O.o3.n - 1 && R.O.o3.miss === 0, JSON.stringify(R.O)));
+    await G('5.55 أ1-هـ: «أيها» مسموعة بدل «يا أيها» (٢:٢١، سقطت يا) تبقى صحيحة ولا تصفرّ ولا تحمرّ', R => assert(R.O.o2.first === 1 && R.O.o2.red === 0 && R.O.o2.yellow === 0, JSON.stringify(R.O.o2)));
     await G('G7: زمن فك الكلام من الموديل بيتسجل في الإحصائيات', R => assert(R.H[0] === 420 && R.H[1] === 1 && R.H[2] === 3000, JSON.stringify(R.H)));
     await G('G7: مفيش أخطاء JavaScript في محاكاة التسميع', R => assert(!R.errs.length, R.errs.join(' | '))); }
   // ---------- 5.13: user patch 2 ----------

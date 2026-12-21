@@ -1,0 +1,60 @@
+th -1000000000.0 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -40 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -20 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -12 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -8 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -5 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+jobs 7353 {'pos': 1906, 'neg': 1906, 'sw': 2011, 'px': 1530} {'nm_w_mismatch': 0, 'nm_unit_nomap': 0, 'px_notaccepted': 184, 'px_unit_nomap': 223}
+clips 1905 todo 1905
+.. 0 1905 0 s
+.. 50 1905 5 s
+.. 100 1905 11 s
+.. 150 1905 16 s
+.. 200 1905 21 s
+.. 250 1905 27 s
+.. 300 1905 33 s
+.. 350 1905 37 s
+.. 400 1905 41 s
+.. 450 1905 46 s
+.. 500 1905 51 s
+.. 550 1905 56 s
+.. 600 1905 61 s
+.. 650 1905 67 s
+.. 700 1905 73 s
+.. 750 1905 78 s
+.. 800 1905 82 s
+.. 850 1905 86 s
+.. 900 1905 91 s
+.. 950 1905 95 s
+.. 1000 1905 99 s
+.. 1050 1905 102 s
+.. 1100 1905 105 s
+.. 1150 1905 111 s
+.. 1200 1905 118 s
+.. 1250 1905 125 s
+.. 1300 1905 133 s
+.. 1350 1905 139 s
+.. 1400 1905 144 s
+.. 1450 1905 150 s
+.. 1500 1905 155 s
+.. 1550 1905 159 s
+.. 1600 1905 163 s
+.. 1650 1905 167 s
+.. 1700 1905 171 s
+.. 1750 1905 177 s
+.. 1800 1905 182 s
+.. 1850 1905 187 s
+.. 1900 1905 192 s
+th -1000000000.0 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -40 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -20 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -12 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -8 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -5 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -1000000000.0 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -40 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -20 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -12 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -8 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+th -5 {"ALL": {"clips": 1, "ctc_verify": 100.0, "ctc_right_acc": 100.0, "ctc_wrong_caught": 100.0, "dp_verify": 100.0, "dp_right_acc": 100.0, "dp_wrong_caught": 100.0}}
+wrote D:/Quran App/quran-karim/plans/diag/a1e/main.json 7353

@@ -243,6 +243,28 @@ async function run(b) {
     };
     out.N = { n1: await one(false), n2: await one(true) };
   }
+  // O) 5.55 أ1-هـ: a prefix swap (يعلمون heard for تعلمون-like, here تعلمون for يعلمون in 2:13) is «غير متأكد» (verdict 2, yellow), never red and
+  // never right, in the hifz path (o1) and the words test (o3); «أيها» heard for «يا أيها» (2:21 word 1, the ASR drops the opening يا) stays right (o2)
+  {
+    const wd = (s, a) => ev(([s, a]) => window.QURAN.t[s - 1][a - 1].split(' ').filter(w => /[ء-يٱ]/.test(w)), [s, a]);
+    const plain = w => w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
+    const w13 = await wd(2, 13), iy = w13.findIndex(w => plain(w) === 'يعلمون'), w21 = await wd(2, 21);
+    const V = () => ev(() => Object.assign({}, window.__rec.V)), cnt = (v, k, x) => Object.keys(v).filter(i => i.startsWith(k + ':') && v[i] === x).length;
+    const sw13 = w13.slice(); sw13[iy] = 'تعلمون';
+    await startTest(null, 2, 13); await say(sw13.join(' '), 'partial'); await wait(150); await say(sw13.join(' '), 'final'); await wait(300);
+    const v1 = await V(); await stopTest(); await wait(300);
+    const sw21 = w21.slice(); sw21[0] = 'أيها';
+    await startTest(null, 2, 21); await say(sw21.join(' '), 'final'); await wait(300);
+    const v2 = await V(); await stopTest(); await wait(300);
+    await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 13 })); localStorage.setItem('q.hifzFlip', 'false'); window.hzFromSet(false); });
+    await go('#/hifzmap', 500); await ev(() => window.hzFromSet(false)); await go('#/hifztest/2', 900);
+    await p.click('#htMic'); await wait(200); await say('', 'state:listening');
+    await say(sw13.join(' '), 'partial'); await wait(150); await say(sw13.join(' '), 'final'); await wait(300);
+    const o3 = await ev(iy => { const w = [...document.querySelectorAll('.ht-text [data-a="13"].ht-w')]; return { n: w.length, uns: w.map((e, i) => e.classList.contains('uns') ? i : -1).filter(i => i >= 0), miss: w.filter(e => e.classList.contains('miss')).length, shown: w.filter(e => e.classList.contains('shown')).length, iy }; }, iy);
+    if (await ev(() => document.querySelector('#htMic').classList.contains('rec'))) { await p.click('#htMic'); await wait(200); }
+    await ev(() => { window.hzFromSet(false); localStorage.removeItem('q.hifzFlip'); });
+    out.O = { n: w13.length, iy, o1: { swap: v1['2:13:' + iy], red: cnt(v1, '2:13', 0), yellow: cnt(v1, '2:13', 2), green: cnt(v1, '2:13', 1) }, o2: { first: v2['2:21:0'], red: cnt(v2, '2:21', 0), yellow: cnt(v2, '2:21', 2) }, o3 };
+  }
   // H) decode time reaches the stats
   await ev(() => { window.nvMs = 420; window.nvLen = 3000; window.onRecite('بسم الله', 'partial'); });
   out.H = await ev(() => { const S = JSON.parse(localStorage.getItem('q.asrStats') || '{}'), d = Object.values(S).pop() || {}; return [d.dms, d.dn, d.dlen]; });

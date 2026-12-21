@@ -23,8 +23,9 @@ function safe(w) {
   const res = {}; let hash0 = await ev(() => location.hash); res.hash0 = hash0;
   try {
     await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 272 })); localStorage.setItem('q.hifzFlip', 'false'); location.hash = '#/hifzmap'; }); await sleep(800);
+    if (process.env.PACE) { await ev(v => { localStorage.setItem('q.asrPace', JSON.stringify(v)); location.reload(); }, process.env.PACE); await sleep(4000); res.pace = process.env.PACE; }   // PACE=normal|slow|auto for this run only (restored with the rest)
     await ev(() => { location.hash = '#/hifztest/2'; }); await sleep(1500); safe('open');
-    await ev(() => { window.__ev = []; const f = window.onRecite; window.onRecite = function (t, k) { window.__ev.push({ ts: Date.now(), k, t: String(t).slice(0, 80), ms: window.nvMs, len: window.nvLen }); return f.apply(this, arguments); }; });
+    await ev(() => { window.__ev = []; const f = window.onRecite; window.onRecite = function (t, k) { window.__ev.push({ ts: Date.now(), k, t: String(t), ms: window.nvMs, len: window.nvLen }); return f.apply(this, arguments); }; });
     await ev(() => document.getElementById('htMic').click());
     for (let i = 0; i < 30; i++) { await sleep(1000); if (await ev(() => window.__ev.some(x => /listening/.test(x.k)))) break; }
     safe('listening');

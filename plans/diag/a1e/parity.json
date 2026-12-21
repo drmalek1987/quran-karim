@@ -1,0 +1,37 @@
+{
+ "app": {
+  "mismatch": 0,
+  "n": 30000,
+  "verdict2": 110,
+  "verdict1": 24092,
+  "speed": "app ns/call 1957 checksum 486240"
+ },
+ "P": {
+  "mismatch": 0,
+  "n": 30000,
+  "verdict2": 4152,
+  "verdict1": 20050,
+  "speed": "P ns/call 2676 checksum 567080"
+ },
+ "Pb": {
+  "mismatch": 0,
+  "n": 30000,
+  "verdict2": 3967,
+  "verdict1": 20235,
+  "speed": "Pb ns/call 2663 checksum 563380"
+ },
+ "Pe": {
+  "mismatch": 0,
+  "n": 30000,
+  "verdict2": 3630,
+  "verdict1": 20572,
+  "speed": "Pe ns/call 2652 checksum 556640"
+ },
+ "Pbe": {
+  "mismatch": 0,
+  "n": 30000,
+  "verdict2": 3480,
+  "verdict1": 20722,
+  "speed": "Pbe ns/call 2591 checksum 553640"
+ }
+}

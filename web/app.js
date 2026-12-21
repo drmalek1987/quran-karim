@@ -2923,12 +2923,23 @@
   // kept for the summary, and the page turns by itself after its last ayah (hifzRevealed). q.reciteLog keeps every session.
   var recite = { on: false, k: null, pos: 0, ok: 0, words: 0, base: null, wrong: [], V: {}, disp: null, ptr: null, skp: {} }; window.__rec = recite;   // Sprint 2 #29: skp = skipped words ("s:a:w" -> 1)
   function rSkel(w) { return norm(w).replace(/[اءؤئوي]/g, ""); }
+  // 5.55 أ1-هـ: prefix swap (يعلمون / تعلمون, نعلم / أعلم). rSkel throws away ا ي, so a word whose first letter is one of ي ت ن ا
+  // is a skeleton the other prefix matches. rSkelP = rSkel + (only for those words) the norm word between two private chars,
+  // so rSim can still see the first letter. Used ONLY for words that go into rLocal (heard and expected); quranFlat / quranLocate
+  // index plain skeletons, and a tagged-vs-plain pair simply skips the rule. rSim strips the tag again.
+  var R_PS = "يتنا", R_PM = /\uE000[^\uE001]*\uE001/g;
+  function rSkelP(w) { var n = norm(w), s = n.replace(/[اءؤئوي]/g, ""); return n && R_PS.indexOf(n.charAt(0)) >= 0 ? s + "\uE000" + n + "\uE001" : s; }
+  // the norm word inside the tag, null for a plain word and for two heard words joined (rLocal's «j»: the string is not one word)
+  function rPN(x) {
+    var i = x.indexOf("\uE000"); if (i < 0 || x.charAt(x.length - 1) !== "\uE001" || x.indexOf("\uE000", i + 1) >= 0) return null;
+    var n = x.slice(i + 1, -1); return x.slice(0, i) === n.replace(/[اءؤئوي]/g, "") ? n : null;
+  }
   // Sprint 5b B: a one-letter swap between these letter pairs (ض/د ص/س ح/ه ق/ك ذ/ز ث/س ظ/ض ط/ت) in a word of 3+ letters is a
   // recitation mistake, not a model slip, so it is NOT the same word (plain rSame >= 0.6 let it through; bench
   // plans/sprint5b-B-swap-bench.md: 6% -> 99% of such swaps caught, 0 of 11,779 right words changed). rSim: 1 same, 0 not,
   // 2 = similar enough but only through a pair swap (rLocal marks those words so ctcJudge never rescues them).
   var R_PAIRS = {}; "ضد صس حه قك ذز ثس ظض طت".split(" ").forEach(function (p) { R_PAIRS[p] = R_PAIRS[p[1] + p[0]] = 1; });
-  function rSim(a, b) {
+  function rSim0(a, b) {
     if (!a || !b) return 0; if (a === b) return 1;
     var m = a.length, n = b.length, d = [], f = [], i, j; for (j = 0; j <= n; j++) { d[j] = j; f[j] = false; }
     for (i = 1; i <= m; i++) {
@@ -2941,6 +2952,17 @@
       }
     }
     return 1 - d[n] / Math.max(m, n) < 0.6 ? 0 : f[n] ? 2 : 1;
+  }
+  // 5.55 أ1-هـ: rSim0, then: both words start with a letter of ي ت ن ا, the first letters differ and the rest of the words
+  // is the same (skeleton equal) = another word (يعلمون / تعلمون): 3 = «not sure» (yellow, rLocal gives verdict 2), never right
+  // and never rescued by CTC. Not when one word is the other without its first letter (the ASR writes «أيها» for «يايها»).
+  // bench: plans/diag/a1e/report.md (variant P-e: catch 5.7 -> 94.7 %, false red unchanged)
+  function rSim(a, b) {
+    var na = rPN(a), nb = rPN(b); if (a.indexOf("\uE000") >= 0) a = a.replace(R_PM, ""); if (b.indexOf("\uE000") >= 0) b = b.replace(R_PM, "");
+    var r = rSim0(a, b); if (r !== 1 || na === null || nb === null || na.charAt(0) === nb.charAt(0)) return r;
+    if (na === nb.slice(1) || nb === na.slice(1)) return r;
+    var ra = rSkel(na.slice(1)), rb = rSkel(nb.slice(1));
+    return ra && ra === rb ? 3 : r;
   }
   function rSame(a, b) { return rSim(a, b) === 1; }
   // Heard words (rSkel) against expected words (rSkel), aligned in one go: an extra heard word (misheard, a model
@@ -3001,12 +3023,14 @@
     var bi = 0, bj = 0, bc = m * TAIL;
     for (i = 1; i <= n; i++) for (j = 1; j <= m; j++) { if (!MN[i][j]) continue; var cc = N[i][j] + (m - j) * TAIL; if (cc < bc || (cc === bc && i > bi)) { bc = cc; bi = i; bj = j; } }
     if (!bi) return null;
-    var v = {}, sw = {}, a = bi; i = bi; j = bj;
+    var v = {}, sw = {}, ps = {}, a = bi; i = bi; j = bj;
     // walk back from the end: N steps judge words, D steps over extra heard words, until the start cell
     while (true) {
       b = B[i][j];
       if (b === "d") { v[i - 1] = 0; i--; } else if (b === "j") { v[i - 1] = 1; i--; j -= 2; } else {
-        v[i - 1] = b === "m" ? 1 : 0; if (b === "s" && rSim(H[j - 1], E[i - 1]) === 2) sw[i - 1] = 1; i--; j--;      // red only because of a pair swap
+        v[i - 1] = b === "m" ? 1 : 0;
+        if (b === "s") { var sm = rSim(H[j - 1], E[i - 1]); if (sm === 2) sw[i - 1] = 1; else if (sm === 3) { v[i - 1] = 2; ps[i - 1] = 1; } }      // red only because of a pair swap / 5.55 أ1-هـ: a prefix swap is «not sure» (2), not red
+        i--; j--;
       }
       a = i;
       while (W[i][j] === "i") j--;
@@ -3014,7 +3038,7 @@
     }
     // a piece with no right word at all (a model slip, a cough, «نهاية» at a pause) judges nothing
     if (!Object.keys(v).some(function (x) { return v[x] === 1; })) return null;
-    return { v: v, a: a, b: bi, sw: sw };
+    return { v: v, a: a, b: bi, sw: sw, ps: ps };
   }
   // 5.54 A5+A13: «لا كشف ولا انتقال قبل أول كلمة مخفية». A piece placed by rLocal whose first judged word (r.a) lies after the
   // first word still hidden (fh) is a jump ahead: it is dropped (null = judges, reveals and moves nothing, as rLocal's own
@@ -3127,7 +3151,7 @@
     var M = !!NvBridge.ctcM, res, uns = 0;
     try { res = JSON.parse((M ? NvBridge.ctcM : NvBridge.ctc).call(NvBridge, window.nvSeq, JSON.stringify(us)) || "null"); } catch (e) { res = null; }
     if (!res || res.length !== us.length) return 0;
-    for (i = r.a; i < r.b; i++) if (r.v[i] === 0 && !(r.sw && r.sw[i])) {      // a pair-swap red (rSim 2) is a mistake: no rescue, no «unsure»
+    for (i = r.a; i < r.b; i++) if (r.v[i] === 0 && !(r.sw && r.sw[i])) {      // a pair-swap red (rSim 2) is a mistake: no rescue, no «unsure» (5.55 أ1-هـ: a prefix swap is already v 2 here, so this loop never sees it)
       var x = res[own[i]];
       if (M ? x < 0 : x === 1) { r.v[i] = 1; turned++; }
       else if (M && x < CTC_UNSURE) { r.v[i] = 2; uns++; }
@@ -3210,15 +3234,15 @@
     if (!recite.base) recite.base = { shown: JSON.stringify(hifz.shown) };
     var shownBefore = JSON.parse(recite.base.shown), keys = [], E = [];
     hifz.items.forEach(function (x) { hifz.shown[x] = !!shownBefore[x]; });
-    hifz.items.forEach(function (k) { rWords(k).forEach(function (w, i) { keys.push(k + ":" + i); E.push(rSkel(w)); }); });
+    hifz.items.forEach(function (k) { rWords(k).forEach(function (w, i) { keys.push(k + ":" + i); E.push(rSkelP(w)); }); });
     // 5.11 G7: the matcher also sees the next page's first ayah, so words read there count at once (and show after the
     // turn), and reading that went on past a misheard last word still turns the page
     var nOwn = keys.length, look = hifz.look = hifzLook();
-    if (look) rWords(look).forEach(function (w, i) { keys.push(look + ":" + i); E.push(rSkel(w)); });
+    if (look) rWords(look).forEach(function (w, i) { keys.push(look + ":" + i); E.push(rSkelP(w)); });
     var p0 = keys.indexOf(recite.ptr); if (p0 < 0) { var nk = rNext(); p0 = nk ? keys.indexOf(nk + ":0") : 0; }
     var hw = norm(text).split(" ").filter(Boolean); recite.heard = hw.length;
     if (recite.skip) { hw = hw.slice(recite.skip); if (fin) recite.skip = recite.heard = 0; } else if (fin) recite.heard = 0;
-    var hs = hw.map(rSkel), hr = hs.slice(rDropOpening(hs, E, p0)), r = hr.length ? rNoAhead(rLocal(hr, E, p0), hifz.test ? hzFirstHidden(keys, nOwn) : -1, hzFreeJump()) : null, disp = {}, revealed = [];   // 5.54 A1-a, A5+A13
+    var hs = hw.map(rSkelP), hr = hs.slice(rDropOpening(hs, E, p0)), r = hr.length ? rNoAhead(rLocal(hr, E, p0), hifz.test ? hzFirstHidden(keys, nOwn) : -1, hzFreeJump()) : null, disp = {}, revealed = [];   // 5.54 A1-a, A5+A13
     if (fin) ctcJudge(r, function (i) { return keys[i]; }, nOwn);   // 5.54 A3-b: also judge the piece's trailing ayah-final word (own page only)
     Object.keys(recite.V).forEach(function (x) { disp[x] = recite.V[x]; });
     // 5.53 A3-a: a word already shown green stays green: a partial's greens (not its last word, which may be cut mid-word)
@@ -6525,7 +6549,7 @@
     function htvSetup(skip) {
       var ws = [].slice.call(view.querySelectorAll(".ht-w, .ht-v"));
       var nth = {}, hk = ws.map(function (e) { var a = e.dataset.a; nth[a] = (nth[a] || 0); return s + ":" + a + ":" + nth[a]++; });   // "s:a:w", w = place in rWords
-      htv = { on: true, free: !!hzFrom, ws: ws, sk: ws.map(function (e) { return rSkel(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: skip || 0,
+      htv = { on: true, free: !!hzFrom, ws: ws, sk: ws.map(function (e) { return rSkelP(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: skip || 0,
         // the next ayat with the mic on (q.hifzFlip): this part is scored and saved, then the same mic goes on
         // 5.54: «قلب تلقائي» is read when the part ends (like hzFlipOn in the mushaf), so a tap while reciting counts
         // 5.55: true when this part is the last one the mic will score (no next part opens): its reds must come from the final, not a partial
@@ -6647,7 +6671,7 @@
     // the words of this piece heard before the next ayat opened (htv.more) belong to the last part: skipped
     var hw = norm(hyp).split(/\s+/).filter(Boolean), sk = htv.skip || 0, hn = hw.length;
     if (fin) htv.skip = 0;
-    var r = sk >= hw.length ? null : rNoAhead(rLocal(hw.slice(sk).map(rSkel), htv.sk, htv.ptr), htvFirstHidden(), htv.free), disp = {};   // 5.54 A5+A13
+    var r = sk >= hw.length ? null : rNoAhead(rLocal(hw.slice(sk).map(rSkelP), htv.sk, htv.ptr), htvFirstHidden(), htv.free), disp = {};   // 5.54 A5+A13
     if (hn) hzGlowArm();
     if (fin && !sk) ctcJudge(r, function (i) { return htv.keys[i]; });
     // the last word heard right while the piece is still going on: this part is done now, not at the pause (5.11 #12/#16)
@@ -7137,7 +7161,7 @@
     // the hifz test's voice path (window.onRecite › htv): the same matcher, verdict colours, «أنا قريت صح» and donation
     function htvOn(btn) {
       var nth = {}, hk = ws.map(function (e) { var y = e.dataset.a; nth[y] = nth[y] || 0; return s + ":" + y + ":" + nth[y]++; });
-      htv = { on: true, free: !!opt.jump, ws: ws, sk: ws.map(function (e) { return rSkel(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: 0, more: null,
+      htv = { on: true, free: !!opt.jump, ws: ws, sk: ws.map(function (e) { return rSkelP(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: 0, more: null,
         set: function (i, v) {
           var e = ws[i]; if (e.dataset.tap || e.dataset.cue) return;
           if (htv.force[i]) v = 1;
