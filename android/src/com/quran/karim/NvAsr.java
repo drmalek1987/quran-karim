@@ -53,6 +53,11 @@ class NvAsr {
     // recording; the worker answers fast (it emits the final from that decode) or slow (the recorder holds it, as pace 1).
     // Rule = tools/asr/eval/bench.py speed_post (slow_wps 1.0, slowq 2.0, mcap 30): ALL 97.3 -> 97.6, murattal clips touched 1%.
     private static final double SLOW_WPS = 1.0; private static final int CAP12 = SR * 12;
+    // 5.55 أ1-ب: a piece cut by force (the 12 s cap) can split a word at its edge. The next piece starts with the last OVL_S of the cut one,
+    // and each word is kept by only ONE of the two, by its START time: the cut piece keeps words starting before (its end - SPLIT_S),
+    // the next one drops words starting before (OVL_S - SPLIT_S) from its start. Only the text is trimmed; the audio and log-probs stay whole.
+    static final double OVL_S = 1.5, SPLIT_S = 1.0, NOCUT = Double.MAX_VALUE;
+    private static final int OVL = (int) (SR * OVL_S);   // a multiple of BLK
     private volatile int pace = 0;
     @JavascriptInterface
     public void setPace(String p) { pace = "slow".equals(p) ? 1 : "auto".equals(p) ? 2 : 0; }
@@ -61,6 +66,13 @@ class NvAsr {
         String t = text == null ? "" : text.trim();
         if (t.isEmpty()) return false;
         return t.split("\\s+").length / Math.max(0.5, sec - 0.8) < SLOW_WPS;
+    }
+    /** The last OVL samples of a full piece move to its start (levels too); returns the new length. */
+    static int keepTail(float[] seg, float[] be, int len) {
+        int from = (len - OVL) / BLK * BLK, fb = from / BLK;
+        System.arraycopy(seg, from, seg, 0, len - from);
+        System.arraycopy(be, fb, be, 0, be.length - fb); java.util.Arrays.fill(be, be.length - fb, be.length, 0f);
+        return len - from;
     }
     static boolean canJoin(long gapSamples, long joinedSamples) { return gapSamples <= (long) ((SLOW_Q - QUIET_END) * SR) && joinedSamples <= MCAP; }
     // one probe: the recorder thread reads v (0 pending, 1 fast, 2 slow); cancelled = the recorder gave the piece up (30 s cap, stop)
@@ -408,7 +420,8 @@ class NvAsr {
         rec = new Thread(new Runnable() { public void run() {
             short[] blk = new short[SR / 10];
             float[] seg = new float[pz == 0 ? SR * 12 : MCAP]; int len = 0, lastPartial = 0, frz = 0, heldAt = 0;
-            Probe pr = null; boolean held = false, probedQuiet = false; int probeLen = 0, resumeAt = 0, capBase = 0;   // pace 2 (auto)
+            Probe pr = null; boolean held = false, probedQuiet = false, ov = false;   // ov: the piece began with the overlap of a forced cut
+             int probeLen = 0, resumeAt = 0, capBase = 0;   // pace 2 (auto)
             float[] be = new float[seg.length / BLK + 1];                                    // each 100 ms block's level in the piece
             float[] pre = new float[PRE]; int preN = 0;                       // the last 0.3 s before speech
             double floor = 0.004, quiet = 0, voiced = 0; int run = 0;      // run: speech blocks in a row
@@ -443,21 +456,21 @@ class NvAsr {
                         if (pr != null && pr.v != 0) {   // answered
                             if (pr.v == 2) { held = true; heldAt = resumeAt == 0 ? probeLen : 0; pr = null; }
                             else {   // fast: the worker emitted seg[0..probeLen] itself; go on with what came after it, if speech did
-                                int from = resumeAt / BLK * BLK; pr = null; held = false; heldAt = 0; lastPartial = 0; frz = 0; capBase = 0; probedQuiet = false; resumeAt = 0;
+                                int from = resumeAt / BLK * BLK, ovl = resumeAt > 0 ? Math.max(0, probeLen - from) : 0; pr = null; held = false; heldAt = 0; lastPartial = 0; frz = 0; capBase = 0; probedQuiet = false; resumeAt = 0; ov = ovl > 0;
                                 if (from > 0 && from < len) {
-                                    System.arraycopy(seg, from, seg, 0, len - from); len -= from; voiced = Math.min(voiced, len / (double) SR);
+                                    System.arraycopy(seg, from, seg, 0, len - from); len -= from; voiced = Math.min(voiced, (len - ovl) / (double) SR);   // the kept overlap alone is not voice
                                     int fb = from / BLK; System.arraycopy(be, fb, be, 0, be.length - fb); java.util.Arrays.fill(be, be.length - fb, be.length, 0f);
-                                } else { len = 0; quiet = 0; voiced = 0; }
+                                } else { len = 0; quiet = 0; voiced = 0; ov = false; }
                             }
                         }
                         if (speech && held) heldAt = 0;   // speech came back inside the held quiet: the piece now goes on (as pace 1), never cut at the old end
                         if (len > 0 && pr == null) {
                             if (!speech && quiet > QUIET_END && !probedQuiet) {      // the piece's own 0.5 s of quiet
                                 probedQuiet = true;
-                                if (voiced > 0.3) { probeLen = len; resumeAt = 0; capBase = len; pr = launchProbe(seg, len, g); }
-                                else { len = 0; lastPartial = 0; quiet = 0; voiced = 0; frz = 0; heldAt = 0; held = false; probedQuiet = false; }
+                                if (voiced > 0.3) { probeLen = len; resumeAt = 0; capBase = len; pr = launchProbe(seg, len, g, ov ? OVL_S - SPLIT_S : 0, NOCUT); }
+                                else { len = 0; ov = false; lastPartial = 0; quiet = 0; voiced = 0; frz = 0; heldAt = 0; held = false; probedQuiet = false; }
                             } else if (speech && len < seg.length && len - capBase >= CAP12) {   // 12 s of speech in a row: where pace 0 cuts the piece
-                                probeLen = len; resumeAt = len; capBase = len; pr = launchProbe(seg, len, g);
+                                probeLen = len; resumeAt = len - OVL; capBase = len; pr = launchProbe(seg, len, g, ov ? OVL_S - SPLIT_S : 0, len / (double) SR - SPLIT_S);   // a fast answer keeps the last OVL (5.55 أ1-ب)
                             }
                         }
                         if (speech) probedQuiet = false;
@@ -466,14 +479,20 @@ class NvAsr {
                     boolean end = len > 0 && (pz == 2 ? (len >= seg.length || (pr == null && held && quiet > SLOW_Q))
                                                       : (quiet > (pz == 1 ? SLOW_Q : QUIET_END) || len >= seg.length));
                     if (end) {
-                        if (voiced > 0.3) { final float[] y = java.util.Arrays.copyOf(seg, pz != 0 && heldAt > 0 ? heldAt : len); work.execute(new Runnable() { public void run() { emit(y, "final", g, false); } }); }
+                        final int full = len; final boolean forced = len >= seg.length && quiet <= QUIET_END;   // cut by length, not by quiet
+                        if (voiced > 0.3) { final float[] y = java.util.Arrays.copyOf(seg, pz != 0 && heldAt > 0 ? heldAt : len);
+                            final double dr = ov ? OVL_S - SPLIT_S : 0, kp = forced ? y.length / (double) SR - SPLIT_S : NOCUT;
+                            work.execute(new Runnable() { public void run() { emit(y, "final", g, false, null, 0, dr, kp); } }); }
                         len = 0; lastPartial = 0; quiet = 0; voiced = 0; frz = 0; heldAt = 0; held = false; probedQuiet = false; resumeAt = 0; capBase = 0;
+                        ov = forced;
+                        if (forced) len = keepTail(seg, be, full);   // 5.55 أ1-ب: voiced stays 0, so the overlap alone never makes a piece
                     } else if (len - lastPartial >= Math.max(SR / 2, partMs * 2 * SR / 1000) && voiced > 0.5 && !decoding && pr == null) {
                         lastPartial = len; decoding = true;
                         final int cut = freezeAt(be, frz, len);
-                        final float[] y = java.util.Arrays.copyOfRange(seg, frz, cut > 0 ? cut : len);
+                        final float[] y = java.util.Arrays.copyOfRange(seg, frz, cut > 0 ? cut : len); final int fz0 = frz;
                         if (cut > 0) frz = cut;
-                        work.execute(new Runnable() { public void run() { emit(y, cut > 0 ? "freeze" : "partial", g, false); } });
+                        final double dr = ov ? Math.max(0, OVL_S - SPLIT_S - fz0 / (double) SR) : 0;   // y starts at fz0 in the piece
+                        work.execute(new Runnable() { public void run() { emit(y, cut > 0 ? "freeze" : "partial", g, false, null, 0, dr, NOCUT); } });
                     }
                 }
             } catch (Throwable t) { bad = !(t instanceof java.util.concurrent.RejectedExecutionException);   // rejected = the activity is closing
@@ -483,7 +502,8 @@ class NvAsr {
             if (pz == 2 && pr != null) synchronized (pr) { if (pr.v == 0) pr.cancelled = true; else if (pr.v == 1) s0 = resumeAt == 0 ? len : resumeAt / BLK * BLK; }
             if (!bad && len > s0 && voiced > 0.3 && (s0 == 0 || len - s0 > SR * 3 / 10)) {
                 final float[] y = java.util.Arrays.copyOfRange(seg, s0, pz != 0 && heldAt > s0 ? heldAt : len);
-                try { work.execute(new Runnable() { public void run() { emit(y, "final", g, true); } }); } catch (java.util.concurrent.RejectedExecutionException e) { }
+                final double dr = s0 > 0 ? (resumeAt > 0 && probeLen > s0 ? OVL_S - SPLIT_S : 0) : (ov ? OVL_S - SPLIT_S : 0);   // s0 > 0 after a fast cap probe: seg[s0..] IS the overlap
+                try { work.execute(new Runnable() { public void run() { emit(y, "final", g, true, null, 0, dr, NOCUT); } }); } catch (java.util.concurrent.RejectedExecutionException e) { }
             }
             if (bad) micError(g);
         } });
@@ -491,13 +511,13 @@ class NvAsr {
     }
 
     // Pace 2: decode seg[0..n] on the worker thread. Fast (or empty): emit it as the final from this same decode. Slow: only tell the recorder.
-    private Probe launchProbe(float[] seg, int n, final int g) {
+    private Probe launchProbe(float[] seg, int n, final int g, final double dropS, final double keepS) {
         final float[] y = java.util.Arrays.copyOf(seg, n); final Probe p = new Probe();
         try { work.execute(new Runnable() { public void run() {
             String t; long ms;
             try {
                 if (!live(g, false)) { p.v = 1; return; }
-                long t0 = android.os.SystemClock.elapsedRealtime(); t = decode(louder(y)); ms = android.os.SystemClock.elapsedRealtime() - t0;
+                long t0 = android.os.SystemClock.elapsedRealtime(); t = decode(louder(y), dropS, keepS); ms = android.os.SystemClock.elapsedRealtime() - t0;
             } catch (Throwable e) { if (live(g, false)) tell("", "state:error:run " + e.getMessage()); p.v = 1; return; }
             boolean slow = isSlow(t, y.length / (double) SR);
             synchronized (p) { if (p.cancelled) return; p.v = slow ? 2 : 1; }
@@ -526,11 +546,14 @@ class NvAsr {
     private void emit(float[] y, String kind, int g, boolean flush) { emit(y, kind, g, flush, null, 0); }
 
     // text != null: the piece was already decoded by a pace 2 probe (probeMs = its time); lastLp is still that decode's (same worker thread)
-    private void emit(float[] y, String kind, int g, boolean flush, String text, long probeMs) {
+    private void emit(float[] y, String kind, int g, boolean flush, String text, long probeMs) { emit(y, kind, g, flush, text, probeMs, 0, NOCUT); }
+
+    // dropS / keepS: only words starting inside [dropS, keepS) of y are kept (the forced-cut overlap, see OVL_S)
+    private void emit(float[] y, String kind, int g, boolean flush, String text, long probeMs, double dropS, double keepS) {
         try {
             if (!live(g, flush)) return;
             long t0 = android.os.SystemClock.elapsedRealtime();
-            String t = text != null ? text : decode(louder(y));
+            String t = text != null ? text : decode(louder(y), dropS, keepS);
             // how long the decode took and how much audio it read: the page keeps the average (Stats, 5.11 G7)
             long ms = text != null ? probeMs : android.os.SystemClock.elapsedRealtime() - t0; if (!kind.equals("final")) partMs = ms;
             String before = "window.nvMs=" + ms + ";window.nvLen=" + (y.length * 1000L / SR) + ";";
@@ -570,7 +593,7 @@ class NvAsr {
         return o;
     }
 
-    private String decode(float[] y) throws Exception {
+    private String decode(float[] y, double dropS, double keepS) throws Exception {
         int T = y.length / HOP + 1;
         float[] x = feats(y, T);
         OnnxTensor f = OnnxTensor.createTensor(env, FloatBuffer.wrap(x), new long[] { 1, NM, T });
@@ -583,14 +606,32 @@ class NvAsr {
             r = session.run(in);
             float[][][] lp = (float[][][]) r.get(0).getValue();
             lastLp = lp[0];
-            StringBuilder sb = new StringBuilder(); int prev = -1;
-            for (float[] row : lp[0]) {
-                int best = 0; for (int j = 1; j < row.length; j++) if (row[j] > row[best]) best = j;
-                if (best != prev && best < vocab.length) sb.append(vocab[best]);
-                prev = best;
-            }
-            return sb.toString().replace('▁', ' ').replaceAll("\\s+", " ").trim();
+            return words(lp[0], y.length / (double) SR / lp[0].length, dropS, keepS);
         } finally { if (r != null) r.close(); f.close(); if (l != null) l.close(); }
+    }
+
+    /** Greedy CTC text; a word is kept when its START (first non-blank frame of its first token) is in [dropS, keepS) seconds. */
+    private String words(float[][] lp, double fd, double dropS, double keepS) {
+        StringBuilder out = new StringBuilder(), cur = new StringBuilder(); double st = 0; boolean gap = true; int prev = -1;
+        for (int t = 0; t < lp.length; t++) {
+            float[] row = lp[t]; int best = 0; for (int j = 1; j < row.length; j++) if (row[j] > row[best]) best = j;
+            if (best != prev && best < vocab.length) {
+                String tok = vocab[best], w = tok.replace("\u2581", "");
+                if (tok.startsWith("\u2581")) gap = true;
+                if (w.length() > 0) {
+                    if (gap) { addWord(out, cur, st, dropS, keepS); cur.setLength(0); st = t * fd; gap = false; }
+                    cur.append(w); if (tok.endsWith("\u2581")) gap = true;
+                }
+            }
+            prev = best;
+        }
+        addWord(out, cur, st, dropS, keepS);
+        return out.toString();
+    }
+    private static void addWord(StringBuilder out, StringBuilder w, double st, double dropS, double keepS) {
+        if (w.length() == 0 || st < dropS || st >= keepS) return;
+        if (out.length() > 0) out.append(' ');
+        out.append(w);
     }
 
     private float[] win, mel, fcos, fsin; private int[] rev;

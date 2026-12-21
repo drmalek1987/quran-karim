@@ -1,0 +1,35 @@
+--- a/android/src/com/quran/karim/NvAsr.java
++++ b/android/src/com/quran/karim/NvAsr.java
+@@ -74,6 +74,12 @@
+         System.arraycopy(be, fb, be, 0, be.length - fb); java.util.Arrays.fill(be, be.length - fb, be.length, 0f);
+         return len - from;
+     }
++    /** Seconds of speech in the SPLIT_S before sample `end` of a kept overlap (be = block levels, from block 0). */
++    static double tailVoiced(float[] be, int from, int end, double floor) {
++        double v = 0, th = Math.max(VMIN, floor * 3);
++        for (int b = Math.max(from, end - (int) (SPLIT_S * SR)) / BLK; b < end / BLK && b < be.length; b++) if (be[b] > th) v += BLK / (double) SR;
++        return v;
++    }
+     static boolean canJoin(long gapSamples, long joinedSamples) { return gapSamples <= (long) ((SLOW_Q - QUIET_END) * SR) && joinedSamples <= MCAP; }
+     // one probe: the recorder thread reads v (0 pending, 1 fast, 2 slow); cancelled = the recorder gave the piece up (30 s cap, stop)
+     private static final class Probe { volatile int v = 0; boolean cancelled = false; }
+@@ -460,6 +466,7 @@
+                                 if (from > 0 && from < len) {
+                                     System.arraycopy(seg, from, seg, 0, len - from); len -= from; voiced = Math.min(voiced, (len - ovl) / (double) SR);   // the kept overlap alone is not voice
+                                     int fb = from / BLK; System.arraycopy(be, fb, be, 0, be.length - fb); java.util.Arrays.fill(be, be.length - fb, be.length, 0f);
++                                    if (ovl > 0) voiced += tailVoiced(be, 0, ovl, floor);   // 5.55 أ1-ب: same for a fast cap probe (the probe piece dropped the last SPLIT_S)
+                                 } else { len = 0; quiet = 0; voiced = 0; ov = false; }
+                             }
+                         }
+@@ -485,7 +492,10 @@
+                             work.execute(new Runnable() { public void run() { emit(y, "final", g, false, null, 0, dr, kp); } }); }
+                         len = 0; lastPartial = 0; quiet = 0; voiced = 0; frz = 0; heldAt = 0; held = false; probedQuiet = false; resumeAt = 0; capBase = 0;
+                         ov = forced;
+-                        if (forced) len = keepTail(seg, be, full);   // 5.55 أ1-ب: voiced stays 0, so the overlap alone never makes a piece
++                        if (forced) {   // 5.55 أ1-ب: the cut piece dropped the words after the split point, so THIS piece owns them: its speech there counts as voiced
++                            len = keepTail(seg, be, full);   // (a reader who stops right after the cut still gets them at the quiet end / mic stop); the overlap before the split alone never makes a piece
++                            voiced += tailVoiced(be, 0, len, floor);
++                        }
+                     } else if (len - lastPartial >= Math.max(SR / 2, partMs * 2 * SR / 1000) && voiced > 0.5 && !decoding && pr == null) {
+                         lastPartial = len; decoding = true;
+                         final int cut = freezeAt(be, frz, len);
