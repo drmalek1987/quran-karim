@@ -3633,7 +3633,7 @@
     cur: null,
     nv: function () { return !!window.NvBridge && NvBridge.ready(); },
     last: null,          // the engine of the session just stopped: its flushed final is still judged on that engine (ctcJudge)
-    start: function () { recite.stopAt = htv.stopAt = mtv.stopAt = 0; Mic.last = null; Mic.cur = Mic.nv() ? "nv" : "phone"; hzGlowArm(); if (Mic.cur === "nv") { if (window.NvBridge && NvBridge.setPace) NvBridge.setPace(load("asrPace", "normal")); NvBridge.start(); } else ReciteBridge.start(); },
+    start: function () { recite.stopAt = htv.stopAt = mtv.stopAt = 0; Mic.last = null; Mic.cur = Mic.nv() ? "nv" : "phone"; hzGlowArm(); if (Mic.cur === "nv") { if (window.NvBridge && NvBridge.setPace) NvBridge.setPace(asrPace); NvBridge.start(); } else ReciteBridge.start(); },
     stop: function () { var c = Mic.cur; Mic.last = c || Mic.last; Mic.cur = null; hzGlowStop(); try { if (c === "nv") NvBridge.stop(); else if (window.ReciteBridge) ReciteBridge.stop(); } catch (e) {} }
   };
   // ---------- 5.34 #39: the recitation mic. Only NvAsr records from a chosen input; the phone's own recogniser (ReciteBridge,

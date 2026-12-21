@@ -2236,10 +2236,10 @@ async function fresh(ctx, vp) {
     await p.reload(); await wait(900); await stub536(); await p.click('#btnSettings'); await wait(200); const b = await ev(() => document.querySelector('#paceSet .on').dataset.v); await closeS();
     await ev(() => { window.__nv.length = 0; }); await micTap536(); const s = await ev(() => JSON.stringify(window.__nv)); await ev(() => localStorage.removeItem('q.asr'));
     return assert(a[0] === '"auto"' && a[1] === 'auto' && b === 'auto' && s === '[["setPace","auto"],["start"],["stop"]]', JSON.stringify([a, b, s])); });
-  await check(G536, 'زرار المايك: NvBridge.setPace(القيمة المحفوظة) بتتنادى قبل start في كل تشغيل، وعادي هو الافتراضي والباقي زي ما كان (start / stop)', async () => {
+  await check(G536, 'زرار المايك: NvBridge.setPace(القيمة المحفوظة) بتتنادى قبل start في كل تشغيل، وتلقائي هو الافتراضي من غير q.asrPace (5.55 أ1-د: كان بيتبعت «عادي» والواجهة بتقول «تلقائي»)', async () => {
     await boot534(Object.assign({}, base534, { 'q.asrPace': null }), '#/p/2'); await stub536(); await micTap536(); const n = await ev(() => JSON.stringify(window.__nv));
-    await ev(() => { localStorage.setItem('q.asrPace', '"slow"'); window.__nv.length = 0; }); await micTap536(); const s = await ev(() => JSON.stringify(window.__nv)); await ev(() => localStorage.removeItem('q.asr'));
-    return assert(n === '[["setPace","normal"],["start"],["stop"]]' && s === '[["setPace","slow"],["start"],["stop"]]', n + ' ' + s); });
+    await ev(() => localStorage.setItem('q.asrPace', '"slow"')); await p.reload(); await wait(900); await stub536(); await micTap536(); const s = await ev(() => JSON.stringify(window.__nv)); await ev(() => localStorage.removeItem('q.asr'));
+    return assert(n === '[["setPace","auto"],["start"],["stop"]]' && s === '[["setPace","slow"],["start"],["stop"]]', n + ' ' + s); });
   await check(G536, 'نسخة أقدم من الشِل (من غير setPace): زرار المايك لسه بيبدأ من غير خطأ، والصف مخفي', async () => {
     await boot534(Object.assign({}, base534, { 'q.asrPace': '"slow"' }), '#/p/2'); await ev(() => { window.__nv = []; window.NvBridge = { mics: () => [], ready: () => true, start: () => __nv.push(['start']), stop: () => __nv.push(['stop']) }; });
     await micTap536(); await p.click('#btnSettings'); await wait(200); const r = await ev(() => [JSON.stringify(window.__nv), document.getElementById('paceRow').hidden]); await closeS(); await ev(() => localStorage.removeItem('q.asr'));
