@@ -6528,6 +6528,8 @@
       htv = { on: true, free: !!hzFrom, ws: ws, sk: ws.map(function (e) { return rSkel(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: skip || 0,
         // the next ayat with the mic on (q.hifzFlip): this part is scored and saved, then the same mic goes on
         // 5.54: «قلب تلقائي» is read when the part ends (like hzFlipOn in the mushaf), so a tap while reciting counts
+        // 5.55: true when this part is the last one the mic will score (no next part opens): its reds must come from the final, not a partial
+        ends: function () { return !nx || (!rg && !load("hifzFlip", true)); },
         more: nx ? function () { if (!rg && !load("hifzFlip", true)) return null; htv.carry = true; htFinish(); var t = document.getElementById("htRes").textContent; goNext(); return t; } : null,
         // a word's look for a verdict: 1 green, 0 red, null not judged yet (hidden again); words the reader tapped stay
         set: function (i, v) {
@@ -6649,7 +6651,8 @@
     if (hn) hzGlowArm();
     if (fin && !sk) ctcJudge(r, function (i) { return htv.keys[i]; });
     // the last word heard right while the piece is still going on: this part is done now, not at the pause (5.11 #12/#16)
-    var endNow = !fin && r && r.v[n - 1] === 1;
+    // 5.55: a partial can drop words the final has; when this part ends the whole test, a partial holding any red waits for the final
+    var endNow = !fin && r && r.v[n - 1] === 1 && !((!htv.more || htv.ends()) && Object.keys(r.v).some(function (i) { return r.v[i] === 0; }));
     Object.keys(htv.V).forEach(function (i) { disp[i] = htv.V[i]; });
     if (r) Object.keys(r.v).forEach(function (i) { if (fin || endNow || r.v[i] === 1) disp[i] = r.v[i]; });
     for (var i = 0; i < n; i++) { var nv = i in disp ? disp[i] : null, ov = i in htv.shownV ? htv.shownV[i] : null; if (nv !== ov) htv.set(i, nv); }

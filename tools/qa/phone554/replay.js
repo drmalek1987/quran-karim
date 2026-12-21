@@ -1,14 +1,16 @@
 // Replays a logged phone session (watch.js jsonl) through window.onRecite in headless Chromium, on the same words test
 // (#/hifztest, 2:272-281, lv 100), and prints the final verdict of every word that ends red. Reproduces phone false reds.
-// Usage: node replay.js <session.jsonl> [webDir]   (webDir defaults to ../../../web; pass another copy to compare code)
+// Usage: node replay.js <a.jsonl> [b.jsonl ...] [--web <webDir>]   (several logs of the same recitation are merged, identical t+kind+text deduped;
+//   webDir defaults to ../../../web; pass another copy to compare code)
 const path = require('path'), fs = require('fs'), cp = require('child_process');
-const LOG = process.argv[2], WEB = path.resolve(process.argv[3] || path.join(__dirname, '../../../web'));
+const args = process.argv.slice(2), wi = args.indexOf('--web'), WEBARG = wi >= 0 ? args.splice(wi, 2)[1] : null;
+const LOGS = args, LOG = LOGS[0], WEB = path.resolve(WEBARG || path.join(__dirname, '../../../web'));
 let pw; try { pw = require('playwright'); } catch (e) { const root = cp.execSync('npm root -g', { encoding: 'utf8', shell: true }).trim(); pw = require(path.join(root, '@playwright/test/node_modules/playwright')); }
-const evs = fs.readFileSync(LOG, 'utf8').trim().split('\n').map(JSON.parse);
+const seen = new Set(), evs = [];
+for (const f of LOGS) for (const e of fs.readFileSync(f, 'utf8').trim().split('\n').map(JSON.parse)) { const k = e.t + '|' + e.kind + '|' + e.text; if (!seen.has(k)) { seen.add(k); evs.push(e); } }
 // The watch log missed the finals of the pieces the app itself donated (src "hifz"); their final text is the clip's hyp
 // and the clip id is the save time (ms), right after that final: put them back in time order.
-const AUD = path.join(path.dirname(LOG), 'audio');
-if (fs.existsSync(AUD)) for (const j of fs.readdirSync(AUD).filter(x => /\.json$/.test(x))) {
+for (const AUD of [...new Set(LOGS.map(f => path.join(path.dirname(path.resolve(f)), 'audio')))]) if (fs.existsSync(AUD)) for (const j of fs.readdirSync(AUD).filter(x => /\.json$/.test(x))) {
   const m = JSON.parse(fs.readFileSync(path.join(AUD, j), 'utf8')), t = +j.slice(0, -5);
   if (m.src === 'hifz' && !evs.some(e => e.kind === 'final' && e.text === m.hyp)) evs.push({ t: t - 1, kind: 'final', text: m.hyp, added: 1 });
 }
