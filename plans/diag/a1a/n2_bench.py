@@ -203,10 +203,23 @@ def word_starts(lp, n_samples, vocab):
     if cur: out.append((st, cur))
     return out
 
-def trim_text(lp, n_samples, vocab, cut_end, ov_start, ovl, split):
+def short_tail(fl, plen, ovl, mintail, margin):
+    """5.55 A1-b short tail: when the piece after a forced cut ends by a pause with less than mintail s of its own audio after the
+    overlap, it has too little context to judge the edge words. Then the cut piece keeps ALL its words (no split) and the short piece
+    keeps only words starting after the cut + margin (dedupe of a word that straddles the cut). Returns (flags, drop overrides)."""
+    fl = list(fl); drops = [None] * len(fl)
+    if not (ovl and mintail): return fl, drops
+    for j in range(1, len(fl)):
+        cut_end, ov_start = fl[j]
+        if ov_start and not cut_end and plen[j] / SR - ovl < mintail and fl[j - 1][0]:
+            fl[j - 1] = (False, fl[j - 1][1]); drops[j] = ovl + margin
+    return fl, drops
+
+def trim_text(lp, n_samples, vocab, cut_end, ov_start, ovl, split, drop_over=None):
     """5.55 A1-b (NvAsr.OVL_S / SPLIT_S): a word belongs to one piece by its START time. A piece cut by force keeps words starting
     before (its end - split); a piece that began with the overlap drops words starting before (ovl - split)."""
     keep = n_samples / SR - split if cut_end else 1e9; drop = ovl - split if ov_start else 0.0
+    if drop_over is not None: drop = drop_over
     return ' '.join(w for st, w in word_starts(lp, n_samples, vocab) if drop <= st < keep)
 
 def word_delays(lp, n_samples, vocab_len, vocab):
@@ -390,6 +403,8 @@ def main():
     ap.add_argument('--minvoiced', type=float, default=0.3, help='voiced seconds to keep a piece (phone: 0.3)')
     ap.add_argument('--carry', type=float, default=0.0, help='hold a too-short piece (<= s) for the next one (phone: drop)')
     ap.add_argument('--ovl', type=float, default=0.0, help='5.55 A1-b: at a forced (12 s cap) cut the next piece starts with the last ovl s of the cut one and the words are split by start time (phone 5.54: 0, 5.55: 1.5)')
+    ap.add_argument('--mintail', type=float, default=0.0, help='5.55 A1-b: a piece after a forced cut that ends by a pause with < mintail s of new audio does not take the edge words (0 = off)')
+    ap.add_argument('--tailmargin', type=float, default=0.15, help='5.55 A1-b: with --mintail, the short piece drops words starting before ovl + this')
     ap.add_argument('--split', type=float, default=1.0, help='5.55 A1-b: seconds before the cut where a word changes owner (a forced-cut piece keeps words starting before its end - split; the next one drops those before ovl - split)')
     ap.add_argument('--cap', type=float, default=12.0, help='longest piece in s (phone: 12)')
     ap.add_argument('--fwin', type=float, default=0.0, help='floor = quietest 100 ms block of the last fwin s (phone: 0 = min/rise tracker)')
@@ -462,7 +477,8 @@ def main():
             if a.merge_empty and not M.greedy(l): held = p[-int(a.merge_empty * SR):]; continue   # decoded empty: in front of the next
             lps.append(l); plen.append(len(p)); fl.append(FLG[pidx] if a.ovl and pidx < len(FLG) else (False, False)); wdel += word_delays(l, len(p), len(M.vocab), M.vocab)
         td = time.time() - td
-        texts = [trim_text(l, n, M.vocab, f[0], f[1], a.ovl, a.split) if a.ovl and (f[0] or f[1]) and not (a.slowq or a.tcps) else M.greedy(l) for l, n, f in zip(lps, plen, fl)]
+        fl, drops = short_tail(fl, plen, a.ovl, a.mintail, a.tailmargin)
+        texts = [trim_text(l, n, M.vocab, f[0], f[1], a.ovl, a.split, dr) if a.ovl and (f[0] or f[1]) and not (a.slowq or a.tcps) else M.greedy(l) for l, n, f, dr in zip(lps, plen, fl, drops)]
         if a.dump:
             os.makedirs(a.dump, exist_ok=True)
             dl = [l for l, t in zip(lps, texts) if t] if a.dump_nonempty else lps

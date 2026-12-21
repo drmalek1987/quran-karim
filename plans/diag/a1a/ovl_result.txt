@@ -1,0 +1,22 @@
+== main
+  accept                      N0_0=94.6           ovl1.5=94.7           ovl1.5_mt1.5=94.6          
+  caught                      N0_0=94.9           ovl1.5=94.9           ovl1.5_mt1.5=94.8          
+  perfect                     N0_0=84.0           ovl1.5=84.7           ovl1.5_mt1.5=84.4          
+  cer                         N0_0=7.8            ovl1.5=7.7            ovl1.5_mt1.5=7.7           
+  id1                         N0_0=87.4           ovl1.5=87.4           ovl1.5_mt1.5=87.4          
+  falsered                    N0_0=322/11779=2.73% ovl1.5=307/11779=2.61% ovl1.5_mt1.5=315/11779=2.67%
+  neg_random_swap             N0_0=98.85          ovl1.5=98.85          ovl1.5_mt1.5=98.85         
+  neg_clip_final_ayah_final   N0_0=98.97          ovl1.5=98.97          ovl1.5_mt1.5=98.97         
+  neg_piece_end_ayah_final    N0_0=100.0          ovl1.5=100.0          ovl1.5_mt1.5=100.0         
+  retasy_wrong_flagged        N0_0=13             ovl1.5=13             ovl1.5_mt1.5=13            
+== donors
+  accept                      N0_0=94.1           ovl1.5=94.0           ovl1.5_mt1.5=94.1          
+  caught                      N0_0=98.9           ovl1.5=98.9           ovl1.5_mt1.5=98.9          
+  perfect                     N0_0=70.5           ovl1.5=69.8           ovl1.5_mt1.5=70.6          
+  cer                         N0_0=6.2            ovl1.5=7.2            ovl1.5_mt1.5=6.2           
+  id1                         N0_0=92.8           ovl1.5=92.8           ovl1.5_mt1.5=92.8          
+  falsered                    N0_0=81/15326=0.53% ovl1.5=94/15326=0.61% ovl1.5_mt1.5=80/15326=0.52%
+  neg_random_swap             N0_0=98.94          ovl1.5=98.94          ovl1.5_mt1.5=98.94         
+  neg_clip_final_ayah_final   N0_0=99.4           ovl1.5=99.4           ovl1.5_mt1.5=99.4          
+  neg_piece_end_ayah_final    N0_0=99.11          ovl1.5=99.11          ovl1.5_mt1.5=99.11         
+  retasy_wrong_flagged        N0_0=0              ovl1.5=0              ovl1.5_mt1.5=0             
