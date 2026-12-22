@@ -1,0 +1,9 @@
+// old (5.55 + the sad fix) vs new: rSame/rSim must differ ONLY for a single empty-skeleton word against the same word; joins never differ
+const fs=require('fs');function load(p){const app=fs.readFileSync(p,'utf8');const grab=n=>{const i=app.indexOf('function '+n+'(');let d=0;for(let k=app.indexOf('{',i);k<app.length;k++){if(app[k]==='{')d++;else if(app[k]==='}'&&--d===0)return app.slice(i,k+1);}};const line=re=>(app.match(re)||[''])[0];return new Function([/^\s*var R_PAIRS = .*$/m,/^\s*var R_PS = .*$/m,/^\s*var R_SAD = .*$/m].map(line).concat(['norm','rSkel','rSkelP','rPN','rSim0','rSim'].map(grab)).join(';\n')+';return {norm,rSkel,rSkelP,rSim}')();}
+const A=load(process.argv[2]),B=load('web/app.js'),Q=new Function('window',fs.readFileSync('web/quran-data.js','utf8')+';return typeof QURAN!=="undefined"?QURAN:window.QURAN')({});
+const W=[...new Set(Q.t.flat().join(' ').split(/\s+/).filter(w=>A.norm(w)))],P=[...new Set(W.map(A.norm))],EM=P.filter(w=>!A.rSkel(w)).concat(['و','وي','ي','ا','اي','يا','وا']);
+let seed=7;const R=n=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed%n;};const PF='يتنا';let n=0,same=0,bad=[];const D={};
+const t=(h1,h2,e)=>{const f=X=>X.rSim(X.rSkelP(h1)+(h2===null?'':X.rSkelP(h2)),X.rSkelP(e));const a=f(A),b=f(B);n++;if(a!==b){if(h2===null&&!A.rSkel(h1)&&A.norm(h1)===A.norm(e)&&b===1)same++;else D[a+'>'+b+(h2===null?' single':' joined')]=(D[a+'>'+b+(h2===null?' single':' joined')]||0)+1,bad.push([h1,h2,e,a,b]);}};
+for(let i=0;i<40000;i++){const e=W[R(W.length)],p=A.norm(e),sw=PF.includes(p[0])?PF[R(4)]+p.slice(1):p,em=EM[R(EM.length)],h=[p,sw,P[R(P.length)]][R(3)];t(h,null,e);t(em,h,e);t(h,em,e);t(h,P[R(P.length)],e);}
+for(const a of EM)for(const b of EM){t(a,null,b);for(const c of EM)t(a,b,c);}
+console.log(JSON.stringify(D));console.log('comparisons',n,'intended changes',same,'other changes',bad.length,JSON.stringify(bad.slice(0,3)).replace(/[\u007f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16)));

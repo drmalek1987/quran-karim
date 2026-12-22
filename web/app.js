@@ -2606,7 +2606,7 @@
   var hifz = { on: false, shown: {}, wsh: {}, items: [], paint: null, next: null };   // Sprint 2 #11/#42: wsh = words revealed by a tap / «فكّرني» ("s:a:w" -> 1)
   var HZPG = null, hzPgRet = null, hzPgAuto = false;   // C12b: HZPG = the programme piece open on the mushaf page; hzPgRet = what the station restores when the page hands back; hzPgAuto = reopen it by itself (the home card)
   window.hifzToggle = function () { hifzToggle(); };
-  function hifzToggle() { hifz.on = !hifz.on; hzFsPend = hifz.on; if (!hifz.on) hzFs = false; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; recite.V = {}; recite.held = {}; recite.disp = null; recite.ptr = null; recite.ok = recite.words = 0; recite.wrong = []; if (!hifz.on) { hifz.test = null; reciteStop(); } var y = window.scrollY; route(); hifzBar(); window.scrollTo(0, y); }
+  function hifzToggle() { hifz.on = !hifz.on; hzFsPend = hifz.on; if (!hifz.on) hzFs = false; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; recite.V = {}; recite.held = {}; recite.pend = null; recite.disp = null; recite.ptr = null; recite.ok = recite.words = 0; recite.wrong = []; if (!hifz.on) { hifz.test = null; reciteStop(); } var y = window.scrollY; route(); hifzBar(); window.scrollTo(0, y); }
   function hifzMount(items, paint) { hifz.items = items; hifz.shown = {}; hifz.fk = null;
     // a test that starts at a chosen ayah (map › «ابدأ من الآية», 5.11 G6): the ayat before it stay open as context
     // (and in a random test, 5.14, the ayat before the place being tested)
@@ -2629,7 +2629,7 @@
   function hifzTestPages(s, a, rep) {
     hzResumeClear(); hzFsPend = true;   // Sprint 2 #1/#35 a new test replaces the old resume; #26 fullscreen
     hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: s, a: a, seen: {}, miss: {} };
-    recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.disp = null; recite.ptr = null;
+    recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.pend = null; recite.disp = null; recite.ptr = null;
     var h = mode === "pages" ? "#/p/" + pageOf(s, a) : "#/s/" + s + "/" + a;
     if (location.hash === h) setTimeout(route, 0); else if (rep) location.replace(h); else location.hash = h;   // 5.26: the vertical reader already rewrote ?r= away: the same hash must still re-render, after the caller set hifz.test.end (async like a hashchange)
   }
@@ -2745,8 +2745,15 @@
     if (best) return hzForget(best[0], best[1]);
     if (hit && hifz.shown[hit[0] + ":" + hit[1]]) hifzFlip(hit[0] + ":" + hit[1]);
   }
-  function hifzTestDone() {
+  // now: the reader ended the test (✕), so nothing is waited for
+  function hifzTestDone(now) {
     var t = hifz.test; if (t && t.hz) return hzPgDone();   // C12b: the programme's piece ends in its station (no hzRecord / lastTest / hifzScores / summary here)
+    // 5.56: the test ended on a partial with reds still pending (recPendAdd): the score is saved after the final has judged them again (about 1 s
+    // after the reader stops), at most 3 s later; without a final they count as wrong, as before
+    if (!now && t && recite.on && recPendLive()) {
+      t.waitTo = t.waitTo || Date.now() + 3000;
+      if (Date.now() < t.waitTo) { setTimeout(function () { if (hifz.on && hifz.test === t) hifzTestDone(); }, 100); return; }
+    }
     hzFlush(t);
     var seen = Object.keys(t.seen).length;
     if (!seen) return toast("اكشف آية واحدة على الأقل أولًا");
@@ -2887,7 +2894,7 @@
     else {
       var m = r.state;
       hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: m.s, a: m.a, seen: m.seen || {}, miss: m.miss || {}, fg: m.fg || {}, bw: m.bw || {}, end: m.end, pc: m.pc || [], pn: m.pn, pt: m.pt, rv: m.rv, rw: m.rw };
-      recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.disp = null; recite.ptr = null;
+      recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.pend = null; recite.disp = null; recite.ptr = null;
       hzFsPend = true;
     }
     if (location.hash === r.hash) route(); else location.hash = r.hash;
@@ -2916,7 +2923,7 @@
         else if (c === "all") hifz.items.forEach(function (x) { hifz.shown[x] = true; });
         else if (c === "none") hifz.shown = {};
         // Sprint 2 #43: ✕ saves what was recited so far (no «خلصت» button any more); with nothing seen it just closes
-        else if (c === "x") { if (hifz.test) hzFlush(hifz.test); if (hifz.test && Object.keys(hifz.test.seen).length) return hifzTestDone(); return hifzToggle(); }
+        else if (c === "x") { if (hifz.test) hzFlush(hifz.test); if (hifz.test && Object.keys(hifz.test.seen).length) return hifzTestDone(true); return hifzToggle(); }
         else if (c === "flip") { var fo = !load("hifzFlip", true); save("hifzFlip", fo); toast(fo ? "ستُقلب الصفحة تلقائيًا في آخرها" : "لن تُقلب الصفحة: ينتهي الاختبار في آخر الصفحة"); }
         hifz.paint(); hifzBar();
         if (c === "nx" && k) hifzRevealed(k);
@@ -2945,9 +2952,14 @@
   // so rSim can still see the first letter. Used ONLY for words that go into rLocal (heard and expected); quranFlat / quranLocate
   // index plain skeletons, and a tagged-vs-plain pair simply skips the rule. rSim strips the tag again.
   var R_PS = "يتنا", R_PM = /\uE000[^\uE001]*\uE001/g;
-  function rSkelP(w) { var n = norm(w), s = n.replace(/[اءؤئوي]/g, ""); return n && R_PS.indexOf(n.charAt(0)) >= 0 ? s + "\uE000" + n + "\uE001" : s; }
+  // 5.56: a ص printed with the small seen above it (2:245 وَيَبْصُۜطُ, 7:69, 52:37) is read with س (Hafs), which R_PAIRS took for a swap: such a
+  // word ends in \uE002 and rSim also takes it with س. 88:22 بِمُصَيْطِرٍ has no such mark and stays ص only.
+  var R_SAD = /\u0635[\u064B-\u0652\u06E1]*\u06DC/;
+  function rSkelP(w) { var n = norm(w), s = n.replace(/[اءؤئوي]/g, ""); return (n && (!s || R_PS.indexOf(n.charAt(0)) >= 0) ? s + "\uE000" + n + "\uE001" : s) + (R_SAD.test(w) ? "\uE002" : ""); }
   // the norm word inside the tag, null for a plain word and for two heard words joined (rLocal's «j»: the string is not one word)
   function rPN(x) {
+    // a heard «و» / «أو» joined to its neighbour adds no letters: it must not hide the neighbour's own tag (else a prefix swap passes as right)
+    if (x.charAt(0) === "\uE000" || x.indexOf("\uE001\uE000") >= 0) x = x.replace(/(^|\uE001)\uE000[^\uE001]*\uE001/g, "$1") || x;
     var i = x.indexOf("\uE000"); if (i < 0 || x.charAt(x.length - 1) !== "\uE001" || x.indexOf("\uE000", i + 1) >= 0) return null;
     var n = x.slice(i + 1, -1); return x.slice(0, i) === n.replace(/[اءؤئوي]/g, "") ? n : null;
   }
@@ -2975,8 +2987,13 @@
   // and never rescued by CTC. Not when one word is the other without its first letter (the ASR writes «أيها» for «يايها»).
   // bench: plans/diag/a1e/report.md (variant P-e: catch 5.7 -> 94.7 %, false red unchanged)
   function rSim(a, b) {
-    var na = rPN(a), nb = rPN(b); if (a.indexOf("\uE000") >= 0) a = a.replace(R_PM, ""); if (b.indexOf("\uE000") >= 0) b = b.replace(R_PM, "");
-    var r = rSim0(a, b); if (r !== 1 || na === null || nb === null || na.charAt(0) === nb.charAt(0)) return r;
+    var a0 = a, b0 = b, sad = b.charAt(b.length - 1) === "\uE002"; if (sad) b0 = b = b.slice(0, -1);
+    if (a.indexOf("\uE000") >= 0) a = a.replace(R_PM, ""); if (b.indexOf("\uE000") >= 0) b = b.replace(R_PM, "");
+    if (sad && a === b.replace("ص", "س")) return 1;
+    var r = rSim0(a, b); if (r !== 1 && (a || b)) return r;      // the tags are read only when they can change the answer (most pairs stop here)
+    var na = rPN(a0), nb = rPN(b0);
+    if (!a && !b) return na !== null && na === nb ? 1 : 0;      // 5.56: «أو», «أي»…: all their letters are dropped by rSkel, so only the whole word can match
+    if (na === null || nb === null || na.charAt(0) === nb.charAt(0)) return r;
     if (na === nb.slice(1) || nb === na.slice(1)) return r;
     var ra = rSkel(na.slice(1)), rb = rSkel(nb.slice(1));
     return ra && ra === rb ? 3 : r;
@@ -3148,7 +3165,10 @@
   // 5.53 A3-b: nOwn (optional) = number of the page's own keys. A FINAL piece whose last placed word is followed by the LAST word of
   // an ayah of the page (the ASR often drops a piece's tail word, so rLocal's span stops before it) judges that one word too:
   // CTC read it (margin < 0) -> right, nearly (margin < CTC_UNSURE) -> unsure, otherwise it stays unjudged as before.
-  function ctcJudge(r, key, nOwn) {
+  // soft (5.56, owner's decision): in «المراجعة» (its own page, and the majlis review) a pair-swap red that CTC reads right shows «not sure» (yellow, not counted wrong) (the model writes أحسرتم for a right أُحۡصِرۡتُمۡ); in every other
+  // recitation (hifz tests, talqin, the majlis) the swap rule stays strict. Yellow, not right: CTC
+  // also reads 13-19 % of real swaps right (plans/diag/falsered/README.md). Review = the same sessions where the reader may jump (hzFreeJump / htv.free).
+  function ctcJudge(r, key, nOwn, soft) {
     if (!r || (Mic.cur || Mic.last) !== "nv" || !window.NvBridge || !NvBridge.ctc || window.nvSeq == null || !ctcReady()) return 0;
     var tr = null;    // the trailing candidate: key + unit
     if (nOwn != null && r.b < nOwn && r.v[r.b] == null) { var tp = key(r.b).split(":"), tk = tp[0] + ":" + tp[1]; if (+tp[2] === rWords(tk).length - 1) tr = [tp, tk]; }
@@ -3168,9 +3188,10 @@
     var M = !!NvBridge.ctcM, res, uns = 0;
     try { res = JSON.parse((M ? NvBridge.ctcM : NvBridge.ctc).call(NvBridge, window.nvSeq, JSON.stringify(us)) || "null"); } catch (e) { res = null; }
     if (!res || res.length !== us.length) return 0;
-    for (i = r.a; i < r.b; i++) if (r.v[i] === 0 && !(r.sw && r.sw[i])) {      // a pair-swap red (rSim 2) is a mistake: no rescue, no «unsure» (5.55 أ1-هـ: a prefix swap is already v 2 here, so this loop never sees it)
+    for (i = r.a; i < r.b; i++) if (r.v[i] === 0 && (soft || !(r.sw && r.sw[i]))) {      // a pair-swap red (rSim 2) is a mistake: no rescue, no «unsure» (but in a review: soft) (5.55 أ1-هـ: a prefix swap is already v 2 here, so this loop never sees it)
       var x = res[own[i]];
-      if (M ? x < 0 : x === 1) { r.v[i] = 1; turned++; }
+      if (r.sw && r.sw[i]) { if (M ? x < 0 : x === 1) { r.v[i] = 2; uns++; } }
+      else if (M ? x < 0 : x === 1) { r.v[i] = 1; turned++; }
       else if (M && x < CTC_UNSURE) { r.v[i] = 2; uns++; }
     }
     if (hasTr) {      // 5.53 A3-b: the trailing ayah-final word; only a verdict of right / unsure is written, and recite.ptr moves past it (r.b + 1)
@@ -3243,6 +3264,30 @@
     var p = k.split(":"), g = gIdx(+p[0], +p[1]);
     return g >= gIdx(T.s, T.a || 1) && (!T.end || g <= gIdx.apply(null, T.end.split(":").map(Number)));
   }
+  // 5.56: a page (or place) that ends while a piece is still being heard is committed from the PARTIAL text, which the CTC check never saw, so
+  // right words turned red. The turn still happens at once, but those reds are only pending:
+  // shown «not sure», and judged again when the final of the same piece arrives. No final in time (mic stopped): they stay red, as before.
+  // recite.pend = { ks, E, p0, n: what that piece was matched against; s: its words that belonged to an earlier page; h: the red words; t: when }
+  var REC_PEND_MS = 20000;   // a piece is at most 12 s + its decoding
+  function recPendAdd(r, keys, E, p0, nOwn, skip) {
+    var h = Object.keys(r.v).filter(function (i) { return r.v[i] === 0 && +i < nOwn; }).map(function (i) { return keys[i]; });
+    recite.pend = h.length ? { ks: keys, E: E, p0: p0, n: nOwn, s: skip, h: h, t: Date.now() } : null;
+  }
+  function recPendLive() { return recite.pend && Date.now() - recite.pend.t < REC_PEND_MS ? recite.pend : null; }
+  // what the screen shows: a pending red as «not sure». Not for a programme piece: its station counts straight from recite.disp.
+  function recPendView(d) {
+    var P = recPendLive(); if (!P || (hifz.test && hifz.test.hz)) return d;
+    var o = Object.assign({}, d); P.h.forEach(function (x) { if (o[x] === 0) o[x] = 2; }); return o;
+  }
+  function recPendSettle(hw) {
+    var P = recPendLive(); recite.pend = null; recite.pendT = null; if (!P) return;
+    var hs = hw.slice(P.s).map(rSkelP), r = rLocal(hs.slice(rDropOpening(hs, P.E, P.p0)), P.E, P.p0); if (!r) return;
+    ctcJudge(r, function (i) { return P.ks[i]; }, P.n, hzFreeJump());
+    P.h.forEach(function (x) {
+      var v = r.v[P.ks.indexOf(x)]; if (recite.V[x] !== 0 || (v !== 1 && v !== 2)) return;
+      recite.V[x] = v; (recite.pendT = recite.pendT || {})[x.split(":").slice(0, 2).join(":")] = 1;
+    });
+  }
   function reciteHear(text, fin) {
     // NvAsr flushes the piece open when the mic stopped as one last final (just after state:stopped): judge it once
     var tail = fin && !recite.on && recite.stopAt && Date.now() - recite.stopAt < tailMs(); if (tail) recite.stopAt = 0;
@@ -3258,9 +3303,11 @@
     if (look) rWords(look).forEach(function (w, i) { keys.push(look + ":" + i); E.push(rSkelP(w)); });
     var p0 = keys.indexOf(recite.ptr); if (p0 < 0) { var nk = rNext(); p0 = nk ? keys.indexOf(nk + ":0") : 0; }
     var hw = norm(text).split(" ").filter(Boolean); recite.heard = hw.length;
+    if (fin && recite.pend) recPendSettle(hw);
+    var skip0 = recite.skip || 0;
     if (recite.skip) { hw = hw.slice(recite.skip); if (fin) recite.skip = recite.heard = 0; } else if (fin) recite.heard = 0;
     var hs = hw.map(rSkelP), hr = hs.slice(rDropOpening(hs, E, p0)), r = hr.length ? rNoAhead(rLocal(hr, E, p0), hifz.test ? hzFirstHidden(keys, nOwn) : -1, hzFreeJump()) : null, disp = {}, revealed = [];   // 5.54 A1-a, A5+A13
-    if (fin) ctcJudge(r, function (i) { return keys[i]; }, nOwn);   // 5.54 A3-b: also judge the piece's trailing ayah-final word (own page only)
+    if (fin) ctcJudge(r, function (i) { return keys[i]; }, nOwn, hzFreeJump());   // 5.54 A3-b: also judge the piece's trailing ayah-final word (own page only)
     Object.keys(recite.V).forEach(function (x) { disp[x] = recite.V[x]; });
     // 5.53 A3-a: a word already shown green stays green: a partial's greens (not its last word, which may be cut mid-word)
     // are held until the piece is committed, and committed greens (recite.V) are kept too; a later re-judge or the final
@@ -3275,7 +3322,7 @@
     keepGreen(disp);
     hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     if (r) { var last = keys[r.b - 1].split(":"); recite.k = last[0] + ":" + last[1]; recite.pos = +last[2] + 1; }
-    var skFresh = (recite.disp = disp, hzSkips(disp, keys, fin)), errFired = false;
+    var skFresh = (recite.disp = recPendView(disp), hzSkips(disp, keys, fin)), errFired = false;
     if (fin) reciteCommit(disp, r, keys);
     if (fin && skFresh >= 5 && hifz.on && !errFired) skipAlert();   // Android vibrate() replaces a running pattern: not both in one step
     function reciteCommit(disp, r, keys) {
@@ -3286,8 +3333,9 @@
       // only the ayat this piece judged are (re)marked and alerted: re-marking every ayah of the session on each piece
       // read and wrote the whole q.hifzAyat again and again, slower the longer the session (5.11 G7)
       var touched = null, marks = {}, wrongN = {};
-      if (load("errAlert", true) && hzErrRun(disp, keys)) { errFired = true; errAlert(); }   // 5.36 #28
+      if (load("errAlert", true) && hzErrRun(recPendView(disp), keys)) { errFired = true; errAlert(); }   // 5.36 #28
       if (r) { touched = {}; Object.keys(r.v).forEach(function (i) { var pk = keys[i].split(":"); touched[pk[0] + ":" + pk[1]] = 1; }); }
+      if (touched && recite.pendT) Object.assign(touched, recite.pendT); recite.pendT = null;
       Object.keys(disp).forEach(function (x) { var sa = x.split(":"), k = sa[0] + ":" + sa[1]; (by[k] = by[k] || []).push([+sa[2], disp[x]]); });
       Object.keys(by).forEach(function (k) {
         if (!((k + ":" + (rWords(k).length - 1)) in disp) || !hzInTest(k)) return;
@@ -3314,7 +3362,8 @@
       // can be cut in the middle, and the rest of this piece is skipped there)
       Object.keys(r.v).forEach(function (i) { if (+i < nOwn || r.v[i] === 1) disp[keys[i]] = r.v[i]; });
       keepGreen(disp);
-      fin = true; recite.disp = disp; reciteCommit(disp, r, keys); recite.skip = recite.heard; recite.cmt = true;
+      recPendAdd(r, keys, E, p0, nOwn, skip0);
+      fin = true; recite.disp = recPendView(disp); reciteCommit(disp, r, keys); recite.skip = recite.heard; recite.cmt = true;
       hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     }
     // 5.16 U4: the last word of a place heard right while the piece goes on: the place is done now (no wait for the
@@ -3323,7 +3372,8 @@
     if (!fin && r && T4 && T4.end && !T4.fin && T4.pc && T4.pc.length && disp[T4.end + ":" + (rWords(T4.end).length - 1)] === 1) {
       Object.keys(r.v).forEach(function (i) { disp[keys[i]] = r.v[i]; });
       keepGreen(disp);
-      fin = true; recite.disp = disp; reciteCommit(disp, r, keys); recite.skip = recite.heard; recite.cmt = true;
+      recPendAdd(r, keys, E, p0, keys.length, skip0);
+      fin = true; recite.disp = recPendView(disp); reciteCommit(disp, r, keys); recite.skip = recite.heard; recite.cmt = true;
       hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     }
     hifz.paint(); hifzBar(); reciteCap();
@@ -6802,7 +6852,7 @@
     if (fin) htv.skip = 0;
     var r = sk >= hw.length ? null : rNoAhead(rLocal(hw.slice(sk).map(rSkelP), htv.sk, htv.ptr), htvFirstHidden(), htv.free), disp = {};   // 5.54 A5+A13
     if (hn) hzGlowArm();
-    if (fin && !sk) ctcJudge(r, function (i) { return htv.keys[i]; });
+    if (fin && !sk) ctcJudge(r, function (i) { return htv.keys[i]; }, null, htv.free);
     // the last word heard right while the piece is still going on: this part is done now, not at the pause (5.11 #12/#16)
     // 5.55: a partial can drop words the final has; when this part ends the whole test, a partial holding any red waits for the final
     var endNow = !fin && r && r.v[n - 1] === 1 && !((!htv.more || htv.ends()) && Object.keys(r.v).some(function (i) { return r.v[i] === 0; }));

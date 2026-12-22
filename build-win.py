@@ -68,7 +68,10 @@ def zip_dir(zip_path, root, subdirs, stored=True):
                     p = os.path.join(d, n)
                     z.write(p, os.path.relpath(p, root).replace(os.sep, "/"))
 
+DIAG = os.environ.get("DIAG") == "1"   # the owner's diagnostic log (android/src-diag): his own test builds only
+
 def main():
+    if DIAG and (PLAY or not os.environ.get("APK_SUFFIX")): sys.exit("DIAG=1 is for a test build: never with PLAY=1, always with APK_SUFFIX")
     ajar = android_jar()
     print("android.jar:", ajar)
     shutil.rmtree(OUT, ignore_errors=True)
@@ -104,6 +107,12 @@ def main():
             f.write("window.NO_HARMAIN = %s;\nwindow.NO_BOOKS = %s;\nwindow.NO_ADHAN_AUDIO = %s;\nwindow.NO_MAJLIS = %s;\n" % (
                 "true" if "harmain" not in keep else "false", json.dumps(drop_books), "true" if no_adhan else "false", "true" if "majlis" not in keep else "false"))
 
+    if DIAG:
+        shutil.copy(os.path.join(HERE, "android", "src-diag", "diag.js"), os.path.join(W, "diag.js"))
+        ix = os.path.join(W, "index.html"); h = open(ix, encoding="utf-8", newline="").read(); tag = '<script src="app.js"></script>'
+        if h.count(tag) != 1: sys.exit("DIAG: app.js script tag not found in index.html")
+        with open(ix, "w", encoding="utf-8", newline="") as f: f.write(h.replace(tag, tag + '<script src="diag.js"></script>'))
+
     # Page images are not in the APK: one zip per edition for the release the app downloads from (EdStore.java).
     ZD = os.path.join(OUT, "editions-zips"); os.makedirs(ZD)
     for ed in ("kfgqpc", "kfold", "shamarly", "harmain"):
@@ -112,7 +121,7 @@ def main():
         if not have:
             print("WARNING: no page images for " + ed + " under web/ - no " + ed + ".zip is made in this build")
             continue
-        zip_dir(os.path.join(ZD, ed + ".zip"), W, have)
+        if not DIAG: zip_dir(os.path.join(ZD, ed + ".zip"), W, have)   # the owner's test build uploads no editions
         for s in have: shutil.rmtree(os.path.join(W, s))
     if os.path.isdir(os.path.join(W, "thmnotes")):
         zip_dir(os.path.join(ZD, "thmnotes.zip"), W, ["thmnotes"]); shutil.rmtree(os.path.join(W, "thmnotes"))
@@ -147,7 +156,7 @@ def main():
     with open(os.path.join(gd, "DonateKey.java"), "w") as f:
         f.write('package com.quran.karim;\nfinal class DonateKey { static final String KEY = %s, URL = %s; }\n' % (json.dumps(key), json.dumps(url)))
     libs = sorted(glob.glob(os.path.join(HERE, "android", "libs", "*.jar"))) + (play_jars() if PLAY else [])
-    tops = [os.path.join(HERE, "android", "src"), os.path.join(OUT, "gen")] + ([os.path.join(HERE, "android", "src-play")] if PLAY else [])
+    tops = [os.path.join(HERE, "android", "src"), os.path.join(OUT, "gen")] + ([os.path.join(HERE, "android", "src-play")] if PLAY else []) + ([os.path.join(HERE, "android", "src-diag")] if DIAG else [])
     srcs = [os.path.join(d, n) for top in tops
             for d, _, ns in os.walk(top) for n in ns if n.endswith(".java")]
     argfile = os.path.join(OUT, "sources.txt")

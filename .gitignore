@@ -40,3 +40,8 @@ tools/qa/phone*/phone*-results.json
 plans/hifz-phone-review/
 tools/qa/phone545/review-*.json
 tools/qa/phone545/review-*.log
+
+# the owner's diagnostic log and voice (tools/qa/diag_pull.py)
+plans/owner-diag/
+plans/phone554/audio/
+plans/phone555/audio/

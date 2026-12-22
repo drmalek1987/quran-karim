@@ -1,0 +1,10 @@
+const fs=require('fs'),S=process.argv[2],app=fs.readFileSync(process.argv[3],'utf8');
+const grab=n=>{const i=app.indexOf('function '+n+'(');let d=0;for(let k=app.indexOf('{',i);k<app.length;k++){if(app[k]==='{')d++;else if(app[k]==='}'&&--d===0)return app.slice(i,k+1);}};const line=re=>(app.match(re)||[''])[0];
+const F=new Function([line(/^\s*var R_PAIRS = .*$/m),line(/^\s*var R_PS = .*$/m),line(/^\s*var R_SAD = .*$/m),...['norm','rSkel','rSkelP','rPN','rSim0','rSim','rSame','rLocal'].filter(n=>app.includes('function '+n+'(')).map(grab)].join(';\n')+';return {norm,rSkelP:typeof rSkelP==="function"?rSkelP:rSkel,rLocal}')();
+const Q=new Function('window',fs.readFileSync('D:/Quran App/quran-karim/web/quran-data.js','utf8')+';return typeof QURAN!=="undefined"?QURAN:window.QURAN')({});
+const esc=x=>JSON.stringify(x).replace(/[\u007f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));let tw=0,tr=0;
+for(const r of JSON.parse(fs.readFileSync(S+'/db/out/rows-s.json'))){const [s,a]=r.id.slice(1).split('_').map(Number),K=[],E=[];for(const x of [a-1,a,a+1]){const t=Q.t[s-1][x-1];if(t)t.split(/\s+/).filter(w=>F.norm(w)).forEach((w,i)=>{K.push([s+':'+x+':'+i,w]);E.push(F.rSkelP(w));});}
+ const V={};let p=0;r.piece_texts.forEach((t,pi)=>{const v=F.rLocal(F.norm(t).split(' ').filter(Boolean).map(F.rSkelP),E,p);if(!v)return;p=v.b;for(const i in v.v)if(V[i]===undefined||V[i][0]!==1)V[i]=[v.v[i],pi,+i===v.a,+i===v.b-1];});
+ const red=[];K.forEach((k,i)=>{if(!V[i])red.push(k.concat('NOT JUDGED'));else if(V[i][0]!==1)red.push(k.concat(V[i][0]===0?'RED':'yellow','piece '+V[i][1]+'/'+(r.piece_texts.length-1),V[i][2]?'first of piece':V[i][3]?'last of piece':'inside'));});tw+=K.length;tr+=red.length;
+ console.log(r.id,'words',K.length,'plen',r.plen.map(x=>x.toFixed(1)).join('/'),'bad',red.length);red.forEach(x=>console.log('   ',x[0],esc(x[1]),x.slice(2).join(' | '),x[3]?esc(r.piece_texts[+x[3].slice(6).split('/')[0]].slice(0,170)):''));}
+console.log('TOTAL words',tw,'not green',tr);

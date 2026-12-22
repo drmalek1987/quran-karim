@@ -144,6 +144,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(recite, "ReciteBridge");
         nv = new NvAsr(this, web);
         web.addJavascriptInterface(nv, "NvBridge");
+        // owner's diagnostic log: the class exists only in DIAG=1 builds (android/src-diag), like PlayUpdate in the Play build
+        try { Class.forName("com.quran.karim.Diag").getDeclaredMethod("attach", android.app.Activity.class, WebView.class).invoke(null, this, web); } catch (Throwable t) { /* not in this build */ }
         // Android 15+ draws apps edge to edge: keep the page clear of the status bar, the navigation bar and a camera cutout.
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xff122540);

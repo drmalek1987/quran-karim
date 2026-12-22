@@ -178,7 +178,7 @@ def main():
     SP = {}; OLD = os.environ['OLD_APPJS']
     for var in VAR:
         of = os.path.join(tmp, 'o_%s.json' % var)
-        cmd = ['node', os.path.join(H, 'rlocal_spans_prefix.js'), OLD, jf, of, 'app'] if var == 'old' else ['node', os.path.join(H, 'rlocal_spans_a1e.js'), APPJS, jf, of]
+        cmd = ['node', os.path.join(H, 'rlocal_spans_prefix.js'), OLD, jf, of, 'app'] if var == 'old' and 'function rSkelP(' not in open(OLD, encoding='utf8').read() else ['node', os.path.join(H, 'rlocal_spans_a1e.js'), OLD if var == 'old' else APPJS, jf, of]   # an OLD from 5.55 on has the tags too
         subprocess.run(cmd, check=True); SP[var] = json.load(open(of, encoding='utf8'))
     tasks = collections.OrderedDict()
     for ji, m in enumerate(meta): tasks.setdefault(m['row']['id'], []).append((ji, m['idxs'], m['over'], {v: SP[v][ji] for v in VAR}))

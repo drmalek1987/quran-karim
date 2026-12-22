@@ -129,6 +129,13 @@ class NvAsr {
     private volatile Ctc ctc;
     private float[][] lastLp;
 
+    /** The owner's diagnostic log (android/src-diag, DIAG=1 builds only); null in every other build. */
+    interface Tap {
+        void piece(int seq, float[] y, String text, double dropS, double keepS, int tm, boolean flush);
+        void ctc(int seq, String words, String answer);
+    }
+    static volatile Tap tap;
+
     NvAsr(Activity a, WebView w) { act = a; web = w; dir = new File(new File(a.getFilesDir(), "ed"), "asr"); }
 
     private void tell(String text, String kind) { tell(text, kind, ""); }
@@ -336,7 +343,9 @@ class NvAsr {
                 if (Float.isNaN(best)) best = c.score(g, w, -1);
                 sb.append(Math.round(Math.max(0f, best - c.score(g, w, i)) * 100) / 100f);
             }
-            return sb.append("]").toString();
+            String res = sb.append("]").toString();
+            Tap tp = tap; if (tp != null) tp.ctc(seq, wordsJson, res);
+            return res;
         } catch (Exception e) { return ""; }
     }
 
@@ -613,6 +622,7 @@ class NvAsr {
                 // 5.55 أ1-ب: a final whose text was trimmed at a forced cut does not match its audio, so it is never kept as a training clip (donate2 -> "gone")
                 int n = addFinal(keepS != NOCUT || dropS > 0 || tm != 0 ? null : y, gr);
                 before += "window.nvSeq=" + n + ";";
+                Tap tp = tap; if (tp != null) tp.piece(n, y, t, dropS, keepS, tm, flush);
             }
             if (live(g, flush) && t.length() > 0) tell(t, kind, before);
         } catch (Throwable e) {

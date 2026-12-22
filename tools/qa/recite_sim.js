@@ -265,6 +265,58 @@ async function run(b) {
     await ev(() => { window.hzFromSet(false); localStorage.removeItem('q.hifzFlip'); });
     out.O = { n: w13.length, iy, o1: { swap: v1['2:13:' + iy], red: cnt(v1, '2:13', 0), yellow: cnt(v1, '2:13', 2), green: cnt(v1, '2:13', 1) }, o2: { first: v2['2:21:0'], red: cnt(v2, '2:21', 0), yellow: cnt(v2, '2:21', 2) }, o3 };
   }
+  // P) 5.56: 2:245 وَيَبْصُۜطُ is read (and written by the model) with س: right, not a ص/س swap; a real swap in the same ayah stays red
+  {
+    const w = await ev(() => window.QURAN.t[1][244].split(' ').filter(w => /[ء-يٱ]/.test(w))), i = w.findIndex(x => x.includes('\u06DC'));
+    const s1 = w.slice(); s1[i] = 'ويبسط'; const s2 = s1.slice(), j = w.findIndex(x => x.replace(/[^\u0621-\u064A]/g, '') === 'يقرض'); s2[j] = 'يقرد';
+    const one = async s => { await startTest(null, 2, 245); await say(s.join(' '), 'final'); await wait(300); const v = await ev(() => Object.assign({}, window.__rec.V)); await stopTest(); await wait(300); return Object.keys(v).filter(k => k.startsWith('2:245:') && v[k] !== 1).map(k => k.split(':')[2] + '=' + v[k]).join(); };
+    // «أو» has no letters left in rSkel: heard as «أو» it is right already on a partial (before the CTC check); heard as «أي» it is not
+    const wa = await ev(() => window.QURAN.t[1][195].split(' ').filter(w => /[ء-يٱ]/.test(w))), ia = wa.findIndex(x => x.replace(/[^\u0621-\u064A]/g, '') === 'أو');
+    const aw = async (h, kind) => { const s = wa.slice(0, ia + 4); s[ia] = h; await startTest(null, 2, 196); await say(s.join(' '), kind); await wait(300); const v = await ev(k => window.__rec.disp && window.__rec.disp[k], '2:196:' + ia); await stopTest(); await wait(300); return v; };
+    out.P = { i, j, right: await one(s1), swap: await one(s2), ia, aw: await aw('أو', 'partial'), ay: await aw('أي', 'final') };
+  }
+  // Q) 5.56: the page turns on a PARTIAL that misheard one word: pending («not sure»), then the final of the same piece decides:
+  // right -> right and the ayah is marked right; still wrong -> red; no final (mic stopped) -> red
+  {
+    const f = await facts(whole), own = f.it.map((x, i) => [x, f.w[i]]), all = own.flatMap(([, w]) => w), [s1, a1] = own[1][0], bi = own[0][1].length + 2, key = s1 + ':' + a1 + ':2';
+    const st = () => ev(k => { const p = k.split(':'), H = JSON.parse(localStorage.getItem('q.hifzAyat') || '{}')[p[0] + ':' + p[1]] || {}; return { hash: location.hash, V: window.__rec.V[k], shown: window.__rec.disp && window.__rec.disp[k], ok: H.ok, bad: window.__rec.wrong.length }; }, key);
+    const one = async (last) => {
+      await startTest(whole); await say('', 'state:listening'); const bad = all.slice(); bad[bi] = 'زززز';
+      await say(bad.join(' '), 'partial'); await wait(100); const at = await st(); await wait(900); const turned = await ev(() => location.hash);
+      if (last === 'right') await say(all.join(' '), 'final'); else if (last === 'wrong') await say(bad.join(' '), 'final'); else await say('', 'state:stopped');
+      await wait(300); const end = await st(); await stopTest(); await wait(300); return { at, turned, end };
+    };
+    out.Q = { want: '#/p/' + (whole + 1), right: await one('right'), wrong: await one('wrong'), none: await one('none') };
+    // the test ENDS on that partial («قلب تلقائي» off): the saved score, the ayah mark (b = its wrong words) and lastTest wait for the final (3 s at most)
+    const done = async last => {
+      await ev(() => { localStorage.setItem('q.hifzFlip', 'false'); localStorage.removeItem('q.lastTest'); localStorage.removeItem('q.hifzAyat'); }); await startTest(whole); await say('', 'state:listening'); const bad = all.slice(); bad[bi] = 'زززز';
+      await say(bad.join(' '), 'partial'); await wait(700); const early = await ev(() => localStorage.getItem('q.lastTest')), t0 = Date.now();
+      if (last) await say((last === 'right' ? all : bad).join(' '), 'final');
+      let lt = null; for (let n = 0; n < 60 && !lt; n++) { await wait(100); lt = await ev(() => localStorage.getItem('q.lastTest')); }
+      const r = await ev(k => (JSON.parse(localStorage.getItem('q.hifzAyat') || '{}'))[k] || {}, s1 + ':' + a1); lt = JSON.parse(lt || '{}');
+      await ev(() => { document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); localStorage.removeItem('q.hifzFlip'); }); await wait(300);
+      return { early: !!early, ms: Date.now() - t0, sc: lt.sc, bad: lt.bad, miss: (lt.miss || []).length, ok: r.ok, b: r.b };
+    };
+    out.Q.doneRight = await done('right'); out.Q.doneWrong = await done('wrong'); out.Q.doneNone = await done(null);
+  }
+  // R) 5.56 (owner's decision): a pair swap (أحسرتم for أحصرتم, 2:196) that CTC reads right (mocked margin -5) is «not sure» (2) only in a review
+  // (hifz.test.rw = 1); a strict test keeps it red; and a review keeps it red when CTC does not read the word (margin 5)
+  {
+    const w = await ev(() => window.QURAN.t[1][195].split(' ').filter(w => /[ء-يٱ]/.test(w))), i = w.findIndex(x => x.includes('صِر')), s = w.slice(0, i + 6); s[i] = 'أحسرتم';
+    await ev(() => { window.nvSeq = 0; window.NvBridge = { ready: () => true, start() {}, stop() {}, setPace() {}, mics: () => '[]', vocab: () => JSON.stringify(['\u2581قل', 'هُو', '\u2581', 'ـ']), ctc: () => '[]', ctcSetup: () => true,
+      ctcM(seq, u) { return JSON.stringify(JSON.parse(u).map((x, j) => j === window.__rI ? window.__rM : -5)); } }; });
+    // hz: a majlis piece on the page ('rev' = the majlis review, anything else = strict), set only while the piece is judged
+    const run = async (a, words, at, m, rw, hz) => {
+      await startTest(null, 2, a); await ev(([rw, hz, m, at]) => { const T = window.QA_hifz.test; T.rw = rw; if (hz) T.hz = { k: hz }; window.__rM = m; window.__rI = at; window.nvSeq++; }, [rw, hz, m, at]);
+      await say(words.join(' '), 'final'); await ev(() => { delete window.QA_hifz.test.hz; }); await wait(200);
+      const v = await ev(k => window.__rec.V[k], '2:' + a + ':' + at); await stopTest(); await wait(200); return v; };
+    // the prefix swap: تعلمون heard for يعلمون (2:13); yellow (2) everywhere, also in a review
+    const w13 = await ev(() => window.QURAN.t[1][12].split(' ').filter(w => /[ء-يٱ]/.test(w))), iy = w13.findIndex(x => x.replace(/[^\u0621-\u064A]/g, '') === 'يعلمون'), s13 = w13.slice(); s13[iy] = 'تعلمون';
+    await run(196, s, i, -5, 1);   // warm-up: scenario Q ends with the mic stopped by the engine, so the first start here may only reset it
+    out.R = { i, strict: await run(196, s, i, -5, 0), review: await run(196, s, i, -5, 1), reviewNo: await run(196, s, i, 5, 1), majlisRev: await run(196, s, i, -5, 0, 'rev'), majlis: await run(196, s, i, -5, 0, 'day'),
+      iy, pStrict: await run(13, s13, iy, -5, 0), pReview: await run(13, s13, iy, -5, 1), pReviewNo: await run(13, s13, iy, 5, 1) };
+    await ev(() => { delete window.NvBridge; });
+  }
   // H) decode time reaches the stats
   await ev(() => { window.nvMs = 420; window.nvLen = 3000; window.onRecite('بسم الله', 'partial'); });
   out.H = await ev(() => { const S = JSON.parse(localStorage.getItem('q.asrStats') || '{}'), d = Object.values(S).pop() || {}; return [d.dms, d.dn, d.dlen]; });
