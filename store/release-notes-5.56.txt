@@ -1,0 +1,16 @@
+<ar>
+الخريطة صادقة:
+• لون كل ربع في خريطة الحفظ من كلماته التي سمّعتَها أنت، لا من لون سورته.
+• درجة الربع ونسبة الخريطة بالكلمات، ومع كل لون سببه: «لماذا هذا اللون؟»
+• علاماتك القديمة محفوظة، ويمكنك التأكّد منها متى شئت.
+• كلمات صحيحة لم تعد تظهر حمراء عند آخر الصفحة، ومنها «أو».
+• بداية التسميع لا تضيع بعد جلسة انقطعت.
+</ar>
+<en-US>
+An honest memorisation map:
+• Each quarter is coloured by the words you recited, not by its surah.
+• Quarter scores and the map percentage now count words, and "Why this colour?" explains each one.
+• Your old marks are kept, and you can check them any time.
+• Correct words no longer turn red at the end of a page.
+• The start of a recitation is no longer lost after an interrupted session.
+</en-US>
