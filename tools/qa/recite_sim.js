@@ -298,6 +298,7 @@ async function run(b) {
       return { early: !!early, ms: Date.now() - t0, sc: lt.sc, bad: lt.bad, miss: (lt.miss || []).length, ok: r.ok, b: r.b };
     };
     out.Q.doneRight = await done('right'); out.Q.doneWrong = await done('wrong'); out.Q.doneNone = await done(null);
+    // «right» comes straight after «doneNone» on purpose: a test that ended without its final must not swallow the first piece of the next one (recite.skip)
     out.Q.right = await one('right'); out.Q.wrong = await one('wrong'); out.Q.none = await one('none');   // «none» last: the engine stops the mic there, and the next start only puts the button right
   }
   // R) 5.56 (owner's decision): a pair swap (أحسرتم for أحصرتم, 2:196) that CTC reads right (mocked margin -5) is «not sure» (2) only in a review

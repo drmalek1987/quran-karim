@@ -6,6 +6,7 @@ Found with Dayban's recitation at 2X (dayb.py + judge.js) and an on-device diagn
 | 1 | A ص printed with the small seen (2:245, 7:69, 52:37) is read with س; the model writes س and the pair rule ص/س made it red, with no CTC rescue | `R_SAD` tag in rSkelP / rSim. The skeletons of the other 77,426 words are unchanged. 88:22 has no such mark and stays ص only |
 | 2 | «أو» (280 of 297 such words): rSkel leaves no letters, so it never matched and only the CTC check on a final saved it | the whole word is compared when the skeleton is empty |
 | 3 | A page, place or test that ends on a partial committed its reds before the CTC check | they are pending until the final of the same piece (recPendAdd / View / Settle, 20 s); hifzTestDone waits for it, 3 s at most. No final = red, as before |
+| 3b | A session that ended without its final left `recite.skip` set (also in 5.54 / 5.55): the first piece of the next session was ignored | reset when the mic starts (reciteToggle) |
 | 4 | The model runs two words together or drops a short one in fast reading | training, not judging rules |
 
 Dayban 2X, 1,544 right words, before CTC: 36 not green -> 33 (fix 1) -> 23 (fixes 1 + 2).

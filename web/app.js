@@ -3493,6 +3493,9 @@
     if (recite.on) { recite.on = false; recite.base = null; recite.stopAt = Date.now(); Mic.stop(); hifzBar(); reciteCap(); return; }
     if (!window.ReciteBridge) return toast("التسميع بالصوت يعمل في تطبيق الهاتف فقط");
     if (!micGate(reciteToggle)) return;
+    // a new mic session has no open piece: what the last one left when it ended without its final (words to skip, pending reds) would swallow
+    // the first piece of this one
+    recite.skip = recite.heard = 0; recite.cmt = false; recite.pend = null;
     recite.on = true; recite.k = null; recite.pos = 0; recite.base = null; hifzPageTop(); Mic.start(); hifzBar(); reciteCap();
     if (hifz.on && /^#\/p\//.test(location.hash) && !document.body.classList.contains("fs")) hifzFsLater(3000);   // Sprint 2 #26: the mic starts, full screen again after 3 s
   }
