@@ -5,10 +5,12 @@ js = "const fs=require('fs');const Q=new Function('window',fs.readFileSync(proce
 T = json.loads(subprocess.run(["node", "-e", js, os.path.join(ROOT, "web", "quran-data.js")], capture_output=True, check=True).stdout)
 word = lambda k: T[int(k.split(":")[0]) - 1][int(k.split(":")[1]) - 1].split()[int(k.split(":")[2])]
 rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]; skip = int(sys.argv[2]) if len(sys.argv) > 2 else 0
-ses, piece, ctc, last, judged, end, ev, ans, n = 0, {}, {}, {}, set(), {}, [], {}, 0
+test, ses, piece, ctc, last, judged, end, ev, ans, n = False, 0, {}, {}, {}, set(), {}, [], {}, 0
 for r in rows:
     if r["k"] == "open": ses += 1; piece, ctc = {}, {}; continue
     if ses <= skip: continue
+    if r["k"] == "test": test = r["at"] == "start"      # a run of page_turn.js: Dayban, not the reader
+    if test: continue
     if r["k"] == "piece": piece[r["seq"]] = r
     elif r["k"] == "ctc": ctc[r["seq"]] = r
     elif r["k"] == "answer" and isinstance(r["keys"], list):

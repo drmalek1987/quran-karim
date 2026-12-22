@@ -45,3 +45,6 @@ tools/qa/phone545/review-*.log
 plans/owner-diag/
 plans/phone554/audio/
 plans/phone555/audio/
+# phone sessions: settings snapshots and texts
+plans/phone554/
+plans/phone555/
