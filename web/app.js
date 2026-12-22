@@ -3327,6 +3327,8 @@
     if (fin && skFresh >= 5 && hifz.on && !errFired) skipAlert();   // Android vibrate() replaces a running pattern: not both in one step
     function reciteCommit(disp, r, keys) {
       keepGreen(disp); recite.V = disp; recite.held = {}; recite.base = null;
+      // a judged word is not a skipped one: a partial lists its reds as skipped (hzSkips), and hzFlush would count such a word twice
+      Object.keys(disp).forEach(function (x) { if (recite.skp) delete recite.skp[x]; });
       if (r) recite.ptr = r.b < keys.length ? keys[r.b] : null;
       // the score: every judged word of the ayat that are done
       var by = {}; recite.ok = recite.words = 0; recite.wrong = [];

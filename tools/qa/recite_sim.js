@@ -286,7 +286,7 @@ async function run(b) {
       if (last === 'right') await say(all.join(' '), 'final'); else if (last === 'wrong') await say(bad.join(' '), 'final'); else await say('', 'state:stopped');
       await wait(300); const end = await st(); await stopTest(); await wait(300); return { at, turned, end };
     };
-    out.Q = { want: '#/p/' + (whole + 1), right: await one('right'), wrong: await one('wrong'), none: await one('none') };
+    out.Q = { want: '#/p/' + (whole + 1) };
     // the test ENDS on that partial («قلب تلقائي» off): the saved score, the ayah mark (b = its wrong words) and lastTest wait for the final (3 s at most)
     const done = async last => {
       await ev(() => { localStorage.setItem('q.hifzFlip', 'false'); localStorage.removeItem('q.lastTest'); localStorage.removeItem('q.hifzAyat'); }); await startTest(whole); await say('', 'state:listening'); const bad = all.slice(); bad[bi] = 'زززز';
@@ -298,6 +298,7 @@ async function run(b) {
       return { early: !!early, ms: Date.now() - t0, sc: lt.sc, bad: lt.bad, miss: (lt.miss || []).length, ok: r.ok, b: r.b };
     };
     out.Q.doneRight = await done('right'); out.Q.doneWrong = await done('wrong'); out.Q.doneNone = await done(null);
+    out.Q.right = await one('right'); out.Q.wrong = await one('wrong'); out.Q.none = await one('none');   // «none» last: the engine stops the mic there, and the next start only puts the button right
   }
   // R) 5.56 (owner's decision): a pair swap (أحسرتم for أحصرتم, 2:196) that CTC reads right (mocked margin -5) is «not sure» (2) only in a review
   // (hifz.test.rw = 1); a strict test keeps it red; and a review keeps it red when CTC does not read the word (margin 5)
