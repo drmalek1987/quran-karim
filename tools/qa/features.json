@@ -1317,20 +1317,40 @@
      "hzAvg",
      "hzSetMemo",
      "hzSetRev",
-     "hzNav"
+     "hzNav",
+     "hzUnitWords",
+     "hzHeard",
+     "hifzPageColors",
+     "hzWordTable",
+     "hzOldMark",
+     "hzOldMarked",
+     "hzMarkStores",
+     "hzUnitWhy",
+     "showHifzOld",
+     "hzShowRows",
+     "hzRow",
+     "hzOldNote",
+     "hzBindOldNote",
+     "hzAyatEntry",
+     "hzTally",
+     "hzBadWords"
     ],
     "keys": [
-     "q.hzSched"
+     "q.hzSched",
+     "q.hzWordMap",
+     "q.hifzAyat"
     ],
     "java": [],
     "css": [
-     ".hm-tip"
+     ".hm-tip",
+     ".hz-old"
     ]
    },
    "ui_groups": [
     "مزايا نسخة 3.8",
     "نسخة 5.30 S4",
-    "نسخة 5.26 (A)"
+    "نسخة 5.26 (A)",
+    "نسخة 5.56"
    ],
    "phone": [],
    "risk": "high",

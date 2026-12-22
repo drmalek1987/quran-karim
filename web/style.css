@@ -1760,3 +1760,9 @@ body.has-bar .rd-mic, body.has-bar .rd-test { display: none; }
 
 /* ===== C18 (Q5): the majlis scene in the hub's first card; 224px wide = 110px tall at the symbol's 360x176 ===== */
 .hub-scn { display: block; width: 100%; max-width: 224px; height: auto; aspect-ratio: 360 / 176; margin: 0 auto; }
+
+/* 5.56: the hifz map by words: the why line and the one-time note about old marks */
+.hm-tip .hm-ty { font-size: 12px; opacity: .85; margin-top: 2px; }
+.hm-row small.hm-ty { opacity: .8; }
+.hz-old > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.hz-old .hz-ib { width: 44px; height: 44px; flex: none; }

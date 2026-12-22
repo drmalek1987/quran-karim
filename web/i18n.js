@@ -373,7 +373,7 @@
     // 5.31: units (a short surah is one unit, a long surah goes by rub') and the juz grid of the map
     "جزء #": "Juz #",
     "راجع اليوم سورة @": "Revise today: Surah @", "و# ربع/سورة أخرى": "and # more quarter/surah",
-    "كل مربع ربع، والسورة مربع وحدها في الأجزاء #–#. اضغط على المربع ليظهر اسمه، ومنه «افتح في المصحف» لتفتح آياته مظلّلة، أو «اختبرني» لتختبر نفسك فيه. اضغط في أي مكان خارج البطاقة لإغلاقها. واضغط على الجزء لترى وحداته وتختبر أي واحدة منها. «محتاجة مراجعة» إذا كان المربع مستحقًا في ورد المراجعة أو كانت آخر نتيجة له أقل من #٪.": "Each square is a quarter (rub'), and in juz #–# a surah is a square of its own. Tap a square to see its name, with «Open in the mushaf» (its ayat highlighted) or «Test me». Tap anywhere outside the card to close it. Tap a juz to see its units and test any of them. «Needs review» if the square is due in the review ward or its last score is under #%.",
+    "كل مربع ربع، والسورة مربع وحدها في الأجزاء #–#. اضغط على المربع ليظهر اسمه، ومنه «افتح في المصحف» لتفتح آياته مظلّلة، أو «اختبرني» لتختبر نفسك فيه. اضغط في أي مكان خارج البطاقة لإغلاقها. واضغط على الجزء لترى وحداته وتختبر أي واحدة منها. «محتاجة مراجعة» إذا كان المربع مستحقًا في ورد المراجعة أو كانت آخر نتيجة له أقل من #٪. ويتلون المربع بما تلوته من كلماته وحدها، ويعد محفوظا إذا تلوت #٪ منها من حفظك ونجحت في اختباره بنسبة #٪.": "Each square is a quarter (rub'), and in juz #–# a surah is a square of its own. Tap a square to see its name, with «Open in the mushaf» (its ayat highlighted) or «Test me». Tap anywhere outside the card to close it. Tap a juz to see its units and test any of them. «Needs review» if the square is due in the review ward or its last score is under #%. A square is coloured only by the words you have recited from it, and counts as memorised once #% of them are recited from memory and you pass its test at #%.",
     "افتح في المصحف": "Open in the mushaf", "معلومات": "Information", "أنهيت مراجعة اليوم ✓": "Today's review is done ✓", "# سورة": "# surahs", "لم يبدأ بعد": "Not yet",
     "سورة @ · من آية # · آخر مراجعة من # يوم · كل # يوم": "Surah @ · from ayah # · last review # days ago · every # days",
     "سورة @ · من آية # · آخر مراجعة من # يوم · كل # يوم · آخر نتيجة #٪": "Surah @ · from ayah # · last review # days ago · every # days · last score #%",
@@ -623,6 +623,9 @@
     put("أتريد أن يتابعك الشيخ كل يوم؟", "Would you like the shaykh to follow you every day?"); put("ابدأ برنامج الحفظ", "Start the memorisation programme");
     put("لقّنّي هذه الآية", "Teach me this ayah"); put("صار الموضع هنا، اضغط ✎ لتغييره", "The passage is now here; tap ✎ to change it");
     put("أكمل التلقين", "Continue talqin"); put("التلقين", "Talqin"); put("إغلاق", "Close");
+    // 5.56: the hifz map by words (the why lines and the one-time note carry numbers: both languages in app.js)
+    put("كلمات محفوظة", "Words memorised"); put("حفظتَ # كلمة", "# words memorised"); put("من # كلمة", "of # words"); put("#٪: تذكّرت # من # كلمة", "#%: remembered # of # words");
+    put("تأكّد منها الآن", "Confirm them now"); put("مربعات تنتظر التأكيد", "Squares waiting to be confirmed");
     put("مجلس الحفظ", "Memorisation session"); put("حان موعد مجلس الحفظ: ورد اليوم في انتظارك.", "It is time for the memorisation session: today's portion is waiting for you.");
   })();
   for (var c in CITY) D[c] = CITY[c];
