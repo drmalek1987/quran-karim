@@ -66,6 +66,6 @@ function makeWav() {        // the ayat one after the other, 2X
   // what the other checks need: turns, reds born on a partial, how many the final cleared, reds left
   const E = res.events || [], born = {}, last = {}; E.forEach(e => Object.entries(e.dv || {}).forEach(([k, v]) => { if (v === 0 && !(k in born)) born[k] = e.k; last[k] = v; }));
   const reds = Object.keys(born), part = reds.filter(k => born[k] === 'partial');
-  res.sum = { turns: E.filter(e => e.k === 'hash').map(e => e.h), judged: Object.keys(last).length, redOnPartial: part.length, clearedByFinal: part.filter(k => last[k] !== 0).length, redLeft: Object.keys(last).filter(k => last[k] === 0), yellowLeft: Object.keys(last).filter(k => last[k] === 2) };
+  res.sum = { turns: E.map(e => e.h).filter((h, i, H) => h && i && h !== H[i - 1]), judged: Object.keys(last).length, redOnPartial: part.length, clearedByFinal: part.filter(k => last[k] !== 0).length, redLeft: Object.keys(last).filter(k => last[k] === 0), yellowLeft: Object.keys(last).filter(k => last[k] === 2) };
   fs.writeFileSync(path.join(OUT, 'turn-' + TAG + '.json'), JSON.stringify(res, null, 1)); console.log(JSON.stringify(Object.assign({ lsDiffs: res.lsDiffs, place: [res.hash0, res.hashEnd] }, res.sum)));
 })().catch(e => { console.error(String(e)); process.exit(1); });
