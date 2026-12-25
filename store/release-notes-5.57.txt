@@ -1,0 +1,18 @@
+<ar>
+لا يضيع شيء من تسميعك:
+• يعود الاختبار المقطوع إلى آخر كلمة قرأتها، حتى بعد مكالمة أو إغلاق مفاجئ.
+• زر الإغلاق ✕ يسألك: «أكمل لاحقًا» أم «أنهِ الآن»؟
+• تنبيه إلى الآيات التي لم تقرأها، والنتيجة تبيّن ما تخطّيته وما ذُكّرت به.
+• نسخ احتياطي تلقائي لحفظك مع نسخ هاتفك الاحتياطي.
+• نسبة الإتقان تختارها أنت من صفحة المراجعة.
+• ظهور أسرع للحكم على الكلمات.
+</ar>
+<en-US>
+Nothing you recite is lost:
+• An interrupted test resumes at the last word you read, even after a call or a sudden close.
+• The ✕ button now asks: continue later, or finish now?
+• You are told about verses you have not read, and the result shows skipped and prompted words.
+• Your memorisation is backed up automatically with your phone's own backup.
+• Choose your own mastery level on the review page.
+• Words are judged faster.
+</en-US>
