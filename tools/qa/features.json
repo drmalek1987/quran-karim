@@ -1262,11 +1262,13 @@
      "hzSplit",
      "hzParts",
      "hzPlace",
-     "hzPlaceBuzz"
+     "hzPlaceBuzz",
+     "hzPartsAdd"
     ],
     "keys": [
      "q.hifzScores",
-     "q.lastTest"
+     "q.lastTest",
+     "q.hifzTest"
     ],
     "java": [],
     "css": []
@@ -1276,7 +1278,8 @@
     "نسخة 5.13 (باتش 2)",
     "نسخة 5.15 (Sprint A)",
     "نسخة 5.26 (A)",
-    "نسخة 5.53 (A11)"
+    "نسخة 5.53 (A11)",
+    "نسخة 5.57"
    ],
    "phone": [],
    "risk": "high",
@@ -1382,12 +1385,15 @@
      "hzAgeText",
      "hzEveryText",
      "ltLastLine",
-     "hzUnitInfo"
+     "hzUnitInfo",
+     "hzLeft",
+     "hzKeptLine"
     ],
     "keys": [
      "q.hzRev",
      "q.hzWardWay",
      "q.hzDaily",
+     "q.hzPass",
      "q.hifzLog"
     ],
     "java": [],
@@ -1397,7 +1403,8 @@
     "نسخة 5.15 (Sprint A)",
     "نسخة 5.16",
     "نسخة 5.30 S4",
-    "نسخة 5.18 (Sprint D)"
+    "نسخة 5.18 (Sprint D)",
+    "نسخة 5.57"
    ],
    "phone": [],
    "risk": "high",
@@ -1413,6 +1420,8 @@
     "js": [
      "hzSchedData",
      "hzNextIv",
+     "hzMark",
+     "hzPartOf",
      "hzScoreOf",
      "hzDueInfo",
      "hzFloorStep"
@@ -1426,7 +1435,8 @@
    },
    "ui_groups": [
     "نسخة 5.30 S4",
-    "نسخة 5.15 (Sprint A)"
+    "نسخة 5.15 (Sprint A)",
+    "نسخة 5.57"
    ],
    "phone": [],
    "risk": "high",
@@ -1441,6 +1451,17 @@
    "anchors": {
     "js": [
      "hzResumeGet",
+     "hzPackV",
+     "hzUnpackV",
+     "reciteTally",
+     "htPack",
+     "hzResumeAt",
+     "hzPrevWords",
+     "htBackShow",
+     "hzAskLeave",
+     "hzResumeAsk",
+     "hzSettle",
+     "hzRestart",
      "hzResumeSet",
      "hzResumeClear",
      "hzResumeGo",
@@ -1455,7 +1476,8 @@
     "css": []
    },
    "ui_groups": [
-    "نسخة 5.26 (A)"
+    "نسخة 5.26 (A)",
+    "نسخة 5.57"
    ],
    "phone": [],
    "risk": "low",
@@ -2454,10 +2476,17 @@
      "bkRestore",
      "paintBk",
      "bkDue",
-     "bkDays"
+     "bkDays",
+     "keepTake",
+     "keepNow",
+     "keepLive",
+     "keepText",
+     "paintKeep"
     ],
     "keys": [
      "q.lastBackup",
+     "q.keepN",
+     "q.keepAt",
      "q.bkRem"
     ],
     "java": [

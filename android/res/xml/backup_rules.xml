@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: one file and nothing else, to the cloud and phone to phone alike. A section left out would copy everything
+     (names, location, donation state, voice clips, models), so both are written. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="keep/hifz.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="keep/hifz.json" />
+    </device-transfer>
+</data-extraction-rules>

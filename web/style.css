@@ -180,7 +180,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 16px 48px; }
 }
 
 /* settings sheet */
-.sheet { position: fixed; inset: 0; background: rgba(5, 15, 12, .45); display: flex; align-items: flex-end; z-index: 10;
+.sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(5, 15, 12, .45); display: flex; align-items: flex-end; z-index: 10;
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 .sheet[hidden] { display: none; }
 .sheet-body {
@@ -230,7 +230,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 16px 48px; }
   .bar { gap: 0; padding-inline: 2px; }
   .bar h1 { font-size: 16px; margin: 0 2px; }
 }
-.index-page { position: fixed; inset: 0; z-index: 8; background: var(--bg); overflow-y: auto; }
+.index-page { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; background: var(--bg); overflow-y: auto; }
 .index-page[hidden] { display: none; }
 .list li.cur { background: var(--gold-soft); box-shadow: inset 0 0 0 1.5px var(--gold), var(--shadow); }
 
@@ -285,7 +285,7 @@ mark { background: #ffe14d; color: #1d1a14; border-radius: 4px; padding: 0 1px; 
 .qibla { text-align: center; overflow: hidden; padding-top: 16px; }
 .q-status { color: var(--muted); font-size: 14px; margin: 6px 0 22px; }
 .compass { position: relative; width: min(82vw, 320px); aspect-ratio: 1; margin: 0 auto; }
-.dial { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 50% 40%, var(--card) 55%, var(--soft));
+.dial { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; background: radial-gradient(circle at 50% 40%, var(--card) 55%, var(--soft));
   box-shadow: var(--shadow), inset 0 0 0 8px var(--soft), inset 0 0 0 9.5px var(--gold); transition: transform .15s linear; }
 .dial i { position: absolute; left: 50%; top: 0; width: 2px; height: 50%; margin-left: -1px; transform-origin: 50% 100%; }
 .dial i::before { content: ""; display: block; width: 2px; height: 8px; margin-top: 12px; background: var(--line); }
@@ -330,11 +330,11 @@ body.has-bar main { padding-bottom: 190px; }
 
 /* book page curl (see pageCurl in app.js) */
 .curl { position: fixed; z-index: 4; pointer-events: none; }
-.curl .curl-page { position: absolute; inset: 0; max-width: none; margin: 0; overflow: hidden; }
+.curl .curl-page { position: absolute; top: 0; right: 0; bottom: 0; left: 0; max-width: none; margin: 0; overflow: hidden; }
 .curl .curl-page img { display: block; width: 100%; height: 100%; }
-.curl-flap { position: absolute; inset: 0; filter: drop-shadow(0 0 9px rgba(0, 0, 0, .32)); }
+.curl-flap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; filter: drop-shadow(0 0 9px rgba(0, 0, 0, .32)); }
 .curl .curl-back { transform-origin: 0 0; }
-.curl-paper { position: absolute; inset: 0; background: var(--pbg, #fff); opacity: .86; }
+.curl-paper { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: var(--pbg, #fff); opacity: .86; }
 .curl-shade { position: absolute; left: 0; top: 0; width: 5000px; height: 5000px; transform-origin: 0 0; pointer-events: none; }
 .curl-ushade { background: linear-gradient(to right, rgba(0,0,0,.45), rgba(0,0,0,.18) 12px, rgba(0,0,0,.06) 40px, rgba(0,0,0,0) 90px); }
 .curl-fshade { background: linear-gradient(to right, rgba(0,0,0,.18), rgba(0,0,0,0) 30px); }
@@ -393,7 +393,7 @@ body.reading .quran, body.reading .basmala, body.reading .page-info { color: var
 #maskSet .mk-sw i { display: block; width: 26px; height: 13px; border-radius: 5px; }
 #maskSet .mk-def { background: #d3d5d4; background: color-mix(in srgb, var(--pbg) 82%, #1e3a5f); box-shadow: inset 0 0 0 1px #c3c6c5; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pbg) 70%, #1e3a5f); }
 :root.pdark #maskSet .mk-def { background: #2a3a3a; background: color-mix(in srgb, var(--pbg) 80%, #6fd6a8); }
-.swatches input[type=color] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.swatches input[type=color] { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 
 /* ---------- screen sizes ---------- */
 @media (max-width: 360px) {
@@ -481,7 +481,7 @@ body.reading .quran, body.reading .basmala, body.reading .page-info { color: var
 @media (max-width: 360px) { .readers { grid-template-columns: 1fr; } .tj-legend { grid-template-columns: 1fr; } }
 
 /* Tajweed colours on the scans: a transparent layer over the page, its colours brightened on dark backgrounds. */
-.page-box img.tjo { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: normal; pointer-events: none; display: none; }
+.page-box img.tjo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; mix-blend-mode: normal; pointer-events: none; display: none; }
 :root.tjpg .page-box img.tjo { display: block; }
 :root.pdark .page-box img.tjo { filter: brightness(1.4); mix-blend-mode: normal; }
 .tj-key { display: none; width: max-content; margin: 8px auto 0; align-items: center; gap: 6px; font-size: 12.5px; color: var(--accent); text-decoration: none; }
@@ -583,7 +583,7 @@ html.nospine .page-box.pg-r::after, html.nospine .page-box.pg-l::after { content
 .marks .ic { width: 16px; height: 16px; }
 
 /* Text input sheet (bookmark names). */
-.dlg-back { position: fixed; inset: 0; z-index: 25; background: rgba(0, 0, 0, .35); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.dlg-back { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 25; background: rgba(0, 0, 0, .35); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
 .dlg { width: 100%; max-width: 480px; background: var(--card); border-radius: 22px; padding: 16px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 12px; animation: up .25s cubic-bezier(.2, .8, .3, 1); }
 .dlg b { font-size: 15px; color: var(--accent); }
 .dlg-msg { margin: 0; font-size: 15px; line-height: 1.7; color: var(--text); }
@@ -592,6 +592,8 @@ html.nospine .page-box.pg-r::after, html.nospine .page-box.pg-l::after { content
 .dlg-btns button { flex: 1; padding: 11px; border-radius: 14px; border: 0; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
 .dlg-ok { background: var(--grad); color: #fff; }
 .dlg-no { background: var(--soft); color: var(--accent); }
+.hz-chp { margin: 6px 0 2px; font-weight: 700; }
+.hz-chx { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
 
 /* Memorisation mode: hidden ayat as soft bars on the page, as blanks in the text. */
 /* 5.26 #11: one rounded grey box per run of hidden words (the 5.24 look); ayah markers stay outside the boxes */
@@ -777,7 +779,7 @@ body.has-hifz.has-player .vbar { bottom: calc(var(--hzbar, 66px) + max(10px, env
 .tsb-btn { position: relative; width: min(300px, 78vw); aspect-ratio: 1; border-radius: 50%; border: 0; background: var(--card); color: var(--accent);
   box-shadow: 0 14px 34px rgb(var(--lift-rgb) / .18); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
-.tsb-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.tsb-ring { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .tsb-ring circle { fill: none; stroke-width: 5; stroke: var(--soft); }
 .tsb-ring #tsbArc { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 0 283; transition: stroke-dasharray .2s; }
 .tsb-txt { font-family: var(--quran, "Amiri Quran", serif); font-size: 20px; color: var(--text); padding: 0 28px; text-align: center; line-height: 1.6; }
@@ -894,7 +896,8 @@ body.has-hifz.has-player .vbar { bottom: calc(var(--hzbar, 66px) + max(10px, env
 .pr-set .q-loc{margin-top:0}.pr-set>*{margin-bottom:10px}
 /* 3.7: tab bar, more, welcome, duas, goal, hifz test */
 html { scroll-padding-bottom: 88px; }
-#tabbar { position: fixed; inset-inline: 0; bottom: 0; z-index: 9; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: 1px solid var(--line);
+/* top / right / bottom / left are written out: a WebView before 87 does not know inset, and the bar, dialogs and sheets lost their place there */
+#tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: 1px solid var(--line);
   padding: 2px 0 calc(2px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -4px 18px rgba(0,0,0,.06); }
 #tabbar[hidden] { display: none; }
 /* B3 / C14a: icon + 12px label (five tabs, 72px each at 360px); 56px tall hit area; the active tab = accent colour + soft chip + a bar on top */
@@ -922,8 +925,8 @@ body.has-tabs .player { bottom: 62px; }
 .tiles.more { margin-top: 4px; }
 .more-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 /* C5 #33b: first-run tour */
-.tour { position: fixed; inset: 0; z-index: 70; }
-.tour-bg { position: absolute; inset: 0; }
+.tour { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 70; }
+.tour-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .tour-ring { position: absolute; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); outline: 2px solid #fff; pointer-events: none; transition: left .2s, top .2s, width .2s, height .2s; }
 .tour-box { position: absolute; width: min(300px, calc(100vw - 16px)); box-sizing: border-box; background: var(--card); color: var(--ink, inherit); border-radius: 16px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); outline: none; }
 .tour-txt { margin: 0 0 10px; font-size: 15px; line-height: 1.7; }
@@ -933,7 +936,7 @@ body.has-tabs .player { bottom: 62px; }
 .tour-row .tour-next, .tour-row .tour-fin { background: var(--accent); color: var(--accent-ink); }
 .tour-row button[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .tour-ring { transition: none; } }
-.wel { position: fixed; inset: 0; z-index: 60; background: var(--grad); display: grid; place-items: center; padding: 16px; overflow: auto; }
+.wel { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; background: var(--grad); display: grid; place-items: center; padding: 16px; overflow: auto; }
 .wel-card { width: min(420px, 100%); background: var(--card); border-radius: 26px; padding: 22px 18px 16px; display: grid; gap: 10px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); animation: welIn .35s ease; }
 @keyframes welIn { from { transform: translateY(18px); opacity: 0; } }
 .wel-card.wel-still { animation: none; }   /* 5.43: a choice tapped repaints the same step without the jump */
@@ -969,7 +972,7 @@ body.has-tabs .player { bottom: 62px; }
 .v-in { animation: vIn .22s ease-out; }
 @keyframes vIn { from { opacity: .4; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .v-in { animation: none; } }
-.cele { position: fixed; inset: 0; z-index: 70; pointer-events: none; display: grid; place-items: center; }
+.cele { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 70; pointer-events: none; display: grid; place-items: center; }
 .cele i { position: absolute; left: 50%; top: 55%; font-style: normal; font-size: 22px; color: var(--c); animation: celeFly 1.6s var(--d) cubic-bezier(.2,.7,.3,1) both; }
 @keyframes celeFly { from { transform: translate(-50%, 0) scale(.4); opacity: 1; } to { transform: translate(calc(-50% + var(--x) * 42vw), calc(var(--y) * 45vh)) scale(1.1) rotate(160deg); opacity: 0; } }
 .cele b { background: var(--card); color: var(--accent); padding: 14px 22px; border-radius: 18px; box-shadow: 0 12px 30px rgba(0,0,0,.2); font-size: 16px; animation: welIn .3s ease; }
@@ -1024,6 +1027,11 @@ body.has-tabs .player { bottom: 62px; }
 .rc-stats span { background: rgba(127,127,127,.1); border-radius: 12px; padding: 8px 4px; font-size: 12px; } .rc-stats b { display: block; font-size: 20px; }
 .rc-wrong { max-height: 40vh; overflow: auto; } .rc-wrong div { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.2); } .rc-wrong small { display: block; opacity: .7; }
 .rc-wrong .ay-q { font-family: "Amiri Quran", serif; font-size: 19px; color: #d64541; }
+/* the words left unread: the violet they had on the page (.rc-skipw) */
+.rc-left .ay-q, .rc-left .rc-whole { color: #8e44ad; } :root[data-theme="dark"] .rc-left .ay-q, :root[data-theme="dark"] .rc-left .rc-whole { color: #c39bd3; }
+/* the lists scroll together, so the numbers and «تم» stay on a small screen */
+.rc-dlg { max-height: calc(100vh - 24px); } .rc-dlg > * { flex: none; } .rc-dlg > .rc-lists { flex: 0 1 auto; min-height: 0; overflow: auto; } .rc-lists .rc-wrong { max-height: none; overflow: visible; }
+.rc-lists .rc-rem .ay-q, .rc-lists .rc-rem .rc-whole { color: inherit; }
 .rc-hist { margin-top: 16px; background: var(--card, rgba(127,127,127,.08)); border-radius: 14px; padding: 12px; }
 .rc-hist div { display: flex; justify-content: space-between; padding: 4px 0; } .rc-hist small { opacity: .7; }
 
@@ -1184,6 +1192,10 @@ body.sheet-open .rd-mic, body.sheet-open .rd-test { display: none; }
 .rc-bad { color: #d64541; text-decoration: underline wavy #d64541; text-underline-offset: 6px; }
 .rc-uns { color: #b8860b; text-decoration: underline dotted #d4a017; text-underline-offset: 6px; }
 .rc-unsw { position: absolute; border: 2px dashed #d4a017; border-radius: 6px; background: #f4c43033; pointer-events: none; z-index: 3; }
+/* 5.57 A7-b: back from a cut session: the last words said (about one line) are faded, the place to go on from is where they end */
+.hz-prevw { position: absolute; background: color-mix(in srgb, var(--pbg) 58%, transparent); pointer-events: none; z-index: 4; }
+.ayah.hid .hz-said { color: var(--muted) !important; }
+.ayah.hz-prevay, .ht-prev { opacity: .5; }
 .rc-badw { position: absolute; border: 2px solid #d64541; border-radius: 6px; background: #d6454133; pointer-events: none; z-index: 3; }
 .ht-text.peek .ht-w:not(.shown) { color: var(--muted); }
 .tap-ok { box-shadow: 0 0 0 3px #2ecc71 !important; transition: box-shadow .1s; }
@@ -1721,7 +1733,7 @@ button.hz-prog .hz-pb > i { display: block; block-size: 100%; background: var(--
   .more-g .tiles.tools .tile.main { grid-column: 1 / -1; }
 }
 @media (min-width: 700px) {
-  #tabbar { inset-inline: max(0px, calc((100% - 600px) / 2)); border-radius: 16px 16px 0 0; border-inline: 1px solid var(--line); }
+  #tabbar { left: max(0px, calc((100% - 600px) / 2)); right: max(0px, calc((100% - 600px) / 2)); border-radius: 16px 16px 0 0; border-inline: 1px solid var(--line); }
   .fq-dlg { max-width: 600px; }
 }
 :root[data-theme="dark"] .td-go { color: #0b0f17; }

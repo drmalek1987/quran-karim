@@ -23,7 +23,7 @@ const ED = process.argv[2] || 'kfgqpc', BAD = 'زززز';
   const say = async (p, label, t, k) => { await p.evaluate(([l, t, k]) => { window.__cur = l; window.onRecite(t, k); }, [label, t, k]); await p.waitForTimeout(120);
     if (process.env.DBG) console.log('  step', label, k, JSON.stringify(await p.evaluate(() => ({ capBad: document.querySelectorAll('.rd-cap .rc-bad').length, capWords: (document.querySelector('.rd-cap div') || { textContent: '' }).textContent.split(' ').length, skipBoxes: document.querySelectorAll('.rc-skipw').length, badBoxes: document.querySelectorAll('.rc-badw').length, buzz: window.__buzz.length, disp: window.__rc && Object.keys(window.__rc.disp||{}).map(k => k.split(':')[2] + '=' + window.__rc.disp[k]).join(','), skp: window.__rc && Object.keys(window.__rc.skp||{}).map(k => k.split(':')[2]).join(',') })))); };
   const buzz = p => p.evaluate(() => window.__buzz.map(x => x[0] + '@' + x[1]).join(' | ') || 'none');
-  const stop = async p => { await p.evaluate(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await p.waitForTimeout(300); };
+  const stop = async p => { await p.evaluate(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await p.waitForTimeout(300); };
   const bad = n => Array(n).fill(BAD);
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
   const cases = {

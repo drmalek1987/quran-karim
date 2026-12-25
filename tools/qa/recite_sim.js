@@ -28,7 +28,7 @@ async function run(b) {
   // (S, A) given: the test starts at that ayah (5.54 A5: reciting from mid-page over hidden ayat is a jump ahead and judges nothing)
   const startTest = async (n, S, A) => { await go('#/hifzmap', 700); await ev(([n, S, A]) => { if (S) return window.hifzTestPages(S, A); const s = window.QURAN.p.findIndex(a => a.includes(+n)) + 1, i = window.QURAN.p[s - 1].indexOf(+n); window.hifzTestPages(s, i < 0 ? 1 : i + 1); }, [n, S, A]); await wait(1300); await p.click('#hifzBar [data-c="mic"]'); await wait(200); await say('', 'state:listening'); };
   // Sprint 2 #43: ✕ now saves the results (summary dialog / cheer), so those are dismissed here like ui.js does
-  const stopTest = () => ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
+  const stopTest = () => ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
   {
     const f = await facts(whole); await startTest(whole);
     const own = f.it.map((x, i) => [x, f.w[i]]).filter(([x]) => x[0] * 1000 + x[1] >= f.it[0][0] * 1000 + f.it[0][1]);
@@ -107,7 +107,7 @@ async function run(b) {
   {
     const W2 = (from, to) => ev(([f, t]) => { const o = []; for (let a = f; a <= t; a++) o.push(...window.QURAN.t[1][a - 1].split(' ').filter(w => /[ء-يٱ]/.test(w))); return o; }, [from, to]);
     const words = await W2(1, 10), nx = await W2(11, 11);
-    await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 25, s: 2, from: 1 })); localStorage.setItem('q.hifzFlip', 'true'); }); await go('#/hifztest/2', 900);
+    await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 25, s: 2, from: 1 })); localStorage.setItem('q.hifzFlip', 'true'); }); await ev(() => localStorage.removeItem('q.hzResume')); await go('#/hifztest/2', 900);
     const flipBtn = await ev(() => { const f = document.getElementById('htFlip'); return !!f && !f.disabled && f.classList.contains('on'); });   // 5.16d: the words test follows the toggle (not a review test)
     await p.click('#htMic'); await wait(200); await say('', 'state:listening');
     const top0 = await ev(() => Math.round(document.querySelector('.ht-text').getBoundingClientRect().top));
@@ -120,7 +120,7 @@ async function run(b) {
     await say(words.concat(nx).join(' '), 'final'); await wait(200);
     await p.click('#htMic'); await wait(200);
     // off: the end of the part ends the test with the score
-    await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 25, s: 2, from: 1 })); localStorage.setItem('q.hifzFlip', 'false'); }); await go('#/hifzmap', 500); await go('#/hifztest/2', 900);
+    await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 25, s: 2, from: 1 })); localStorage.setItem('q.hifzFlip', 'false'); }); await go('#/hifzmap', 500); await ev(() => localStorage.removeItem('q.hzResume')); await go('#/hifztest/2', 900);
     await p.click('#htMic'); await wait(200); await say('', 'state:listening'); await say(words.join(' '), 'partial'); await wait(300);
     const off = await ev(() => [JSON.parse(localStorage.getItem('q.hifzTest')).from, document.querySelector('#htMic').classList.contains('rec'), document.getElementById('htRes').textContent]);
     if (off[1]) { await p.click('#htMic'); await wait(200); }
@@ -233,7 +233,7 @@ async function run(b) {
     const a5 = await W2(5, 5);
     const one = async rev => {
       await ev(rev => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 1 })); localStorage.setItem('q.hifzFlip', 'false'); window.hzFromSet(!!rev); }, rev);
-      await go('#/hifzmap', 500); await ev(rev => window.hzFromSet(!!rev), rev); await go('#/hifztest/2', 900);
+      await go('#/hifzmap', 500); await ev(rev => window.hzFromSet(!!rev), rev); await ev(() => localStorage.removeItem('q.hzResume')); await go('#/hifztest/2', 900);
       await p.click('#htMic'); await wait(200); await say('', 'state:listening');
       await say(a5.join(' '), 'partial'); await wait(150); await say(a5.join(' '), 'final'); await wait(300);
       const r = await ev(() => { const w = [...document.querySelectorAll('.ht-text [data-a="5"].ht-w')]; return { n: w.length, shown: w.filter(e => e.classList.contains('shown')).length, a1shown: document.querySelectorAll('.ht-text [data-a="1"].ht-w.shown').length }; });
@@ -257,7 +257,7 @@ async function run(b) {
     await startTest(null, 2, 21); await say(sw21.join(' '), 'final'); await wait(300);
     const v2 = await V(); await stopTest(); await wait(300);
     await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 13 })); localStorage.setItem('q.hifzFlip', 'false'); window.hzFromSet(false); });
-    await go('#/hifzmap', 500); await ev(() => window.hzFromSet(false)); await go('#/hifztest/2', 900);
+    await go('#/hifzmap', 500); await ev(() => window.hzFromSet(false)); await ev(() => localStorage.removeItem('q.hzResume')); await go('#/hifztest/2', 900);
     await p.click('#htMic'); await wait(200); await say('', 'state:listening');
     await say(sw13.join(' '), 'partial'); await wait(150); await say(sw13.join(' '), 'final'); await wait(300);
     const o3 = await ev(iy => { const w = [...document.querySelectorAll('.ht-text [data-a="13"].ht-w')]; return { n: w.length, uns: w.map((e, i) => e.classList.contains('uns') ? i : -1).filter(i => i >= 0), miss: w.filter(e => e.classList.contains('miss')).length, shown: w.filter(e => e.classList.contains('shown')).length, iy }; }, iy);

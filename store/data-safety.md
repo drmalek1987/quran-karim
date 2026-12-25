@@ -1,6 +1,6 @@
 # Google Play Data safety answers (from 4.9, voice donation v2)
 
-Fill these in Play Console › App content › Data safety. They match `store/privacy-policy.html` (2 November 2026).
+Fill these in Play Console › App content › Data safety. They match `store/privacy-policy.html` (24 December 2026).
 If the dataset is ever made public, or another kind of data is added, update both.
 
 ## Data collection and security
@@ -18,6 +18,11 @@ If the dataset is ever made public, or another kind of data is added, update bot
 
 Not collected: location (stays on the device), personal info, contacts, financial info, health, messages, photos, files,
 calendar, web history, app interactions, crash logs, diagnostics.
+
+## Automatic backup (5.57): no change to the form
+Android's own backup copies one file (`files/keep/hifz.json`: hifz, reading, khatma, marks, notes) to the user's Google account.
+The developer never receives it and cannot read it, so the answers above stay as they are. This is our reading: Google's
+Data safety help page does not mention system backups. The privacy policy describes the backup; publish the new policy with 5.57.
 
 "Shared" is **No**: Hugging Face only stores the data for the developer (a service provider), which Play does not count as sharing.
 

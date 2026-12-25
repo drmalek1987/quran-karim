@@ -21,7 +21,8 @@ const KSUF = ED === 'harmain' ? '' : '.' + ED, EDDIR = ED === 'harmain' ? '/page
 let p, errs = [], curCheck = '';
 async function check(group, name, fn) {
   if (process.env.ONLY && !process.env.ONLY.split('|').some(o => o && group.includes(o))) return;   // ONLY="a|b" runs several groups
-  if (process.env.NAME && !name.includes(process.env.NAME)) return;   // NAME=text runs only the checks whose name contains it
+  if (process.env.NAME && !process.env.NAME.split('|').some(n => n && name.includes(n))) return;   // NAME="a|b" runs only the checks whose name contains one of them
+  if (p) await p.evaluate(() => { document.querySelectorAll('.hz-choice').forEach(d => d.parentNode.remove()); localStorage.removeItem('q.hzResume'); }).catch(() => {});   // 5.57 A7-c: a test left by an earlier check would make this one ask first
   curCheck = group + ' / ' + name.slice(0, 40);   // named in the JS-error report, so a page error points at the check that caused it
   try { const r = await fn(); out.push([group, name, r === false ? 'FAIL' : 'PASS', r === false || r === true || r === undefined ? '' : String(r)]); }
   catch (e) { out.push([group, name, 'FAIL', e.message.split('\n')[0].slice(0, 1500)]); }
@@ -453,7 +454,7 @@ async function fresh(ctx, vp) {
     const n = await ev(() => document.querySelectorAll('.hifz-mask').length); await p.click('#hifzBar [data-c=nx]'); await wait(200);
     const m = await p.$('.hifz-mask'); const bb = await m.boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await wait(300);
     // Sprint 2 #43: the «خلصت» button is gone; ✕ now saves the results (hifzTestDone) when something was seen
-    await p.click('#hifzBar [data-c=x]'); await wait(500); const sc = await ev(() => JSON.parse(localStorage.getItem('q.hifzScores') || '{}')[67]);
+    await p.click('#hifzBar [data-c=x]'); await p.click('.hz-choice .dlg-no'); await wait(500); const sc = await ev(() => JSON.parse(localStorage.getItem('q.hifzScores') || '{}')[67]);
     const a1 = await ev(() => [window.QURAN.t[66][0].split(/\s+/).filter(w => /[ء-يٱ]/.test(w)).length, JSON.parse(localStorage.getItem('q.hifzAyat') || '{}')['67:1']]);
     // Sprint 2 #42: «فكّرني» and a tap on a mask each reveal one word as forgotten (both of 67:1 here), so the ayah is missed;
     // 5.56: the score is by words, so it is (words - 2) / words
@@ -473,7 +474,7 @@ async function fresh(ctx, vp) {
   await check(G15, '5.54: «قلب تلقائي» أثناء التسميع بالصوت في اختبار الكلمات: تشغيله يفتح الآيات التالية والمايك شغّال، وإيقافه ينهي الاختبار عند آخر المقطع', async () => {
     const words = (f, t) => ev(([f, t]) => { const o = []; for (let a = f; a <= t; a++) o.push(...window.QURAN.t[1][a - 1].split(' ').filter(w => /[ء-يٱ]/.test(w))); return o.join(' '); }, [f, t]);
     const one = async (flip0) => {
-      await ev(f => { window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 272 })); localStorage.setItem('q.hifzFlip', String(f)); }, flip0);
+      await ev(f => { window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; localStorage.removeItem('q.hzResume'); localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 272 })); localStorage.setItem('q.hifzFlip', String(f)); }, flip0);
       await go('#/hifzmap', 500); await go('#/hifztest/2', 1000);
       const last = await ev(() => { const w = document.querySelectorAll('.ht-w'); return +w[w.length - 1].dataset.a; });
       await p.click('#htMic'); await wait(200); await ev(() => window.onRecite('', 'state:listening'));
@@ -488,7 +489,7 @@ async function fresh(ctx, vp) {
     return assert(on.first === on.last + 1 && on.rec && off.first === 272 && !off.rec, JSON.stringify([on, off])); });
   await check(G15, 'التسميع بالصوت: الآية تظهر لما تتقري والكلمة الغلط تتسجل', async () => { await ev(() => { localStorage.removeItem('q.reciteLog'); window.ReciteBridge = { start() {}, stop() {} }; }); await go('#/hifztest/112', 800); await p.click('#htPages'); await wait(1500);
     await p.click('#hifzBar [data-c=mic]'); await ev(() => { onRecite('قل هو الله', 'partial'); onRecite('قل هو الله احد', 'final'); onRecite('الله الصمد', 'final'); onRecite('لم يلد ولم يكتب', 'final'); }); await wait(300);
-    const sh = await ev(() => document.querySelector('#hifzBar .hz-info').textContent); await p.click('#hifzBar [data-c=x]'); await wait(500); const dl = await ev(() => !!document.querySelector('.rc-stats'));
+    const sh = await ev(() => document.querySelector('#hifzBar .hz-info').textContent); await p.click('#hifzBar [data-c=x]'); await p.click('.hz-choice .dlg-no'); await wait(500); const dl = await ev(() => !!document.querySelector('.rc-stats'));
     await p.click('.dlg-ok'); const log = await ev(() => JSON.parse(localStorage.getItem('q.reciteLog') || '[]')[0]); await ev(() => { delete window.ReciteBridge; });
     return assert(log && log.ay === 3 && log.bad === 1 && dl && /٩/.test(sh), JSON.stringify([sh, log])); });
   await check(G15, 'فهرس المواضيع: 5 أقسام والآيات بتفتح مكانها', async () => { await go('#/topics', 700); const r = await ev(() => [document.querySelectorAll('.tp-g').length, document.querySelectorAll('.tp-list a').length]);
@@ -799,11 +800,11 @@ async function fresh(ctx, vp) {
   await check(G511, 'أول مرة المايك: نصايح + «اختبر المايك» بيدي رقم وتقييم (fake mic)، و«ابدأ» بيشغّل، وصف «اختبار المايك» في الإعدادات', async () => { await go('#/p/2', 900);
     await ev(() => { localStorage.removeItem('q.micTips'); window.__rb = window.ReciteBridge; window.__st = 0; window.ReciteBridge = { start() { window.__st++; }, stop() {}, setHints() {} }; document.getElementById('rdMic').click(); });
     await wait(300); const shown = await ev(() => !!document.querySelector('.mt-dlg') && window.__st === 0);
-    await p.click('#mtGo'); await wait(6800);
+    await p.click('#mtGo'); const mt0 = Date.now(); await p.waitForFunction(() => document.getElementById('mtRes').dataset.snr !== undefined, null, { timeout: 20000 }).catch(() => {}); const mtMs = Date.now() - mt0;   // 6 s counted from the moment the microphone opens, which can be late on a busy PC
     const res = await ev(() => { const o = document.getElementById('mtRes'); return [o.textContent, o.dataset.snr, !!JSON.parse(localStorage.getItem('q.micTest'))]; });
     await p.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/g39-mictips.png' : __dirname + '/g39-mictips.png' }); await p.click('.mt-dlg .dlg-ok'); await wait(400);
     const after = await ev(() => { const r = [window.__st, localStorage.getItem('q.micTips'), !document.querySelector('.mt-dlg'), !!document.getElementById('micTestBtn').closest('#settings, .settings, body')]; try { document.getElementById('rdMic').click(); } catch (e) {} window.ReciteBridge = window.__rb; if (!window.__rb) delete window.ReciteBridge; return r; });
-    return assert(shown && /ممتاز|جيد|ضعيف/.test(res[0]) && res[1] !== undefined && res[2] && after[1] === '1' && after[2] && after[3], JSON.stringify([shown, res, after])); });
+    return assert(shown && /ممتاز|جيد|ضعيف/.test(res[0]) && res[1] !== undefined && res[2] && after[1] === '1' && after[2] && after[3] && mtMs >= 5900, JSON.stringify([shown, res, after, mtMs])); });
   await check(G511, 'G4: «المزيد» في مجموعات بعناوين (بلا مجموعة الحفظ بعد C14a)، كل زرار بيفتح شاشته', async () => { await go('#/more', 500);
     const g = await ev(() => [...document.querySelectorAll('.more-g')].map(x => x.querySelector('.more-h').textContent + ':' + x.querySelectorAll('.tile').length));
     const hs = await ev(() => [...document.querySelectorAll('.more-g .tile')].map(b => b.dataset.h)); const bad = [];
@@ -841,18 +842,18 @@ async function fresh(ctx, vp) {
     for (let a = 1; a <= n112; a++) { const t = await ev(a => window.QURAN.t[111][a - 1].split(' ').filter(w => /[ء-يٱ]/.test(w)).join(' '), a); await ev(t => window.onRecite(t, 'final'), t); await wait(450); }
     await wait(3000);
     const e = await ev(() => [window.__rec.on, window.__sp, document.querySelectorAll('.hifz-mask').length]);
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; });
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; });
     return assert(c[0] === '112,113,114' && c[1] === 1 && c[2] && lp[0] === 'undefined' && !lp[1] && new RegExp('^#/p/' + PL + '\\?r=112:1-' + n112 + '$').test(o[0]) && o[1] && o[2] && !o[3] &&
       m[0] === '112' && m[1] && m[2] && m[3] === 1 && !m[4] && e[0] === false && e[1] >= 1, JSON.stringify([c, lp, o, m, e])); });
   await check(G511, 'G6: آخر آية في آخر صفحة في المصحف بتنهي الاختبار (5.15b: مفيش «قلب تلقائي» جوه الاختبار)', async () => {
     for (let i = 0; i < 400; i++) { const more = await ev(() => document.body.classList.contains('has-hifz') && document.querySelectorAll('.hifz-mask').length > 0); if (!more) break; await p.click('#hifzBar [data-c="nx"]'); await wait(25); }
     await wait(2500); const r = await ev(() => [location.hash, document.body.classList.contains('has-hifz')]);
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
     return assert(RegExp('^#/p/' + PL + '\\b').test(r[0]), JSON.stringify(r)); });
   await check(G511, 'G6: «قلب تلقائي» شغال: آخر آية بتقلب للصفحة اللي بعدها', async () => {
     await ev(() => localStorage.setItem('q.hifzFlip', 'true')); await go('#/hifzmap', 700); await ev(n => { const s = window.QURAN.p.findIndex(a => a.includes(+n)) + 1, i = window.QURAN.p[s - 1].indexOf(+n); window.hifzTestPages(s, i < 0 ? 1 : i + 1); }, P6); await wait(1200);
     for (let i = 0; i < 400; i++) { const r = await ev(() => [document.querySelectorAll('.hifz-mask').length, location.hash]); if (!r[0] || r[1] !== '#/p/' + P6) break; await p.click('#hifzBar [data-c="nx"]'); await wait(25); }
-    await wait(2500); const h = await ev(() => location.hash); await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
+    await wait(2500); const h = await ev(() => location.hash); await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
     return assert(h === '#/p/' + P6n, h); });
   await check(G511, 'G6: المايك في اختبار على المصحف (عمودي) بيروح لأول الصفحة', async () => {
     await ev(() => { localStorage.setItem('q.turn', '"v"'); window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; }); await p.reload(); await wait(900);
@@ -868,7 +869,7 @@ async function fresh(ctx, vp) {
     await ev(() => { const b = document.querySelector('.page-box.vp[data-p="51"]'); window.scrollTo(0, b.getBoundingClientRect().top + scrollY - 100); }); await wait(500);
     const r = await ev(() => { const b = document.querySelector('.page-box.vp[data-p="51"]'), im = b.querySelector('img'), b2 = document.querySelector('.page-box.vp[data-p="52"] img');
       return [getComputedStyle(im).visibility, b.querySelectorAll('.hifz-mask').length, getComputedStyle(b2).visibility, [...document.querySelectorAll('.page-box.vp[data-p="50"] .hifz-mask')].filter(m => !b.querySelector('.hifz-mask[data-k="' + m.dataset.k + '"]')).length]; });   // an ayah running on from page 50 (Haramain/Shamarly) may keep its mask there
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); localStorage.removeItem('q.turn'); delete window.ReciteBridge; }); await p.reload(); await wait(800);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); localStorage.removeItem('q.turn'); delete window.ReciteBridge; }); await p.reload(); await wait(800);
     return assert(r[0] === 'visible' && r[1] > 0 && r[2] === 'hidden' && r[3] === 0, JSON.stringify(r)); });
   // G7: recitation following, with pieces fed the way NvAsr sends them (tools/qa/recite_sim.js, own browser context)
   { let R = null; try { R = await require('./recite_sim.js').run(b); } catch (e) { R = { err: e.message }; }
@@ -1029,13 +1030,13 @@ async function fresh(ctx, vp) {
     const r = await ev(() => [[...document.querySelectorAll('.hz-due .hl-due [data-test]')].map(b => b.dataset.test).sort().join(','), !!document.querySelector('[data-rev], .hl .hl-ring, .hl-top'),
       [...document.querySelectorAll('.hl button')].some(b => /اقرأ|راجعتها/.test(b.textContent)), document.querySelectorAll('.hl-list li.on').length]);
     await p.click('.hz-due [data-test="5"]'); await wait(1200); const pick = await ev(() => !!document.getElementById('hifzBar') && [...new Set([...document.querySelectorAll('.hifz-mask')].map(m => m.dataset.k.split(':')[0]))].join(','));
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
     await hzBack(k); await go('#/', 200); return assert(r[0] === '0,5,s112' && !r[1] && !r[2] && r[3] === 4 && pick === '2', JSON.stringify([r, pick])); });   // rub' 101 failed today is due tomorrow; rub' 5 starts in surah 2; 5.31: Al-Fatihah is part of rub' 0 now (5.31 juz 1-27 by rub' only), short surah 112 (hzRev, 30 days ago) is its own due unit s112
   // ---------- 5.15 Sprint A: S2 focus on my mistakes, S1 spaced review + daily ward, S7 today card ----------
   const G515 = 'نسخة 5.15 (Sprint A)';
   const dAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
-  await check(G515, 'S1: الفترة (سلّم ١/٣/٧/١٤/٣٠): ٩٠٪ بتطلع للدرجة اللي فوق التأخير الفعلي (أقصاها ٣٠ ومرة واحدة في اليوم)، و٨٠–٨٩٪ زي ما هي، وأقل من ٨٠٪ يوم واحد', async () => {
-    const r = await ev(o => { const e = { m: o, r: o }, seq = []; hzReviewed(e, 95); seq.push(e.iv); hzReviewed(e, 95); seq.push(e.iv); e.r = o; hzReviewed(e, 80); seq.push(e.iv);
+  await check(G515, 'S1: الفترة (سلّم ١/٣/٧/١٤/٣٠): ٩٠٪ بتطلع للدرجة اللي فوق التأخير الفعلي (أقصاها ٣٠ ومرة واحدة في اليوم)، و٨٥–٨٩٪ زي ما هي، وأقل من ٨٥٪ (نسبة الإتقان الافتراضية، 5.57) يوم واحد', async () => {
+    const r = await ev(o => { const e = { m: o, r: o }, seq = []; hzReviewed(e, 95); seq.push(e.iv); hzReviewed(e, 95); seq.push(e.iv); e.r = o; hzReviewed(e, 85); seq.push(e.iv);
       hzReviewed(e, 50); seq.push(e.iv); const f = { m: o, r: o, iv: 60 }; hzReviewed(f, 99); seq.push(f.iv);
       const d = [hzDueInfo({ m: o, r: o }, null).iv, hzDueInfo({ m: o, r: o }, 60).iv, hzDueInfo({ r: o, iv: 30 }, 95).due, hzDueInfo({ r: o, iv: 20 }, 95).due]; return [seq, d]; }, dAgo(20));
     return assert(JSON.stringify(r) === '[[30,30,30,1,30],[7,1,false,true]]', JSON.stringify(r)); });
@@ -1105,7 +1106,7 @@ async function fresh(ctx, vp) {
     const P = [[await gq(112, 1), await gq(112, 2)], [await gq(114, 1), await gq(114, 3)]];
     await go('#/', 200); const b0 = await ev(() => window.__hzBuzz || 0); await ev(P => hzTestStart({ k: 's', s: 112, w: 'r' }, 'm', P), P); await wait(1200);
     await recAyat(112, 1, 2); await wait(1800); const b1 = await ev(() => window.__hzBuzz || 0);
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await go('#/', 200);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await go('#/', 200);
     await ev(([a, b]) => localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 112, from: 1, n: 2, end: a, acc: { h: 0, m: 0 }, pc: [[b, b + 2]], pn: 1, pt: 2 })), [P[0][1], P[1][0]]);
     await ev(() => hzFromSet(true)); await go('#/hifztest/112', 700); await p.click('#htNext'); await wait(600); const b2 = await ev(() => window.__hzBuzz || 0);
     await hzBack(k); await go('#/', 200); return assert(b1 === b0 + 1 && b2 === b1 + 1, JSON.stringify([b0, b1, b2])); });
@@ -1113,7 +1114,7 @@ async function fresh(ctx, vp) {
     const P = [[await gq(113, 2), await gq(113, 3)]];
     await go('#/', 200); await ev(P => hzTestStart({ k: 's', s: 113, w: 'r' }, 'm', P), P); await wait(1500);
     const ks = await ev(() => [...new Set([...document.querySelectorAll('.hifz-mask')].map(m => m.dataset.k))].sort().join(','));
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await hzBack(k); await go('#/', 200);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await hzBack(k); await go('#/', 200);
     return assert(ks === '113:2,113:3', ks); });
   await check(G515, '5.15b ٥ + 5.15c ١: «قلب تلقائي» جوه الاختبار ظاهر وشغال ومش بيتضغط (المصحف والكلمات)، والصفحة بتتقلب حتى لو كان مقفول برّه', async () => { const k = await hzKeep();
     await ev(() => { localStorage.setItem('q.hifzFlip', 'false'); localStorage.setItem('q.mode', '"pages"'); }); await go('#/', 150); await go('#/hifzlog', 600);
@@ -1121,7 +1122,7 @@ async function fresh(ctx, vp) {
       P.forEach((ps, si) => ps.forEach((pg, ai) => { if (pg === P6) ids.push(A[si] + ai); })); hzTestStart({ k: "s", s: 1, w: "o" }, "m", [[ids[0], ids[ids.length - 1] + 3]]); }, +P6); await wait(1200);
     const fb = await ev(() => document.querySelectorAll('#hifzBar .hz-flip.on:disabled').length);
     for (let i = 0; i < 400; i++) { const r = await ev(() => [document.querySelectorAll('.hifz-mask').length, location.hash]); if (!r[0] || r[1] !== '#/p/' + P6) break; await p.click('#hifzBar [data-c="nx"]'); await wait(25); }
-    await wait(2500); const h = await ev(() => location.hash); await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
+    await wait(2500); const h = await ev(() => location.hash); await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
     await go('#/hifzlog', 500); await ev(() => hzTestStart({ k: 's', s: 112, w: 'o' }, 'w')); await wait(700); const wf = await ev(() => { const f = document.getElementById('htFlip'); return !!f && f.disabled && f.classList.contains('on'); });
     await ev(() => localStorage.setItem('q.hifzFlip', 'true')); await hzBack(k); await go('#/', 200);
     return assert(fb === 1 && h === '#/p/' + P6n && wf, JSON.stringify([fb, h, wf])); });
@@ -1176,7 +1177,7 @@ async function fresh(ctx, vp) {
   // ---------- 5.16: the user's package (U1–U8; U9 put off) ----------
   const G516 = 'نسخة 5.16';
   const due2 = async () => ev(a => { localStorage.setItem('q.hifzScores', '{}'); localStorage.removeItem('q.hifzAyat'); localStorage.setItem('q.hzRev', '{}'); localStorage.setItem('q.hzSched', JSON.stringify({ 5: { r: a, iv: 7 }, 9: { r: a, iv: 7 } })); localStorage.removeItem('q.hzDaily'); }, dAgo(20));
-  const stopT = async () => ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
+  const stopT = async () => ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
   await check(G516, 'U1: «اختبرني» قدام سورة في «عليك مراجعة» بيبدأ اختبارها على المصحف على طول', async () => { const k = await hzKeep(); await due2();
     await go('#/', 150); await go('#/hifzlog', 700); await p.click('.hz-due [data-test="5"]'); await wait(1200);
     const r = await ev(() => [!!document.getElementById('hifzBar'), location.hash, [...new Set([...document.querySelectorAll('.hifz-mask')].map(m => m.dataset.k.split(':')[0]))].join(',')]);
@@ -1253,12 +1254,12 @@ async function fresh(ctx, vp) {
     const a = await st(); await p.click('#hifzBar .hz-flip'); await wait(300); const b2 = await st();
     // off: the page's last ayah ends the map test on page 600 (no turn to 601)
     for (let i = 0; i < 400; i++) { const r = await ev(() => [document.querySelectorAll('.hifz-mask').length, location.hash]); if (!r[0] || r[1] !== '#/p/' + P6) break; await p.click('#hifzBar [data-c="nx"]'); await wait(25); }
-    await wait(2500); const h = await ev(() => location.hash); await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
+    await wait(2500); const h = await ev(() => location.hash); await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
     await ev(() => localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 25, s: 112, from: 1 }))); await go('#/', 150); await go('#/hifztest/112', 700);
     const w = await ev(() => { const f = document.getElementById('htFlip'); return [f.disabled, f.classList.contains('on')]; }); await p.click('#htFlip'); await wait(200);
     const w2 = await ev(() => [document.getElementById('htFlip').classList.contains('on'), JSON.parse(localStorage.getItem('q.hifzFlip'))]);
     await ev(() => localStorage.setItem('q.hifzFlip', 'false')); await go('#/', 150); await go('#/hifzlog', 600); await ev(() => hzTestStart({ k: 's', s: 112, w: 'o' }, 'm')); await wait(1200); const rv = await st();
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); localStorage.setItem('q.hifzFlip', 'true'); }); await hzBack(k); await go('#/', 200);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); localStorage.setItem('q.hifzFlip', 'true'); }); await hzBack(k); await go('#/', 200);
     return assert(!a[0] && a[1] && !b2[0] && !b2[1] && b2[2] === false && h === '#/p/' + P6 && !w[0] && !w[1] && w2[0] && w2[1] === true && rv[0] && rv[1], JSON.stringify([a, b2, h, w, w2, rv])); });
   // ---------- 5.17 (Sprint C): S3 اختبار المتشابهات، S5 التلقين، S8 الصوت من غير إنترنت ومؤقت النوم ----------
   const G517 = 'نسخة 5.17 (Sprint C)';
@@ -1440,7 +1441,7 @@ async function fresh(ctx, vp) {
     const bar = await ev(() => [!!document.querySelector('#ayahBar button[data-c="x"]'), !!document.querySelector('.wm-dlg')]);
     await ev(() => { const x = document.querySelector('#ayahBar button[data-c="x"]'); if (x) x.click(); }); await p.click('#sHifz'); await wait(500);
     await longPress(await wordPt(5, 1)); const hz = await ev(() => !!document.querySelector('.wm-dlg'));
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back').forEach(e => e.remove()); localStorage.setItem('q.mode', '"pages"'); }); await p.reload(); await wait(600);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back').forEach(e => e.remove()); localStorage.setItem('q.mode', '"pages"'); }); await p.reload(); await wait(600);
     return assert(bar[0] && !bar[1] && !hz, JSON.stringify([bar, hz])); });
   await check(G518, 'S10: الإعدادات بتكتب «آخر نسخة من # يوم» وبتعلّم النسخة القديمة', async () => {
     await ev(d => { localStorage.setItem('q.lastBackup', JSON.stringify(d)); }, dAgo(40)); await go('#/', 200); await p.click('#btnSettings'); await wait(300);
@@ -1652,7 +1653,7 @@ async function fresh(ctx, vp) {
       await p.click('#hifzBar [data-c="mic"]'); await wait(200); await ev(() => window.onRecite('', 'state:listening')); await ev(() => { window.__v = 0; window.__a = 0; });
       for (const a of seq) { await ev(t => window.onRecite(t, 'final'), await T(a)); await wait(400); }
       res.push(await ev(() => [window.__v, window.__a, Object.keys(window.__rec.skp).length]));
-      await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(300);
+      await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(300);
     }
     await ev(() => { window.AudioContext = window.__ac0; navigator.vibrate = window.__vb0; if (window.AppBridge) window.AppBridge.buzzPattern = window.__bp0; delete window.ReciteBridge; });
     return assert(res[0][0] === 0 && res[0][1] === 0 && res[0][2] === 4 && res[1][0] === 1 && res[1][1] === 1 && res[1][2] === 6 && res[2][0] === 0 && res[2][1] === 0 && res[2][2] === 0, JSON.stringify(res)); });
@@ -1675,7 +1676,7 @@ async function fresh(ctx, vp) {
       await ev(() => window.scrollTo(0, document.documentElement.scrollHeight)); await wait(400);
       res.push(await ev(() => { const bar = document.getElementById('hifzBar').getBoundingClientRect(), mo = document.getElementById('pDark').getBoundingClientRect(), nv = document.querySelector('.page-nav').getBoundingClientRect();
         return [Math.round(bar.top), Math.round(mo.bottom), Math.round(nv.bottom), mo.bottom <= bar.top && nv.bottom <= bar.top]; }));
-      await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(300);
+      await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(300);
     }
     await p.setViewportSize({ width: 390, height: 844 });
     return assert(res.every(r => r[3]), JSON.stringify(res)); });
@@ -1700,7 +1701,7 @@ async function fresh(ctx, vp) {
         seen[id] = await ev(() => { const m = document.querySelector('.hifz-mask'), cs = getComputedStyle(m), bf = getComputedStyle(m, '::before'); return [cs.backgroundColor + '|' + cs.backgroundImage.slice(0, 30) + '|' + cs.boxShadow.slice(0, 40), m.style.getPropertyValue('--bx'), bf.filter, bf.backgroundImage.slice(0, 12)]; }); }
       const vals = Object.values(seen).map(v => v[0]);
       out3.push([new Set(vals).size === 3]);
-      await ev(() => { document.getElementById('settings').hidden = true; const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); localStorage.removeItem('q.maskStyle'); });
+      await ev(() => { document.getElementById('settings').hidden = true; const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); localStorage.removeItem('q.maskStyle'); });
     }
     await ev(() => { localStorage.removeItem('q.theme'); localStorage.removeItem('q.pageBg'); localStorage.removeItem('q.maskStyle'); }); await p.reload(); await wait(600);
     const fb = (require('fs').readFileSync(__dirname + '/../../web/style.css', 'utf8').match(/background: #[0-9a-f]{6}; background: color-mix/g) || []).length;
@@ -1710,7 +1711,7 @@ async function fresh(ctx, vp) {
   await check(G528, '#13: «المصحف» في «اختبار الحفظ» بيخفي نفس آيات الاختبار بس (زي «اختبرني» في الخريطة)، والمايك بيقف بعد آخر آية', async () => {
     await ev(() => { localStorage.setItem('q.mode', '"pages"'); localStorage.removeItem('q.turn'); localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 112, from: 1 })); });
     await p.reload(); await wait(800); await ev(() => { window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; });
-    const close = () => ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
+    const close = () => ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); });
     const masks = () => ev(() => [...document.querySelectorAll('.hifz-mask')].map(m => m.style.cssText).sort().join(';'));
     await go('#/hifzmap', 500); await ev(() => window.hzTestStart({ k: 'a', s: 112, a1: 1, a2: 4, w: 'o' }, 'm')); await wait(1500); const ref = await masks(); await close(); await wait(300);
     await go('#/hifztest/112', 800); await p.click('#htPages'); await wait(1500); const got = await masks();
@@ -1727,7 +1728,7 @@ async function fresh(ctx, vp) {
       await ev(() => { localStorage.setItem('q.mode', '"pages"'); localStorage.setItem('q.turn', '"v"'); }); await p.reload(); await wait(900);
       await go('#/hifzmap', 500); await ev(() => window.hzTestStart({ k: 'a', s: 80, a1: 18, a2: 42, w: 'o' }, 'm')); await wait(1800);
       out.push(await ev(() => { const v = document.querySelector('.vbar'), b = document.getElementById('hifzBar'); if (!v || !b) return [!!v, !!b]; const vr = v.getBoundingClientRect(), br = b.getBoundingClientRect(), d = document.getElementById('vDark').getBoundingClientRect(); return [vr.bottom <= br.top + 0.5, d.height > 0, getComputedStyle(v).display !== 'none', Math.round(vr.bottom), Math.round(br.top)]; }));
-      await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(300);
+      await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(300);
     }
     await ev(() => localStorage.removeItem('q.turn')); await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await wait(600);
     return assert(out.every(r => r[0] && r[1] && r[2]), JSON.stringify(out)); });
@@ -1741,8 +1742,17 @@ async function fresh(ctx, vp) {
     for (let i = 0; i < 6; i++) { await ev(() => window.onRecite('ما', 'partial')); await wait(350); }
     await wait(1500); const after = await ev(() => [location.hash, scrollY, window.reciteLineRect()]);
     await recAyat(b2[0], b2[1], b2[1]); await wait(900); const lr = await ev(() => window.reciteLineRect());
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; localStorage.removeItem('q.turn'); }); await p.reload(); await wait(600);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; localStorage.removeItem('q.turn'); }); await p.reload(); await wait(600);
     return assert(at[0] === after[0] && Math.abs(after[1] - at[1]) < 300 && after[2] === null && lr && lr.top > 0 && lr.bottom < 844, JSON.stringify([at, after, lr])); });
+  // 5.57: an address asked for while the page is still moving (next place of a review, a button) must not be written over by the scroll watcher
+  await check('نسخة 5.29', '5.57: القراءة العمودية والصفحة تتحرك: طلب شاشة أو صفحة أخرى لا يضيع، والمراقب يتابع الصفحة بعده', async () => {
+    await ev(() => { localStorage.setItem('q.mode', '"pages"'); localStorage.setItem('q.turn', '"v"'); }); await p.reload(); await wait(700);
+    const ask = h => ev(h => { const bx = document.querySelector('.page-box.vp').getBoundingClientRect().height; location.hash = h; window.scrollBy(0, bx * 2); window.dispatchEvent(new Event('scroll')); return location.hash; }, h);
+    await go('#/p/60', 1500); const a = await ask('#/p/300'); await wait(1500); const a2 = await ev(() => location.hash);
+    await ev(() => window.scrollBy(0, document.querySelector('.page-box.vp').getBoundingClientRect().height)); await wait(500); const f = await ev(() => location.hash);
+    const b = await ask('#/more'); await wait(700); const b2 = await ev(() => [location.hash, !document.querySelector('.vpages')]);
+    await ev(() => localStorage.removeItem('q.turn')); await go('#/', 300); await p.reload(); await wait(500);
+    return assert(a === '#/p/300' && a2 === '#/p/300' && f === '#/p/301' && b === '#/more' && b2[0] === '#/more' && b2[1], JSON.stringify([a, a2, f, b, b2])); });
   // ---------- 5.53 A9: a drag UP in the vertical view holds the auto-scroll until «تابِع» or the reading reaches the bottom ----------
   const G553a = 'نسخة 5.53 (A9)';
   await check(G553a, 'A9: القراءة العمودية بالمايك: سحب الصفحة لأعلى يوقف التمرير التلقائي أكثر من ٢ ث (الصفحة تبقى مكانها) ويظهر «تابِع»؛ الضغط عليه يرجع للسطر الحالي ويختفي الزر', async () => {
@@ -1759,7 +1769,7 @@ async function fresh(ctx, vp) {
     const y2 = await ev(() => scrollY), held = await ev(() => !!document.getElementById('capGo'));
     await ev(() => { const g = document.getElementById('capGo'); if (g) g.click(); }); await wait(1500);
     const y3 = await ev(() => scrollY), gone = await ev(() => !document.getElementById('capGo')), lr3 = await ev(() => window.reciteLineRect());
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; localStorage.removeItem('q.turn'); }); await p.reload(); await wait(600);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; localStorage.removeItem('q.turn'); }); await p.reload(); await wait(600);
     return assert(y0 - y1 >= 250 && btn1 && btn1[0] && btn1[1] === 'تابِع' && btn1[2] === 'تابِع' && btn1[3] && Math.abs(y2 - y1) <= 5 && held && gone && y3 > y2 + 100 && lr3 && lr3.top > 0 && lr3.bottom < 844, JSON.stringify([y0, y1, y2, y3, btn1, held, gone, lr0, lr3])); });
   await check(G553a, 'A9: بعد السحب لأعلى، لمّا القراءة توصل أسفل الشاشة يُرفع الإيقاف ويختفي «تابِع»؛ وإيقاف المايك يزيل الزر', async () => {
     await ev(() => { localStorage.setItem('q.mode', '"pages"'); localStorage.setItem('q.turn', '"v"'); }); await p.reload(); await wait(900);
@@ -1775,7 +1785,7 @@ async function fresh(ctx, vp) {
     const off1 = await ev(() => !document.getElementById('capGo'));
     await ev(() => { window.dispatchEvent(new Event('touchstart')); window.scrollBy(0, -400); }); await wait(150);
     const on2 = await ev(() => !!document.getElementById('capGo'));
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(500);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); }); await wait(500);
     const off2 = await ev(() => !document.getElementById('capGo'));
     await ev(() => { delete window.ReciteBridge; localStorage.removeItem('q.turn'); }); await p.reload(); await wait(600);
     return assert(on1 && off1 && on2 && off2, JSON.stringify([on1, off1, on2, off2])); });
@@ -1803,7 +1813,7 @@ async function fresh(ctx, vp) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt[0], y: pt[1] }] }); await wait(800); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
     const c1 = await cnt();
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; }); await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await wait(600);
+    await ev(() => { const x = document.querySelector('#hifzBar [data-c="x"]'); if (x) x.click(); const zq = document.querySelector('.hz-choice .dlg-no'); if (zq) zq.click(); document.querySelectorAll('.dlg-back, .cheer').forEach(e => e.remove()); delete window.ReciteBridge; }); await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await wait(600);
     return assert(/^✗ ٤ · ✓ ١٬?٢٣٤$|^✗ ٤ · ✓ ١٢٣٤$/.test(ui.t) && ui.vis && !ui.hit && !ui.hit2 && ui.inside && c1 - c0 === 1, JSON.stringify([ui, c0, c1])); });
   // ---------- 5.30 Sprint 4 (#51): the review ward by rub' al-hizb, ladder 1/3/7/14/30, pass line 80 ----------
   const G530 = 'نسخة 5.30 S4';
@@ -1814,8 +1824,8 @@ async function fresh(ctx, vp) {
   await check(G530, 'T2: رسوب (٥٠٪) على ربع فاصله ١٤ ← يوم و lp=١، وأول نجاح ٩٥٪ بعده ← ٧ (نص ١٤)', async () => {
     const r = await ev(a => { const f = hzNextIv({ r: a[0], iv: 14, lp: 0 }, 50); const g = hzNextIv(Object.assign({}, f, { r: a[1] }), 95); return [f.iv, f.lp, f.piv, g.iv, g.piv || 0]; }, [dAgo(14), dAgo(1)]);
     assert(JSON.stringify(r) === '[1,1,14,7,0]', JSON.stringify(r)); return JSON.stringify(r); });
-  await check(G530, 'T3: ٧٩ ← يوم، ٨٠/٨١/٨٩ ← نفس الفاصل، ٩٠ ← الدرجة اللي بعده', async () => {
-    const r = await ev(d => [79, 80, 81, 89, 90].map(p => hzNextIv({ r: d, iv: 7, lp: 0 }, p).iv), dAgo(5));
+  await check(G530, 'T3: ٨٤ ← يوم، ٨٥/٨٦/٨٩ ← نفس الفاصل، ٩٠ ← الدرجة اللي بعده (نسبة الإتقان الافتراضية ٨٥، 5.57)', async () => {
+    const r = await ev(d => [84, 85, 86, 89, 90].map(p => hzNextIv({ r: d, iv: 7, lp: 0 }, p).iv), dAgo(5));
     assert(JSON.stringify(r) === '[1,7,7,7,14]', JSON.stringify(r)); return JSON.stringify(r); });
   await check(G530, 'T4: مراجعة تانية في نفس اليوم ما بتكبّرش الفاصل', async () => {
     const r = await ev(d => [hzNextIv({ r: d, iv: 7, lp: 0 }, 95).iv, hzNextIv({ r: d, iv: 3, lp: 0 }, 99).iv], dAgo(0));
@@ -2853,6 +2863,7 @@ async function fresh(ctx, vp) {
   const hzOpen = async (hash, o = {}) => {
     const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 } });
     if (o.mic !== false) await c.addInitScript(() => { window.ReciteBridge = { start() {}, stop() {}, setHints() {} }; });
+    if (o.wday != null) await c.addInitScript(w => { const RD = Date, off = ((w - new RD().getDay() + 7) % 7) * 864e5; const FD = function (...a) { return a.length ? new RD(...a) : new RD(RD.now() + off); }; FD.prototype = RD.prototype; FD.now = () => RD.now() + off; FD.UTC = RD.UTC; FD.parse = RD.parse; window.Date = FD; }, o.wday);   // the clock moved on to a given weekday (0 = Sunday): the default plan has no majlis on Thursday and Friday
     if (o.nowd) await c.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); });   // C14b: the automatic start of the home question is skipped under automation
     if (o.bridge) await c.addInitScript(() => { window.AppBridge = { alarms: null, setAlarms(j) { this.alarms = JSON.parse(j); }, buzz() {}, buzzPattern() {}, tick() {} }; });   // C7: captures the reminders
     await fresh(c, { width: o.w || 390, height: o.h || 844 });
@@ -4265,7 +4276,7 @@ async function fresh(ctx, vp) {
       && R.bothF.join() === ['٢', '٣', '٤', '٥', '٦'].map(x => 'السؤال ' + x + ' من ٦').join()
       && R.newB.join() === ['sum', 'السؤال ٦ من ٦', 'السؤال ٥ من ٦', 'السؤال ٤ من ٦', 'السؤال ٣ من ٦', 'السؤال ٢ من ٦', 'السؤال ١ من ٦'].join() && R.keepB.length === 6 && R.keepB[5] === 'السؤال ١ من ٥' && R.bothB.length === 7 && R.bothB[6] === 'السؤال ١ من ٦', JSON.stringify(R)); });
   await check(GC22, 'C22 Q2: «أثبّت»: الملخص بلا ورد ولا ختم، وفيه سطر اختبار التحديد وطوله، وبدء الخطة بيكتب nn و٤٨ وحدة تنتظر بدون سجل', async () => {
-    const A = await c22Open('keep', { pre: C22P() }); await c22Juz([1, 2, 3, 4, 5, 6]); await c22Fwd();
+    const A = await c22Open('keep', { pre: C22P(), wday: 6 }); await c22Juz([1, 2, 3, 4, 5, 6]); await c22Fwd();
     const s = await ev(() => ({ big: document.querySelector('.hz-big').innerText.replace(/\s+/g, ' '), note: document.querySelector('.hz-sheikh').innerText.replace(/\s+/g, ' '), mins: document.querySelector('.hz-mins').innerText, st: document.querySelector('[data-a=start]').innerText }));
     const pr = await c22Prog(); const led = await ev(() => localStorage.getItem('q.hzSched')); await A.c.close();
     return assert(!/الختم|وجه في كل مجلس/.test(s.big) && /اختبار محفوظك ومراجعته/.test(s.big) && /اختبار التشخيص \(الأجزاء ١–٦\): نحو ٣٠ سؤالًا في مجلس أو مجلسين/.test(s.note) && /اختبار التشخيص/.test(s.st)
@@ -4304,7 +4315,7 @@ async function fresh(ctx, vp) {
     await hzClick('ward', 0.25); const r2 = await ev(() => document.querySelector('[data-a=editsave]').disabled); await A.c.close();
     return assert(/ربع وجه حتى ينتهي اختبار التشخيص/.test(r.w) && r.dis && !r2, JSON.stringify([r, r2])); });
   await check(GC22, 'C22b: «أثبّت»: التسمية بالأجزاء المعلنة (١–٣ و٢٨) لا بالمدى، والموضع بدل الربع مع جزء ≥ ٢٨، والدقائق في الملخص = الرئيسية = بطاقة المركز في اليوم الأول، والحلقة ٠٪', async () => {
-    const A = await c22Open('keep', { pre: C22P() }); await c22Juz([1, 2, 3, 28]); const j = await hzTxt('.hz-info'); await c22Fwd();
+    const A = await c22Open('keep', { pre: C22P(), wday: 6 }); await c22Juz([1, 2, 3, 28]); const j = await hzTxt('.hz-info'); await c22Fwd();
     const s = await ev(() => ({ big: document.querySelector('.hz-big').innerText.replace(/\s+/g, ' '), note: document.querySelector('.hz-sheikh').innerText.replace(/\s+/g, ' '), mins: document.querySelector('.hz-mins').innerText }));
     const pr = await c22Prog(); const home = await ev(() => ({ mins: (document.querySelector('.hz-mins') || {}).innerText, rev: [...document.querySelectorAll('.hz-st')].map(e => e.innerText.replace(/\s+/g, ' '))[0], pt: document.querySelector('.hz-pt').innerText }));
     await hzClick('plan'); const pl = await hzTxt('#hzPlan'); await A.c.close();
@@ -4597,6 +4608,454 @@ async function fresh(ctx, vp) {
     const r = await ev(() => { const t = () => { const t0 = performance.now(), pc = hifzPageColors(); return [Math.round(performance.now() - t0), pc.pct]; }; return [t(), t(), Object.keys(JSON.parse(localStorage.getItem('q.hifzAyat'))).length]; });
     console.log('5.56 hifzPageColors ms (cold, warm):', r[0][0], r[1][0]);
     assert(r[2] === 6236 && r[0][1] === 100 && r[0][0] < 150 && r[1][0] < 150, JSON.stringify(r)); return 'ms cold ' + r[0][0] + ' warm ' + r[1][0]; });
+  // ---------- 5.57: a rub' recited in parts of 10 ayat is scheduled like one session over all of them ----------
+  const G557 = 'نسخة 5.57';
+  const check557 = (name, fn) => check(G557, name, async () => { await go('#/', 150); const k = await save556(), rs = await ev(() => localStorage.getItem('q.hzResume')); await clear556(); await lib556();
+    await ev(() => { localStorage.setItem('q.hzSched', '{}'); window.hzFromSet(false); });
+    try { return await fn(); } finally { await back556(k); await ev(v => v === null ? localStorage.removeItem('q.hzResume') : localStorage.setItem('q.hzResume', v), rs); await go('#/', 150); } });
+  // unit 146 = 26:1-51, six parts in the word test
+  const ST557 = { lv: 100, s: 26, from: 1, to2: 51 };
+  const ay557 = (a1, a2) => { const m = {}; for (let a = a1; a <= a2; a++) m['26:' + a] = true; return m; };
+  // every part: miss the first words[part] hidden words, end it, then «الآيات التالية»; reload = reopen the page after that many parts
+  const parts557 = async (o) => { o = o || {}; await ev(st => localStorage.setItem('q.hifzTest', JSON.stringify(st)), ST557); await go('#/', 150); await go('#/hifztest/26', 900);
+    let n = 0, T = 0, W = 0;
+    for (;;) {
+      const c = await ev(k => { const w = [...document.querySelectorAll('.ht-w')]; w.slice(0, k).forEach(x => x.click()); return [w.length, document.querySelectorAll('.ht-w.miss').length]; }, (o.miss || [])[n] || 0);
+      T += c[0]; W += c[1]; n++;
+      await ev(() => window.__htFinish()); await wait(200);
+      if (!(await ev(() => !!document.getElementById('htNext'))) || n > 8) break;
+      await p.click('#htNext'); await wait(400);
+      if (o.reload === n) { await p.reload(); await wait(900); await go('#/', 150); await go('#/hifztest/26', 900); await lib556(); }
+    }
+    const r = await ev(() => [JSON.parse(localStorage.getItem('q.hzSched') || '{}')['146'] || null, 'pa' in JSON.parse(localStorage.getItem('q.hifzTest'))]);
+    return { n, T, W, e: r[0], pa: r[1] }; };
+  await check557('أ: ربع ٢٦:١-٥١ على ستة أجزاء يدخل الجدول مرة واحدة (بفاصل ٣)، ولو أُعيد تحميل الصفحة بين جزأين', async () => {
+    const u = await ev(() => { const x = hzUnits().find(y => y.id === '146'); return [x.s0, x.a0, x.s1, x.a1].join(); }); assert(u === '26,1,26,51', u);
+    const a = await parts557(); await ev(() => { localStorage.setItem('q.hzSched', '{}'); localStorage.removeItem('q.hifzAyat'); });
+    const c = await parts557({ reload: 2 });
+    assert([a, c].every(x => x.n === 6 && x.e && x.e.iv === 3 && x.e.res === 100 && x.e.lp === 0 && !x.pa), JSON.stringify([a, c])); });
+  await check557('ب: ربع له فاصل ٧ من ٨ أيام: الأجزاء تعطي ما تعطيه جلسة واحدة على الربع كله', async () => {
+    const want = await ev(([old, m]) => { localStorage.setItem('q.hzSched', JSON.stringify({ 146: old })); hzRecord(m, 100, {});
+      const e = JSON.parse(localStorage.getItem('q.hzSched'))['146']; localStorage.setItem('q.hzSched', JSON.stringify({ 146: old })); localStorage.removeItem('q.hifzAyat'); return e; }, [{ r: dAgo(8), iv: 7, lp: 0 }, ay557(1, 51)]);
+    const x = await parts557(), f = e => e && [e.r, e.iv, e.res, e.lp].join();
+    assert(want.iv === 14 && f(x.e) === f(want) && !x.pa, JSON.stringify([want, x])); });
+  await check557('ج: أخطاء في جزأين: النتيجة = الصحيح ÷ المختبَر من الربع كله لا من آخر جزء', async () => {
+    const x = await parts557({ miss: [0, 8, 4] }), res = Math.round((x.T - x.W) * 100 / x.T);
+    assert(x.W === 12 && res < 100 && x.e && x.e.res === res, JSON.stringify([res, x])); });
+  await check557('د: hzRecord بمُجمِّع الأجزاء: الجزء المعاد لا يُعدّ مرتين، وأقل من نصف الربع لا يُجدول، والرسوب بعد الجدولة يلغيها، والمُجمِّع القديم يُهمل', async () => {
+    const r = await ev(([A, B, all]) => { const S = () => JSON.parse(localStorage.getItem('q.hzSched') || '{}')['146'] || null, P = {}, bad = {};
+      const no = m => Object.fromEntries(Object.keys(m).map(k => [k, false])), some = Object.assign({}, A, { '26:10': false, '26:11': false });
+      hzRecord(some, 90, { parts: P, bad: { '26:10': 1, '26:11': 1 } }); hzRecord(A, 100, { parts: P });
+      const once = [S(), Object.keys(P.m || {}).length, Object.keys(P.bad || {}).length];
+      hzRecord(B, 100, { parts: P }); const full = S();
+      localStorage.setItem('q.hzSched', '{}'); localStorage.removeItem('q.hifzAyat'); const Q = {};   // earlier rv would refill the unit (hzSchedData)
+      hzRecord(all, 100, { parts: Q }); const first = S(); hzRecord(no(B), 0, { parts: Q }); const after = S();
+      return { once, full, first, after }; }, [ay557(1, 20), ay557(21, 51), ay557(1, 35)]);
+    await ev(([st, d]) => { localStorage.setItem('q.hifzTest', JSON.stringify(Object.assign({}, st, { pa: { d: d, m: { '26:40': true }, bad: {}, tw: {}, u: {} } }))); }, [ST557, dAgo(5)]);
+    await go('#/hifztest/26', 900); await ev(() => window.__htFinish()); await wait(200);
+    const pa = await ev(() => { const x = JSON.parse(localStorage.getItem('q.hifzTest')).pa; return x ? Object.keys(x.m).length : null; });
+    assert(!r.once[0] && r.once[1] === 20 && r.once[2] === 0 && r.full && r.full.res === 100 && r.full.iv === 3 && r.first && !r.after && pa === 10, JSON.stringify([r, pa])); });
+  await check557('و: قائمة الضعف في البرنامج: لا تُحدَّث بدرجة جزء وسط الجلسة، بل عند اكتمال الربع أو آخر جزء', async () => {
+    const r = await ev(([A, B, C]) => { const old = [window.HZP, localStorage.getItem('q.hzProg')], calls = []; let P = {};
+      window.HZP = { weakResult: (p, u, sc) => { calls.push(u + '=' + sc); return { prog: p }; } }; localStorage.setItem('q.hzProg', JSON.stringify({ st: 'on' }));
+      try {
+        const bad = Object.fromEntries(Object.keys(A).map(k => [k, false]));
+        hzRecord(bad, 0, { parts: P }); hzRecord(B, 100, { parts: P }); const mid = calls.length; hzRecord(C, 100, { parts: P }); const whole = calls.slice();
+        calls.length = 0; P = {}; hzRecord(Object.assign({}, A, B), 100, { parts: P }); const open = calls.length; hzRecord(B, 100, { parts: P, last: true });
+        return { mid, whole, open, last: calls.slice() };
+      } finally { window.HZP = old[0]; if (old[1] === null) localStorage.removeItem('q.hzProg'); else localStorage.setItem('q.hzProg', old[1]); } }, [ay557(1, 10), ay557(11, 35), ay557(36, 51)]);
+    assert(r.mid === 0 && r.whole.length === 1 && /^146=/.test(r.whole[0]) && r.open === 0 && r.last.join() === '146=100', JSON.stringify(r)); });
+  await check557('هـ: hzRecord العادي كما هو: أقل من نصف الربع لا يُجدول، وكله يُجدول', async () => {
+    const r = await ev(([A, all]) => { const S = () => JSON.parse(localStorage.getItem('q.hzSched') || '{}')['146'] || null;
+      hzRecord(A, 100, {}); const a = S(); hzRecord(all, 100, {}); return [a, S()]; }, [ay557(1, 20), ay557(1, 51)]);
+    assert(!r[0] && r[1] && r[1].iv === 3 && r[1].res === 100, JSON.stringify(r)); });
+  // M1-b: the mastery mark (q.hzPass, default 85) decides the date and the ward only
+  const pass557 = (v, fn, a) => ev(([v, src, a]) => { const k0 = localStorage.getItem('q.hzPass'); if (v == null) localStorage.removeItem('q.hzPass'); else localStorage.setItem('q.hzPass', v);
+    try { return (0, eval)('(' + src + ')')(a); } finally { if (k0 === null) localStorage.removeItem('q.hzPass'); else localStorage.setItem('q.hzPass', k0); } }, [v, fn.toString(), a]);
+  await check557('ز: نسبة الإتقان: الافتراضي ٨٥ (٨٤ يوم واحد، ٨٥ الفاصل نفسه)، و٨٠ كالقاعدة القديمة، و٩٥ لا تطيل الفاصل إلا من ٩٥، وقيمة تالفة = ٨٥', async () => {
+    const f = d => [79, 80, 84, 85, 89, 90, 94, 95].map(p => hzNextIv({ r: d, iv: 7, lp: 0 }, p).iv).join();
+    const r = [await pass557(null, f, dAgo(5)), await pass557('80', f, dAgo(5)), await pass557('95', f, dAgo(5)), await pass557('"x"', f, dAgo(5))];
+    const nw = await pass557(null, () => [79, 80, 84, 85, 90].map(p => (hzNextIv(null, p) || {}).iv || 0).join());
+    assert(r.join('|') === '1,1,1,7,7,14,14,14|1,7,7,7,7,14,14,14|1,1,1,1,1,1,1,14|1,1,1,7,7,14,14,14' && nw === '0,1,1,1,3', JSON.stringify([r, nw])); });
+  await check557('ح: ربع مستحق بدرجة دون الحد يبقى في ورد اليوم، ثم يخرج عند بلوغه في اليوم نفسه؛ وغير المستحق لا يدخله', async () => {
+    const r = await pass557(null, ([all, d8, d2]) => { const W = () => hzWard().list.map(x => x.id).join(), S = () => JSON.parse(localStorage.getItem('q.hzSched'))['146'], bad = { '26:1': 1, '26:2': 1 }, tw = {};
+      Object.keys(all).forEach(k => { tw[k] = 0; }); tw['26:1'] = 6; tw['26:2'] = 6;   // 12 tested words, 2 wrong = 83%
+      const low = Object.assign({}, all, { '26:1': false, '26:2': false }), o = { bad, tw }, set = r => localStorage.setItem('q.hzSched', JSON.stringify({ 146: { r, iv: 7, lp: 0 } }));
+      set(d8); const w0 = W(); hzRecord(low, 83, o); const a = [W(), S().res, S().iv]; hzRecord(low, 83, o); const a2 = W(); hzRecord(all, 100, {}); const b = [W(), S().iv];
+      set(d2); hzRecord(low, 83, o); return { w0, a, a2, b, c: [W(), S().iv] }; }, [ay557(1, 51), dAgo(8), dAgo(2)]);
+    assert(JSON.stringify(r) === '{"w0":"146","a":["146",83,1],"a2":"146","b":["",1],"c":["",1]}', JSON.stringify(r)); });
+  await check557('ط: الحد لا يغيّر قاعدة ألوان الخريطة ولا قوائم السور ولا يعيد حساب موعد قديم', async () => {
+    const f = ([d]) => { const all = {}; for (let a = 1; a <= 6; a++) all['114:' + a] = { d, ok: 1, rv: d }; localStorage.setItem('q.hifzAyat', JSON.stringify(all));
+      localStorage.setItem('q.hzSched', JSON.stringify({ s114: { r: d, iv: 7, lp: 0, res: 82 } })); localStorage.setItem('q.hzRev', '{}');
+      const c = hzUnitStates().s.s114.c, S = localStorage.getItem('q.hzSched'); hzSchedData(); const same = localStorage.getItem('q.hzSched') === S, w = hzWard().list.length;
+      hzRecord({ '114:1': true }, 82, { rev: true, sp: { 114: 82 } }); return [c, same, w, !!JSON.parse(localStorage.getItem('q.hzRev'))[114]]; };
+    const r = [await pass557('80', f, [dAgo(1)]), await pass557('95', f, [dAgo(1)])];
+    assert(JSON.stringify(r) === '[[3,true,0,true],[3,true,0,true]]', JSON.stringify(r)); });
+  await check557('ي: «نسبة الإتقان» في صفحة المراجعة: ٨٥٪ أولًا، وتُحفظ، ويتغيّر السطر الشارح، والتنبيه فوق ٩٠، وبالإنجليزية', async () => {
+    const k0 = await ev(() => { const k = localStorage.getItem('q.hzPass'); localStorage.removeItem('q.hzPass'); return k; });
+    const st = () => ev(() => { const s = document.getElementById('hzPass'), h = document.querySelector('.hz-passh'); return [s && s.value, s && [...s.options].map(o => o.textContent).join(' '), h && h.textContent, !!document.querySelector('.hz-passw')]; });
+    await go('#/hifzlog', 500); const a = await st(); if (a[0]) await p.selectOption('#hzPass', '95'); await wait(200); const b = await st(), sv = await ev(() => localStorage.getItem('q.hzPass'));
+    await ev(() => localStorage.setItem('q.lang', '"en"')); await p.reload(); await wait(900); await go('#/', 200); await go('#/hifzlog', 500); const c = await st();
+    await ev(k => { localStorage.setItem('q.lang', '"ar"'); if (k === null) localStorage.removeItem('q.hzPass'); else localStorage.setItem('q.hzPass', k); }, k0); await p.reload(); await wait(900);
+    assert(a[0] === '85' && a[1] === '٨٠٪ ٨٥٪ ٩٠٪ ٩٥٪' && /٨٥٪/.test(a[2]) && !a[3] && b[0] === '95' && /٩٥٪/.test(b[2]) && b[3] && sv === '95' && c[0] === '95' && /95%/.test(c[2]) && !/[؀-ۿ]/.test(c[2]), JSON.stringify([a, b, sv, c])); });
+  // M1-c: a partial recitation takes only its mastered part out of the ward (hzSched entry pt), weak ayat first
+  const rub557 = n => ev(([r, n]) => localStorage.setItem('q.hzSched', JSON.stringify({ 146: { r, iv: 7, lp: 0 } })), [dAgo(n)]);
+  const ward557 = () => ev(() => { const u = QURAN.t && hzWard().list[0], g = (s, a) => { let n = 0; for (let i = 1; i < s; i++) n += QURAN.s[i - 1][3]; return n + a; }, o = g(26, 0) - 1; const e = JSON.parse(localStorage.getItem('q.hzSched'))['146'];
+    return { w: hzWard().list.map(x => x.id).join(), P: u ? hzWardPlan([u.id], 'o').map(p => [p[0] - o, p[1] - o].join('-')).join(' ') : '', pages: hzWard().pages, r: e.r, iv: e.iv, pt: e.pt ? Object.keys(e.pt.m).length : 0 }; });
+  await check557('ك: نصف ربع مستحق بإتقان: يخرج النصف وحده، والموعد لا يتأخر، والباقي يُكمله فيُحسب الربع كله', async () => {
+    await rub557(8); const w0 = await ward557(); await ev(m => hzRecord(m, 100, {}), ay557(1, 40)); const a = await ward557(); await ev(m => hzRecord(m, 100, {}), ay557(41, 51)); const b = await ward557();
+    assert(w0.P === '1-51' && a.w === '146' && a.P === '41-51' && a.iv === 7 && a.r === dAgo(8) && a.pages < w0.pages && b.w === '' && b.iv === 14 && b.r === dAgo(0) && b.pt === 0, JSON.stringify([w0, a, b])); });
+  await check557('ل: ما تعثّر فيه يأتي أولًا، ثم ما لم يُسمَّع، ولا يعود المتقن', async () => {
+    await rub557(8); await ev(m => { m['26:10'] = false; hzRecord(m, 95, {}); }, ay557(1, 30)); const a = await ward557();
+    await ev(m => { hzRecord(m, 100, {}); }, ay557(9, 11)); const b = await ward557();
+    assert(a.P === '9-11 31-51' && b.P === '31-51', JSON.stringify([a, b])); });
+  await check557('م: ربع كامل دون الحد: يبقى الضعيف وحده، وإتقانه في اليوم نفسه يُخرج الربع', async () => {
+    await rub557(8); await ev(m => { for (let i = 20; i <= 35; i++) m['26:' + i] = false; hzRecord(m, 60, {}); }, ay557(1, 51)); const a = await ward557();
+    await ev(m => hzRecord(m, 100, {}), ay557(20, 35)); const b = await ward557();
+    assert(a.w === '146' && a.P === '19-36' && a.iv === 1 && b.w === '' && b.iv === 1 && b.pt === 0, JSON.stringify([a, b])); });
+  await check557('ن: جزء أقدم من ٧ أيام لا يُحسب، والجزء المعاد لا يُعدّ مرتين، وأقل من النصف بخطأ لا يقرّب الموعد', async () => {
+    await rub557(8); await ev(m => { hzRecord(m, 100, {}); hzRecord(m, 100, {}); }, ay557(1, 40)); const a = await ward557();
+    await ev(d => { const S = JSON.parse(localStorage.getItem('q.hzSched')); if (S['146'].pt) S['146'].pt.d = d; localStorage.setItem('q.hzSched', JSON.stringify(S)); }, dAgo(8)); const b = await ward557();
+    await rub557(2); await ev(m => { Object.keys(m).forEach(k => { m[k] = false; }); hzRecord(m, 0, {}); }, ay557(1, 8)); const c = await ward557();
+    assert(a.P === '41-51' && a.pt === 40 && b.P === '1-51' && c.w === '' && c.iv === 7, JSON.stringify([a, b, c])); });
+  await check557('س: اختبار الكلمات على أجزاء: الجزء الأول يُحفظ في الورد، والكل يعطي نتيجة جلسة واحدة', async () => {
+    await rub557(8); await ev(st => localStorage.setItem('q.hifzTest', JSON.stringify(st)), ST557); await go('#/hifztest/26', 900); await ev(() => window.__htFinish()); await wait(200); const a = await ward557();
+    for (let i = 0; i < 8 && await ev(() => !!document.getElementById('htNext')); i++) { await p.click('#htNext'); await wait(500); await ev(() => window.__htFinish()); await wait(150); }
+    const b = await ward557(); assert(a.P === '11-51' && b.w === '' && b.iv === 14 && b.pt === 0, JSON.stringify([a, b])); });
+  await check557('ع: صفحة المراجعة تذكر ما بقي من الربع، وزره يفتح أول موضع ضعيف، وآخر الجلسة يطمئن (عربي وإنجليزي)', async () => {
+    await rub557(8); await ev(m => { m['26:10'] = false; hzRecord(m, 95, {}); }, ay557(1, 30));
+    await go('#/hifzlog', 500); const row = await ev(() => (document.querySelector('.hl-due small') || {}).textContent || ''); await p.click('.hl-due [data-test]'); await wait(900);
+    const T = await ev(() => { const t = hzTestInfo(); return t && [t.s, t.a, t.end, t.pt]; });
+    await go('#/', 300); await ev(() => { localStorage.removeItem('q.hzResume'); });
+    const fin = async () => { await rub557(8); await ev(() => localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 26, from: 42, to2: 51 }))); await go('#/', 150); await go('#/hifztest/26', 900); await ev(() => window.__htFinish()); await wait(300); return ev(() => (document.querySelector('.hz-kept') || {}).textContent || ''); };
+    const ar = await fin(); await ev(() => localStorage.setItem('q.lang', '"en"')); await p.reload(); await wait(900); const en = await fin();
+    await ev(() => localStorage.setItem('q.lang', '"ar"')); await p.reload(); await wait(900);
+    assert(/بقي منه ٢٢ آية/.test(row) && JSON.stringify(T) === '[26,9,"26:11",2]' && /جهدك محفوظ/.test(ar) && /saved/.test(en) && !/[؀-ۿ]/.test(en), JSON.stringify([row, T, ar, en])); });
+  await check557('ف: على المصحف: الموضع الثاني قبل الأول (الضعيف أولًا) يفتح صفحته ولا تهرب الصفحات، وينتهي الاختبار', async () => {
+    const m0 = await ev(() => { const m = localStorage.getItem('q.mode'); localStorage.setItem('q.mode', '"pages"'); return m; }); await p.reload(); await wait(900); await go('#/hifzlog', 500);
+    const r = await ev(async () => { let n = 0; for (let i = 1; i < 26; i++) n += QURAN.s[i - 1][3]; const w = ms => new Promise(q => setTimeout(q, ms)), seen = [];
+      hzTestStart({ k: 'u', id: '146', w: 'o' }, 'm', [[n + 38, n + 40], [n, n + 4]]); await w(900);
+      for (let i = 0; i < 260 && hzTestInfo(); i++) { const h = hzTestInfo().pn + ' ' + location.hash; if (seen[seen.length - 1] !== h) seen.push(h); const b = document.querySelector('#hifzBar .hz-main'); if (b) b.click(); await w(60); }
+      return { over: !hzTestInfo(), last: seen[seen.length - 1], want: QURAN.p[25][4], n: seen.length, seen }; });   // the page number differs between editions
+    await ev(m => { document.querySelectorAll('.dlg-back').forEach(d => d.remove()); if (m === null) localStorage.removeItem('q.mode'); else localStorage.setItem('q.mode', m); }, m0); await p.reload(); await wait(900);
+    assert(r.over && r.last === '2 #/p/' + r.want && r.n <= 4, JSON.stringify(r)); });
+  // A7-a: a cut session (the page is reloaded = the app was killed) keeps every word's verdict and the word counts
+  const mic557 = async sel => { await ev(sel => { document.querySelectorAll('.dlg-back,.cheer,.toast').forEach(e => e.remove()); document.querySelector(sel).click(); }, sel); await ev(() => onRecite('', 'state:listening')); await wait(120); };
+  const wd557 = (s, a) => ev(([s, a]) => QURAN.t[s - 1][a - 1].split(' ').filter(w => /[\u0621-\u064A\u0671]/.test(w)), [s, a]);
+  const say557 = async (t, k) => { await ev(([t, k]) => onRecite(t, k), [t, k]); await wait(110); };
+  const BAR557 = '#hifzBar [data-c="mic"]';
+  const cut557 = async () => { await p.addInitScript(() => { window.ReciteBridge = window.ReciteBridge || { start() {}, stop() {}, setHints() {} }; }); await p.reload(); await wait(900); await lib556(); };
+  const back557 = async () => { await go('#/hifzlog', 700); const b = await ev(() => { const x = document.getElementById('hzResume'); if (x) x.click(); return !!x; }); await wait(900); return b; };
+  // a mushaf test of 67:1-5 with the fake mic on; fn runs in it
+  const mush557 = async fn => {
+    const m0 = await ev(() => { const m = localStorage.getItem('q.mode'); localStorage.setItem('q.mode', '"pages"'); localStorage.setItem('q.micTips', '1'); return m; });
+    await cut557();
+    try { await ev(() => localStorage.removeItem('q.reciteLog')); await ev(() => hzTestStart({ k: 'a', s: 67, a1: 1, a2: 5, w: 'o' }, 'm')); await wait(900); return await fn(); }
+    finally { await ev(m => { document.querySelectorAll('.dlg-back').forEach(d => d.remove()); if (m === null) localStorage.removeItem('q.mode'); else localStorage.setItem('q.mode', m); }, m0); await p.reload(); await wait(900); } };
+  const log557 = () => ev(() => { const L = JSON.parse(localStorage.getItem('q.reciteLog') || '[]'), H = JSON.parse(localStorage.getItem('q.hifzAyat') || '{}'); return { n: L.length, ay: L[0] && L[0].ay, w: L[0] && L[0].w, bad: L[0] && L[0].bad, b: Object.fromEntries(Object.keys(H).filter(k => !H[k].ok).map(k => [k, H[k].b])), left: !!localStorage.getItem('q.hzResume') }; });
+  await check557('ص: على المصحف: أُغلق التطبيق داخل الآية ٣ ثم استُؤنف: كلمات ما قبل القطع وخطؤها في النتيجة، ولا يُحسب خطأ مرتين', async () => {
+    const r = await mush557(async () => { await mic557(BAR557); let all = 0; for (let a = 1; a <= 5; a++) all += (await wd557(67, a)).length;
+      for (let a = 1; a <= 2; a++) { const w = await wd557(67, a); if (a === 2) w[3] = 'زززز'; await say557(w.join(' '), 'final'); }
+      const w3 = await wd557(67, 3); await say557(w3.slice(0, 5).join(' '), 'partial'); await cut557(); const btn = await back557();
+      const cnt = await ev(() => (document.querySelector('#hifzBar .hz-cnt') || {}).textContent); await mic557(BAR557);
+      for (let a = 3; a <= 5; a++) await say557((await wd557(67, a)).join(' '), 'final'); await wait(1800); return { btn, all, cnt, L: await log557() }; });
+    assert(r.btn && r.L.n === 1 && r.L.ay === 5 && r.L.w === r.all && r.L.bad === 1 && JSON.stringify(r.L.b) === '{"67:2":1}' && /1|١/.test(r.cnt) && !r.L.left, JSON.stringify(r)); });
+  await check557('ق: على المصحف: القطع قبل اكتمال أول آية يحفظ كلماتها ويظهر زر الاستئناف', async () => {
+    const r = await mush557(async () => { await mic557(BAR557); await say557((await wd557(67, 1)).slice(0, 4).join(' '), 'partial'); await cut557();
+      const v = await ev(() => (JSON.parse(localStorage.getItem('q.hzResume') || '{}').state || {}).v), btn = await back557(); return { v, btn, info: await ev(() => { const T = hzTestInfo(); return T && [T.s, T.a, T.end]; }) }; });
+    assert(r.btn && JSON.stringify(r.info) === '[67,1,"67:5"]' && r.v && /^1111/.test(r.v['67:1']), JSON.stringify(r)); });
+  await check557('ر: على المصحف: كلمة كشفها «ذكِّرني» قبل القطع تبقى مكشوفة بعده، وتُحسب مرة واحدة', async () => {
+    const r = await mush557(async () => { const tap = () => ev(() => document.querySelector('#hifzBar .hz-main').click()); await mic557(BAR557); await tap(); await wait(150); const n0 = await ev(() => (JSON.parse(localStorage.getItem('q.hzResume') || '{}').state || {}).fg);
+      await cut557(); const btn = await back557(); await mic557(BAR557); await tap(); await wait(150); const fg = await ev(() => (JSON.parse(localStorage.getItem('q.hzResume') || '{}').state || {}));
+      return { btn, n0, fg: fg.fg, v: fg.v }; });
+    assert(r.btn && JSON.stringify(r.n0) === '{"67:1":1}' && JSON.stringify(r.fg) === '{"67:1":2}' && /^rr/.test(r.v['67:1']), JSON.stringify(r)); });
+  await check557('ش: اختبار الكلمات: بعد إغلاق التطبيق تعود الكلمات المخفية نفسها وما ظهر منها وحكمه، والنتيجة من كلمات المقطع كله', async () => {
+    const shot = () => ev(() => [...document.querySelectorAll('.ht-w, .ht-v')].map(e => e.classList.contains('ht-v') ? 'v' : !e.classList.contains('shown') ? '.' : e.classList.contains('miss') ? (e.dataset.tap ? 't' : '0') : '1').join(''));
+    const run = async lv => { await ev(lv => localStorage.setItem('q.hifzTest', JSON.stringify({ lv, s: 67, from: 1, to2: 6 })), lv); await go('#/', 150); await go('#/hifztest/67', 700);
+      await cut557(); await go('#/', 150); await go('#/hifztest/67', 700);
+      await mic557('#htMic'); for (let a = 1; a <= 2; a++) { const w = await wd557(67, a); if (a === 2) w.splice(2, 4, 'زززز', 'زززز', 'زززز', 'زززز'); await say557(w.join(' '), 'final'); }
+      await say557((await wd557(67, 3)).slice(0, 6).join(' '), 'partial'); await ev(() => [...document.querySelectorAll('.ht-w:not(.shown)')].pop().click()); const a0 = await shot(); await cut557(); await back557(); const a1 = await shot();
+      await mic557('#htMic'); for (let a = 3; a <= 6; a++) await say557((await wd557(67, a)).join(' '), 'final'); await wait(300); const a2 = await shot();
+      const res = await ev(() => document.getElementById('htRes').textContent.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))); return { a0, a1, a2, res, left: await ev(() => !!localStorage.getItem('q.hzResume')) }; };
+    const o = []; for (const lv of [25, 100]) { const r = await run(lv), hid = r.a2.replace(/v/g, '').length, miss = r.a2.replace(/[^0t]/g, '').length; r.ok = r.a0 === r.a1 && /1/.test(r.a0) && /0/.test(r.a0) && /t/.test(r.a0) && r.res.includes('تذكّرت ' + (hid - miss) + ' من ' + hid) && miss === r.a0.replace(/[^0t]/g, '').length && !r.left; o.push(r); }
+    assert(o.every(r => r.ok), JSON.stringify(o)); });
+  // A7-b: back at the last word: its page, the last words faded, going on from the next word is not a jump
+  const at557 = () => ev(() => { const r = JSON.parse(localStorage.getItem('q.hzResume') || 'null'), k = r && r.state.at && r.state.at.split(':').slice(0, 2).join(':');
+    return { at: r && r.state.at, label: r && r.label, hash: location.hash, prev: document.querySelectorAll('.hz-prevw').length, pk: [...new Set([...document.querySelectorAll('.hz-prevw')].map(e => e.dataset.k))], masks: document.querySelectorAll('.hifz-mask[data-k="' + k + '"]').length }; });
+  await check557('ت: على المصحف: الاستئناف من آخر كلمة: السطر السابق باهت، والإكمال من الكلمة التالية ليس قفزًا، والقطع مرة ثانية قبل الكلام لا يضيّع الموضع', async () => {
+    const r = await mush557(async () => { await mic557(BAR557); let all = 0; for (let a = 1; a <= 5; a++) all += (await wd557(67, a)).length;
+      for (let a = 1; a <= 2; a++) await say557((await wd557(67, a)).join(' '), 'final'); const w3 = await wd557(67, 3);
+      await say557(w3.slice(0, 9).join(' '), 'final'); await cut557(); await back557(); const a1 = await at557(); await cut557(); await back557(); const a2 = await at557();
+      await mic557(BAR557); await say557(w3.slice(9).join(' '), 'final'); const a3 = await at557(); for (let a = 4; a <= 5; a++) await say557((await wd557(67, a)).join(' '), 'final'); await wait(1800);
+      return { a1, a2, a3, all, L: await log557() }; });
+    assert(r.a1.at === '67:3:9' && r.a1.prev >= 8 && r.a1.pk.join() === '67:3' && r.a1.masks > 0 && JSON.stringify(r.a1) === JSON.stringify(r.a2) && r.a3.at === '67:4:0' && r.a3.prev === 0 && r.L.w === r.all && r.L.bad === 0, JSON.stringify(r)); });
+  await check557('ث: في المراجعة: القارئ قفز إلى الآية ٤ ثم انقطع: يعود إلى ما بعد آخر كلمة قالها، وما قرأه مكشوف وما تركه مخفي', async () => {
+    const r = await mush557(async () => { await ev(() => { hzTestStart({ k: 'u', id: '146', w: 'o' }, 'm', [[5241, 5245]]); }); await wait(900); const T0 = await ev(() => hzTestInfo()); await mic557(BAR557);
+      await say557((await wd557(67, 1)).join(' '), 'final'); await say557((await wd557(67, 4)).join(' '), 'final'); await say557((await wd557(67, 5)).slice(0, 3).join(' '), 'final');
+      await cut557(); await back557(); return { T0: [T0.s, T0.a, T0.end], a: await at557(), masked: await ev(() => hzTestInfo().masked) }; });
+    assert(r.T0.join() === '67,1,67:5' && r.a.at === '67:5:3' && /٥/.test(r.a.label) && r.a.prev >= 8 && r.masked.join() === '67:2,67:3,67:5', JSON.stringify(r)); });
+  await check557('خ: آية ممتدة على صفحتين: الاستئناف يفتح صفحة آخر كلمة لا أول الآية', async () => {
+    const pg = await ev(() => { for (let s = 2; s < 60; s++) for (let a = 1; a <= QURAN.s[s - 1][3]; a++) { const b = QURAN.r[s - 1][a - 1], ps = [...new Set(b.map(x => x[0]))]; if (ps.length === 2 && b.filter(x => x[0] === ps[1]).length >= 2 && b.filter(x => x[0] === ps[0]).length >= 2) return { s, a, ps }; } return null; });
+    if (!pg) return;   // this edition ends every page with an ayah end
+    const r = await mush557(async () => { await ev(g => hzTestStart({ k: 'a', s: g.s, a1: g.a, a2: g.a + 1, w: 'o' }, 'm'), pg); await wait(900); await mic557(BAR557); const w = await wd557(pg.s, pg.a);
+      for (let i = 0; i < w.length - 1; i += 6) { await say557(w.slice(i, Math.min(i + 6, w.length - 1)).join(' '), 'final'); await wait(400); } await wait(900); await cut557(); await back557(); return { n: w.length, a: await at557() }; });
+    assert(r.a.hash === '#/p/' + pg.ps[1] && r.a.at === pg.s + ':' + pg.a + ':' + (r.n - 1), JSON.stringify([pg, r])); });
+  await check557('ذ: اختبار الكلمات: بعد الاستئناف الكلمات السابقة باهتة والموضع ظاهر على الشاشة، ويزول البهتان مع أول كلمة', async () => {
+    const st = () => ev(() => { const a = [...document.querySelectorAll('.ht-w, .ht-v')], f = a.findIndex(e => e.matches('.ht-w:not(.shown)')), pr = a.map((e, i) => e.classList.contains('ht-prev') ? i : -1).filter(i => i >= 0), b = a[f].getBoundingClientRect(); return { f, pr, vis: b.top > 40 && b.bottom < innerHeight, sy: scrollY }; });
+    await ev(() => localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 67, from: 1, to2: 9 }))); await cut557(); await go('#/', 150); await go('#/hifztest/67', 700); await mic557('#htMic');
+    for (let a = 1; a <= 6; a++) await say557((await wd557(67, a)).join(' '), 'final'); const w7 = await wd557(67, 7); await say557(w7.slice(0, 3).join(' '), 'final');
+    await cut557(); await back557(); const a = await st(); await mic557('#htMic'); const b = await st(); await say557(w7.slice(3).join(' '), 'final'); const c = await st();
+    assert(a.pr.length === 8 && a.pr[7] === a.f - 1 && a.vis && b.vis && b.pr.length === 8 && !c.pr.length && c.f > a.f, JSON.stringify([a, b, c])); });
+  await check557('ض: عرض النص: بعد الاستئناف تظهر كلمات الآية المقطوعة باهتة وباقيها مخفي', async () => {
+    const r = await mush557(async () => { await ev(() => localStorage.setItem('q.mode', '"text"')); await cut557(); await ev(() => hzTestStart({ k: 'a', s: 67, a1: 1, a2: 5, w: 'o' }, 'm')); await wait(900); await mic557(BAR557);
+      await say557((await wd557(67, 1)).join(' '), 'final'); const w = await wd557(67, 2); await say557(w.slice(0, 4).join(' '), 'final'); await cut557(); await back557();
+      const o = () => ev(() => { const e = document.querySelector('#a2 .hz-said'); return { hash: location.hash, said: e && e.textContent.split(' ').length, col: e && getComputedStyle(e).color, rest: getComputedStyle(document.getElementById('a2')).color, hid: document.getElementById('a2').classList.contains('hid') }; });
+      const a = await o(); await mic557(BAR557); await say557(w.slice(4).join(' '), 'final'); return { a, b: await o() }; });
+    assert(r.a.said === 4 && r.a.hid && r.a.col !== r.a.rest && !r.b.hid && r.b.said === null, JSON.stringify(r)); });
+  // A7-c: an unfinished test is not dropped without asking; what was finished of it is recorded once, on its own day
+  const dlg557 = () => ev(() => { const d = document.querySelector('.hz-choice'); return d ? d.innerText.replace(/\s+/g, ' ').trim() : null; });
+  const pick557 = async c => { await ev(c => document.querySelector('.hz-choice ' + c).click(), c); await wait(900); };
+  const res557 = () => ev(() => { const r = JSON.parse(localStorage.getItem('q.hzResume') || 'null'), H = JSON.parse(localStorage.getItem('q.hifzAyat') || '{}'), T = hzTestInfo(); return { r: r && r.label, d: r && r.d, H: Object.keys(H).sort().map(k => k + '=' + H[k].ok + (H[k].b ? '/' + H[k].b : '') + '@' + H[k].d).join(' '), T: T && [T.s, T.a, T.end].join(), n: JSON.parse(localStorage.getItem('q.reciteLog') || '[]').length }; });
+  const age557 = n => ev(d => { const r = JSON.parse(localStorage.getItem('q.hzResume')); r.d = d; localStorage.setItem('q.hzResume', JSON.stringify(r));
+    const H = JSON.parse(localStorage.getItem('q.hifzAyat') || '{}'); Object.keys(H).forEach(k => { H[k].d = d; }); localStorage.setItem('q.hifzAyat', JSON.stringify(H)); }, dAgo(n));   // the marks of the ayat are written as they are recited
+  // 67:1 right, 67:2 with one wrong word, 67:3 half said, then the app is killed
+  const half557 = async () => { await mic557(BAR557); await say557((await wd557(67, 1)).join(' '), 'final'); const w = await wd557(67, 2); w[3] = 'زززز'; await say557(w.join(' '), 'final'); await say557((await wd557(67, 3)).slice(0, 5).join(' '), 'final'); await cut557(); };
+  const scope557 = () => ev(() => localStorage.setItem('q.hzScope', JSON.stringify({ k: 'a', s: 112, a1: 1, a2: 4, n: 1, q: 1, w: 'o' })));
+  await check557('ظ١: اختبار جديد من المراجعة يسأل أولًا: الإلغاء لا يغيّر شيئًا، و«أكمل السابق» يعود إليه، و«ابدأ الجديد» يسجّل ما تمّ مرة واحدة', async () => {
+    const r = await mush557(async () => { await half557(); await scope557(); await go('#/hifzlog', 700); const st = async () => { await ev(() => document.getElementById('hzGoM').click()); await wait(500); };
+      await st(); const txt = await dlg557(); await pick557('.hz-chx'); const c = [await dlg557(), await res557(), await ev(() => location.hash)];
+      await st(); await ev(() => window.qBack()); await wait(200); const bk = [await dlg557(), (await res557()).r];
+      await st(); await pick557('.dlg-ok'); const ok = await res557(); await cut557(); await go('#/hifzlog', 700); await st(); await pick557('.dlg-no'); return { txt, c, bk, ok, n: await res557() }; });
+    const t = dAgo(0), rec = `67:1=1@${t} 67:2=0/1@${t}`;
+    assert(/لديك اختبار لم يكتمل/.test(r.txt || '') && /الملك · الآية ٣ · اليوم/.test(r.txt) && r.c[0] === null && r.c[1].r && r.c[1].T === null && r.c[1].n === 0 && r.c[2] === '#/hifzlog' && r.bk[0] === null && r.bk[1]
+      && /^67,/.test(r.ok.T) && r.n.T === '112,1,112:4' && r.n.H === rec && r.n.n === 1 && r.n.r === null, JSON.stringify(r)); });
+  await check557('ظ٢: اختبار تُرك ٥ أيام: «استئناف» يسأل؛ «أكمل» يعود إلى الكلمة نفسها ولا يغيّر يومه قبل أول كلمة، و«بداية جديدة» يسجّل بتاريخ يومه ويبدأ من أوله', async () => {
+    const r = await mush557(async () => { await half557(); const at0 = await ev(() => JSON.parse(localStorage.getItem('q.hzResume')).state.at); await age557(2); await back557(); const two = [await dlg557(), (await res557()).T]; await cut557(); await age557(5);
+      await back557(); const txt = await dlg557(); await pick557('.dlg-ok'); const a = await res557(), at = await ev(() => JSON.parse(localStorage.getItem('q.hzResume')).state.at); await cut557();
+      await back557(); await pick557('.dlg-no'); const b = await res557(); return { two, txt, at0, at, a, b, left: await ev(() => hzTestInfo().masked.length) }; });
+    const d = dAgo(5);
+    assert(r.two[0] === null && /^67,/.test(r.two[1]) && /أتُكمل هذا الاختبار/.test(r.txt || '') && /منذ ٥ أيام/.test(r.txt) && r.at === r.at0 && r.at === '67:3:5' && r.a.d === d && r.b.T === '67,1,67:5' && r.b.H === `67:1=1@${d} 67:2=0/1@${d}` && r.b.r === null && r.b.n === 1 && r.left === 5, JSON.stringify(r)); });
+  await check557('ظ٣: اختبار الكلمات وفي الانتظار اختبار آخر: أول ضغطة على كلمة والمايك يسألان، ولا تُكشف كلمة ولا يضيع الأول', async () => {
+    const r = await mush557(async () => { await half557(); await ev(() => localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 112, from: 1 }))); await go('#/hifztest/112', 900);
+      const shown = () => ev(() => document.querySelectorAll('.ht-w.shown').length), tap = () => ev(() => document.querySelector('.ht-w:not(.shown)').click());
+      await tap(); const a = [await dlg557(), await shown()]; await pick557('.hz-chx'); const b = [(await res557()).r, await shown()];
+      await ev(() => { document.querySelectorAll('.dlg-back').forEach(d => d.remove()); document.getElementById('htMic').click(); }); await wait(200); const m = await dlg557(); await ev(() => document.querySelectorAll('.dlg-back').forEach(d => d.remove()));
+      await tap(); await pick557('.dlg-no'); const c = [await shown(), await res557()]; await tap(); await wait(100); return { a, b, m, c, d: [await dlg557(), await shown()] }; });
+    assert(r.a[0] && r.a[1] === 0 && /الملك/.test(r.b[0]) && r.b[1] === 0 && r.m && r.c[0] === 1 && /^67:1=1@\S+ 67:2=0\/1@\S+$/.test(r.c[1].H) && /الإخلاص/.test(r.c[1].r) && r.d[0] === null && r.d[1] === 2, JSON.stringify(r)); });
+  await check557('ظ٤: اختبار الكلمات: تغيير السورة في أثنائه يسجّل الآيات التي تمّت وحدها دون سؤال', async () => {
+    await cut557(); await ev(() => localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 67, from: 1 }))); await go('#/hifztest/67', 900);
+    await mic557('#htMic'); await say557((await wd557(67, 1)).join(' '), 'final'); const w = await wd557(67, 2); w[3] = 'زززز'; await say557(w.join(' '), 'final'); await say557((await wd557(67, 3)).slice(0, 4).join(' '), 'final');
+    await p.selectOption('#htS', '112'); await wait(900); const a = await res557(), q = await dlg557(), h = await ev(() => location.hash);
+    assert(q === null && h === '#/hifztest/112' && a.H === `67:1=1@${dAgo(0)} 67:2=0/1@${dAgo(0)}` && a.r === null, JSON.stringify([a, q, h])); });
+  await check557('ظ٧: اختبار الكلمات: إعادة فتح التطبيق على الجزء التالي قبل أن يُقال منه شيء لا تسأل', async () => {
+    await cut557(); await ev(() => localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 26, from: 1, to2: 51 }))); await go('#/hifztest/26', 900); await ev(() => window.__htFinish()); await wait(200); await p.click('#htNext'); await wait(500);
+    await cut557(); await go('#/', 200); await go('#/hifztest/26', 900); await ev(() => document.querySelector('.ht-w:not(.shown)').click()); await wait(100); const r = [await dlg557(), await ev(() => document.querySelectorAll('.ht-w.shown').length)];
+    assert(r[0] === null && r[1] === 1, JSON.stringify(r)); });
+  await check557('ظ٥: نتيجة أحدث للآية لا يغيّرها تسجيل اختبار قديم', async () => {
+    const r = await mush557(async () => { await half557(); await age557(5); await ev(d => localStorage.setItem('q.hifzAyat', JSON.stringify({ '67:2': { d, ok: 1 } })), dAgo(1)); await back557(); await pick557('.dlg-no'); return res557(); });
+    assert(r.H === `67:1=1@${dAgo(5)} 67:2=1@${dAgo(1)}`, JSON.stringify(r)); });
+  await check557('ظ٨: تغيّر المصحف أو صارت القراءة نصًا بعد القطع: الاستئناف يفتح صفحة الكلمة في المصحف الحالي وباقي الآية مخفي', async () => {
+    const other = ED === 'shamarly' ? 'kfgqpc' : 'shamarly', set = (k, v) => ev(([k, v]) => localStorage.setItem('q.' + k, JSON.stringify(v)), [k, v]);
+    const at = () => ev(() => { const h = location.hash, m = document.querySelectorAll('.hifz-mask[data-k="67:3"]').length, e = document.getElementById('a3'); return { h, m, hid: !!e && e.classList.contains('hid'), at: JSON.parse(localStorage.getItem('q.hzResume')).state.at }; });
+    const r = await mush557(async () => { try { await half557(); await back557(); const a = await at(); await set('edition', other); await cut557(); await back557(); const b = await at(); await set('mode', 'text'); await cut557(); await back557(); return { a, b, c: await at() }; } finally { await set('edition', ED); } });
+    assert(r.a.m > 0 && /^#\/p\//.test(r.b.h) && r.b.h !== r.a.h && r.b.m > 0 && r.c.h === '#/s/67/3' && r.c.hid && r.a.at === r.b.at && r.b.at === r.c.at, JSON.stringify(r)); });
+  // ✕ in the middle of a test: later (the resume point stays, nothing recorded) or end now
+  const x557 = async () => { await ev(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); document.querySelector('#hifzBar [data-c="x"]').click(); }); await wait(300); };
+  const mid557 = async () => { await mic557(BAR557); await say557((await wd557(67, 1)).join(' '), 'final'); const w = await wd557(67, 2); w[3] = 'زززز'; await say557(w.join(' '), 'final'); await say557((await wd557(67, 3)).slice(0, 5).join(' '), 'final'); };
+  await check557('ظ١٠: ✕ في وسط الاختبار: «إلغاء» والرجوع يكملانه والمايك يعود، و«أكمل لاحقًا» لا يسجّل شيئًا ويعود الاستئناف إلى الكلمة نفسها حتى نتيجة واحدة كاملة', async () => {
+    const r = await mush557(async () => { let all = 0; for (let a = 1; a <= 5; a++) all += (await wd557(67, a)).length; await mid557(); const mic = () => ev(() => window.__rec.on);
+      await x557(); const txt = await dlg557(), m0 = await mic(); await pick557('.hz-chx'); const c = [await dlg557(), await mic(), !!(await res557()).T];
+      await x557(); await ev(() => window.qBack()); await wait(300); const bk = [await dlg557(), await mic(), !!(await res557()).T];
+      await x557(); await pick557('.dlg-ok'); const l = await res557(), at0 = await ev(() => JSON.parse(localStorage.getItem('q.hzResume')).state.at), off = await ev(() => [!document.getElementById('hifzBar'), window.__rec.on, !!document.querySelector('.rc-stats'), (document.querySelector('.toast') || {}).textContent]);
+      const btn = await back557(), at1 = await ev(() => JSON.parse(localStorage.getItem('q.hzResume')).state.at); await mic557(BAR557); await say557((await wd557(67, 3)).slice(5).join(' '), 'final'); for (let a = 4; a <= 5; a++) await say557((await wd557(67, a)).join(' '), 'final'); await wait(1800);
+      return { txt, m0, c, bk, l, at0, off, btn, at1, all, L: await log557() }; });
+    assert(/الملك · الآية ٣/.test(r.txt || '') && /أكمل لاحقًا/.test(r.txt) && /أنهِ الآن/.test(r.txt) && r.m0 === false && r.c[0] === null && r.c[1] && r.c[2] && r.bk[0] === null && r.bk[1] && r.bk[2]
+      && r.l.r && r.l.T === null && r.l.n === 0 && r.at0 === '67:3:5' && r.off[0] && !r.off[1] && !r.off[2] && /حُفظ موضعك/.test(r.off[3] || '') && r.btn && r.at1 === r.at0 && r.L.n === 1 && r.L.ay === 5 && r.L.w === r.all && r.L.bad === 1 && !r.L.left, JSON.stringify(r)); });
+  await check557('ظ١١: ✕ ثم «أنهِ الآن» يسجّل ما تمّ مرة واحدة بلا استئناف، وقبل اكتمال أي آية لا سؤال ويبقى الموضع، ودون كلام يُغلق فقط', async () => {
+    const r = await mush557(async () => { await mid557(); await x557(); await pick557('.dlg-no'); const e = await res557(), rep = await ev(() => !!document.querySelector('.rc-stats'));
+      await cut557(); await ev(() => localStorage.removeItem('q.reciteLog')); await ev(() => hzTestStart({ k: 'a', s: 67, a1: 1, a2: 5, w: 'o' }, 'm')); await wait(900); await x557(); const none = [await dlg557(), await res557()];
+      await ev(() => hzTestStart({ k: 'a', s: 67, a1: 1, a2: 5, w: 'o' }, 'm')); await wait(900); await mic557(BAR557); await say557((await wd557(67, 1)).slice(0, 4).join(' '), 'final'); await x557(); const few = [await dlg557(), await res557(), await ev(() => JSON.parse(localStorage.getItem('q.hzResume')).state.at)];
+      return { e, rep, none, few }; });
+    assert(r.e.r === null && r.e.n === 1 && r.e.T === null && /^67:1=1@\S+ 67:2=0\/1@\S+$/.test(r.e.H) && r.rep && r.none[0] === null && r.none[1].r === null && r.none[1].T === null && r.few[0] === null && r.few[1].r && r.few[1].T === null && r.few[1].n === 0 && r.few[2] === '67:1:4', JSON.stringify(r)); });
+  await check557('ظ١٢: ✕ في المراجعة بعد القفز عن آيتين: «أكمل لاحقًا» يعود إلى آخر موضع وما تُرك يبقى مخفيًا', async () => {
+    const r = await mush557(async () => { await ev(() => { hzTestStart({ k: 'u', id: '146', w: 'o' }, 'm', [[5241, 5245]]); }); await wait(900); await mic557(BAR557);
+      await say557((await wd557(67, 1)).join(' '), 'final'); await say557((await wd557(67, 4)).join(' '), 'final'); await say557((await wd557(67, 5)).slice(0, 3).join(' '), 'final');
+      await x557(); await pick557('.dlg-ok'); await back557(); return { a: await at557(), masked: await ev(() => hzTestInfo().masked) }; });
+    assert(r.a.at === '67:5:3' && r.masked.join() === '67:2,67:3,67:5', JSON.stringify(r)); });
+  await check557('ظ١٣: سؤال ✕ ورسالته بالإنجليزية بلا حرف عربي سوى اسم السورة، والأزرار داخل شاشة عرضها 320', async () => {
+    const l0 = await ev(() => localStorage.getItem('q.lang')); await p.setViewportSize({ width: 320, height: 640 });
+    try { await ev(() => localStorage.setItem('q.lang', '"en"')); const r = await mush557(async () => { await mid557(); await x557(); const o = await ev(() => { const d = document.querySelector('.hz-choice'); return { t: d.innerText, fit: [...d.querySelectorAll('button')].every(b => { const q = b.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1 && q.height >= 40; }) }; });
+        await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'x557-en.png') }); await pick557('.dlg-ok'); return Object.assign(o, { m: await ev(() => (document.querySelector('.toast') || {}).textContent) }); });
+      assert(/Continue later/.test(r.t) && /Finish now/.test(r.t) && !/[\u0621-\u064A]/.test(r.t) && r.fit && /Your place is saved/.test(r.m || '') && !/[\u0621-\u064A]/.test(r.m), JSON.stringify(r)); }
+    finally { await ev(l => { if (l === null) localStorage.removeItem('q.lang'); else localStorage.setItem('q.lang', l); }, l0); await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await wait(900); } });
+  // 5.57: what was heard only as a partial when the mic closed, and the question about ayat left in a review
+  const rev557 = async P => { await ev(P => hzTestStart({ k: 'u', id: '146', w: 'o' }, 'm', P), P || [[5241, 5245]]); await wait(900); await mic557(BAR557); };
+  const full557 = async (s, l) => { for (const a of l) await say557((await wd557(s, a)).join(' '), 'final'); };
+  const part557 = async () => [...await wd557(67, 2), ...await wd557(67, 3), ...(await wd557(67, 4)).slice(0, 4)].join(' ');
+  await check557('ظ١٤: كلمات لم يصل حكمها النهائي قبل ✕: «أنهِ الآن» و«أكمل لاحقًا» ينتظرانه فتُحسب آياتها', async () => {
+    const r = await mush557(async () => { const go1 = async (sel) => { await full557(67, [1]); const t = await part557(); await say557(t, 'partial'); await x557(); await ev(s => document.querySelector('.hz-choice ' + s).click(), sel); await wait(300); const early = (await res557()).n; await say557(t, 'final'); await wait(900); return early; };
+      await rev557(); const e0 = await go1('.dlg-no'), a = await res557(), L = await log557();
+      await ev(() => { ['q.reciteLog', 'q.hifzAyat'].forEach(k => localStorage.removeItem(k)); document.querySelectorAll('.dlg-back').forEach(d => d.remove()); }); await rev557(); await go1('.dlg-ok'); const b = await res557(), s = await ev(() => { const x = JSON.parse(localStorage.getItem('q.hzResume')).state; return [x.at, Object.keys(x.seen).join(' ')]; });
+      return { e0, a, L, b, s }; });
+    assert(r.e0 === 0 && r.a.n === 1 && r.L.ay === 3 && r.L.bad === 0 && /67:1=1@\S+ 67:2=1@\S+ 67:3=1@\S+$/.test(r.a.H) && !r.L.left && r.b.n === 0 && r.s[0] === '67:4:4' && r.s[1] === '67:1 67:2 67:3', JSON.stringify(r)); });
+  await check557('ظ١٥: أُغلق التطبيق قبل الحكم النهائي: بعد الاستئناف تُحسب الآيات التي قيلت كاملة، وكذلك إن بدأ اختبارًا جديدًا', async () => {
+    const r = await mush557(async () => { await rev557(); await full557(67, [1]); await say557(await part557(), 'partial'); await cut557(); const saved = await ev(() => localStorage.getItem('q.hzResume'));
+      await back557(); await mic557(BAR557); await say557((await wd557(67, 4)).slice(4).join(' '), 'final'); await full557(67, [5]); await wait(1800); const L = await log557();
+      await ev(v => { ['q.reciteLog', 'q.hifzAyat'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('q.hzResume', v); document.querySelectorAll('.dlg-back').forEach(d => d.remove()); }, saved);
+      await scope557(); await go('#/', 200); await go('#/hifzlog', 700); await ev(() => document.getElementById('hzGoM').click()); await wait(500); const ask = !!(await dlg557()); if (ask) await pick557('.dlg-no'); return { L, saved: JSON.parse(saved).state.at, ask, H: (await res557()).H }; });
+    assert(r.L.n === 1 && r.L.ay === 5 && r.L.bad === 0 && !r.L.left && r.saved === '67:4:4' && r.ask && /67:1=1@\S+ 67:2=1@\S+ 67:3=1@/.test(r.H) && !/67:4/.test(r.H), JSON.stringify(r)); });
+  await check557('ظ١٦: مراجعة قُرئت آخر آية فيها وبقي قبلها آيتان: تسأل، والرجوع يفتح أول ما بقي والمايك يعود، ثم نتيجة واحدة كاملة', async () => {
+    const r = await mush557(async () => { await rev557(); await full557(67, [1, 4, 5]); await wait(1300); const txt = await dlg557(), n0 = (await res557()).n, m0 = await ev(() => window.__rec.on); await ev(() => window.qBack()); await wait(900);
+      const a = [await dlg557(), await ev(() => window.__rec.on), await ev(() => window.__rec.ptr), await ev(() => hzTestInfo().masked.join())]; await ev(() => onRecite('', 'state:listening')); await full557(67, [2]); await wait(1200); const mid = (await res557()).n; await full557(67, [3]); await wait(1800);
+      return { txt, n0, m0, a, mid, again: await dlg557(), L: await log557() }; });
+    assert(/بقيت آيتان لم تقرأهما/.test(r.txt || '') && /الآية ٢/.test(r.txt) && !/إلغاء/.test(r.txt) && r.n0 === 0 && r.m0 === false && r.a[0] === null && r.a[1] === true && r.a[2] === '67:2:0' && r.a[3] === '67:2,67:3' && r.mid === 0 && r.again === null && r.L.n === 1 && r.L.ay === 5 && r.L.bad === 0 && !r.L.left, JSON.stringify(r)); });
+  await check557('ظ١٧: «أنهِ الآن» في سؤال ما بقي يسجّل ما قُرئ مرة واحدة، ومراجعة تامة أو اختبار غير المراجعة لا يسألان', async () => {
+    const r = await mush557(async () => { await rev557(); await full557(67, [1, 4, 5]); await wait(1300); const q = !!(await dlg557()); await pick557('.dlg-no'); await wait(400); const e = await res557(), L = await log557(), wipe = () => ev(() => { ['q.reciteLog', 'q.hifzAyat', 'q.hzResume'].forEach(k => localStorage.removeItem(k)); document.querySelectorAll('.dlg-back').forEach(d => d.remove()); });
+      await wipe(); await rev557(); await full557(67, [1, 2, 3, 4, 5]); await wait(1800); const f = [await dlg557(), (await res557()).n]; await wipe(); await go('#/', 200);
+      await ev(() => { hzFromSet(false); hzTestStart({ k: 'a', s: 67, a1: 1, a2: 5, w: 'o' }, 'm'); }); await wait(900); const T = await ev(() => { const T = QA_hifzTest(); T.seen['67:1'] = T.seen['67:5'] = 1; QA_hifzBar(); return T.rw; }); await wait(1800); return { q, e, L, f, T, s: [await dlg557(), (await res557()).T] }; });
+    assert(r.q && r.e.n === 1 && r.e.r === null && r.e.T === null && r.L.ay >= 3 && !/67:2=1|67:3=1/.test(r.e.H) && /67:1=1/.test(r.e.H) && /67:5=1/.test(r.e.H) && r.f[0] === null && r.f[1] === 1 && r.T === 0 && r.s[0] === null && r.s[1] === null, JSON.stringify(r)); });
+  await check557('ظ١٨: مراجعة من موضعين: السؤال عند نهاية الأول، و«الموضع التالي» ينتقل والمايك يعمل، ثم نتيجة واحدة', async () => {
+    const r = await mush557(async () => { await rev557([[5241, 5243], [5245, 5245]]); await full557(67, [1, 3]); await wait(900); const txt = await dlg557(); await pick557('.dlg-no'); await ev(() => onRecite('', 'state:listening')); const T = await res557(), mic = await ev(() => window.__rec.on); await full557(67, [5]); await wait(1800); return { txt, T, mic, L: await log557(), again: await dlg557() }; });
+    assert(/بقيت آية لم تقرأها/.test(r.txt || '') && /الموضع التالي/.test(r.txt) && r.T.T === '67,5,67:5' && r.T.n === 0 && r.mic && r.L.n === 1 && r.L.ay >= 3 && !r.L.left && r.again === null, JSON.stringify(r)); });
+  await check557('ظ١٩: ما بقي في صفحتين متباعدتين: يفتح الأولى ثم الثانية وحده، وإغلاق التطبيق أثناء السؤال لا يضيّع شيئًا', async () => {
+    const r = await mush557(async () => { await rev557([[12, 54]]); await ev(() => { const T = QA_hifzTest(); for (let a = 7; a < 48; a++) if (a !== 10 && a !== 40) T.seen['2:' + a] = 1; }); await full557(2, [6]);
+      await ev(() => { location.hash = '#/p/' + QA_pageOf(2, 48); }); await wait(900); await full557(2, [48]); await wait(1300); const q = await dlg557(); await cut557(); await back557(); const again = await dlg557();
+      const at = () => ev(() => { const r = JSON.parse(localStorage.getItem('q.hzResume')); return r && [r.state.at.split(':').slice(0, 2).join(':'), QA_hifz.items.includes(r.state.at.split(':').slice(0, 2).join(':'))]; }); const a1 = await at(); await mic557(BAR557); await full557(2, [10]); await wait(2200); const a2 = await at(); await full557(2, [40]); await wait(1900); return { q, again, a1, a2, L: await log557(), T: (await res557()).T }; });
+    assert(/بقيت آيتان/.test(r.q || '') && r.again === null && r.a1[0] === '2:10' && r.a1[1] && r.a2 && r.a2[0] === '2:40' && r.a2[1] && r.L.n === 1 && r.L.ay === 43 && !r.L.left && r.T === null, JSON.stringify(r)); });
+  await check557('ظ٢٠: سؤال ما بقي بالإنجليزية بلا حرف عربي، وأزراره داخل شاشة عرضها 320، والعدد العربي متفق', async () => {
+    const l0 = await ev(() => localStorage.getItem('q.lang')); await p.setViewportSize({ width: 320, height: 640 });
+    try { await ev(() => localStorage.setItem('q.lang', '"en"')); const r = await mush557(async () => { await rev557(); await full557(67, [1, 5]); await wait(1300); return ev(() => { const d = document.querySelector('.hz-choice'); return d && { t: d.innerText, fit: [...d.querySelectorAll('button')].every(b => { const q = b.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1 && q.height >= 40; }) }; }); });
+      assert(r && /3 ayat are still unread/.test(r.t) && /Read the rest/.test(r.t) && /Finish now/.test(r.t) && !/[\u0621-\u064A]/.test(r.t) && r.fit, JSON.stringify(r)); }
+    finally { await ev(l => { if (l === null) localStorage.removeItem('q.lang'); else localStorage.setItem('q.lang', l); }, l0); await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await wait(900); }
+    const n = await mush557(async () => { await rev557([[12, 54]]); await ev(() => { const T = QA_hifzTest(); T.seen['2:6'] = T.seen['2:48'] = 1; QA_hifzBar(); }); await wait(1300); return dlg557(); }); assert(/بقيت ٤١ آية لم تقرأها/.test(n || ''), String(n)); });
+  const sum557 = () => ev(() => { const d = document.querySelector('.rc-stats'); if (!d) return null; const D = d.closest('.dlg'), L = D.querySelector('.rc-left'), b = D.querySelector('.dlg-ok').getBoundingClientRect(), o = D.getBoundingClientRect(); return { t: D.innerText.replace(/\s+/g, ' '), left: L && [...L.children].map(x => x.innerText.replace(/\s+/g, ' ').trim()), col: L && getComputedStyle(L.querySelector('.ay-q,.rc-whole')).color, red: D.querySelectorAll('.rc-wrong:not(.rc-left) > div').length, fit: o.top >= 0 && o.left >= 0 && o.right <= innerWidth && b.bottom <= innerHeight && D.scrollWidth <= D.clientWidth + 1 }; });
+  await check557('ظ٢١: النتيجة تذكر الكلمات المتروكة بنصها حسب الآية والآيات المتروكة كاملة سطرًا واحدًا، ولا تقول «ما شاء الله» معها، والمسجّل كما هو', async () => {
+    const r = await mush557(async () => { await rev557(); await full557(67, [1]); const w4 = await wd557(67, 4); await say557(w4.slice(0, 4).join(' '), 'final'); await full557(67, [5]); await wait(1300); await pick557('.dlg-no'); return { s: await sum557(), w: w4.slice(4), H: (await res557()).H, L: await log557() }; });
+    const n = v => v.replace(/\s+/g, ' ').trim();
+    assert(r.s && / ٣ آية /.test(r.s.t) && r.L.ay === 5 && /لا توجد كلمة خاطئة\. تركتَ ٣٥ كلمة:/.test(r.s.t) && !/ما شاء الله/.test(r.s.t) && r.s.left.length === 2 && /٢–٣ تُركت كاملة/.test(r.s.left[0]) && n(r.s.left[1]).endsWith(r.w.join(' · ')) && /٤/.test(r.s.left[1]) && r.s.red === 0 && r.s.col !== 'rgb(214, 69, 65)' && r.s.fit && /67:2=0/.test(r.H) && /67:4=0\/6/.test(r.H) && r.L.bad === 0, JSON.stringify(r)); });
+  await check557('ظ٢٢: خاطئة ومتروكة معًا في قائمتين داخل شاشة 320×640، وبلا متروك تبقى العبارة كما كانت، وبعد الاستئناف تُذكر', async () => {
+    await p.setViewportSize({ width: 320, height: 640 });
+    try { const r = await mush557(async () => { await rev557(); await full557(67, [1, 4]); const w = await wd557(67, 5); w[2] = 'زززز'; w[5] = 'زززز'; await say557(w.join(' '), 'final'); await wait(1300); const q = await dlg557(); await cut557(); await back557(); await x557(); await pick557('.dlg-no'); const both = await sum557();
+        await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'left557.png') });
+        await ev(() => { ['q.reciteLog', 'q.hifzAyat', 'q.hzResume'].forEach(k => localStorage.removeItem(k)); document.querySelectorAll('.dlg-back').forEach(d => d.remove()); }); await rev557(); await full557(67, [1, 2, 3, 4, 5]); await wait(1900); return { q: !!q, both, none: await sum557() }; });
+      assert(r.q && r.both && r.both.red === 1 && / ٣ آية /.test(r.both.t) && /تركتَ ٢٩ كلمة:/.test(r.both.t) && !/ما شاء الله/.test(r.both.t) && r.both.left.join() === 'الملك ٢–٣ تُركت كاملة' && r.both.fit && r.none.left === null && /ما شاء الله، لا توجد أي كلمة خاطئة/.test(r.none.t), JSON.stringify(r)); }
+    finally { await p.setViewportSize({ width: 390, height: 844 }); } });
+  await check557('ظ٢٣: المتروك في النتيجة بالإنجليزية: العنوان واسم السورة بلا حرف عربي', async () => {
+    const l0 = await ev(() => localStorage.getItem('q.lang'));
+    try { await ev(() => localStorage.setItem('q.lang', '"en"')); const r = await mush557(async () => { await rev557(); await full557(67, [1, 4]); await x557(); await pick557('.dlg-no'); return sum557(); }); assert(r && /No wrong words\. You skipped 29 words:/.test(r.t) && /Skipped in full/.test(r.left.join()) && r.left.join() === 'Al-Mulk 2–3 Skipped in full' && !/[\u0621-\u064A\u0660-\u0669]/.test(r.t), JSON.stringify(r)); }
+    finally { await ev(l => { if (l === null) localStorage.removeItem('q.lang'); else localStorage.setItem('q.lang', l); }, l0); await p.reload(); await wait(900); } });
+  const rem557 = () => ev(() => { const D = document.querySelector('.rc-dlg'), L = D && D.querySelector('.rc-rem'); return D && { t: D.innerText.replace(/\s+/g, ' '), rem: L && [...L.children].map(x => x.innerText.replace(/\s+/g, ' ').trim()) }; });
+  await check557('ظ٢٤: كلمة ذُكِّر بها القارئ ثم قرأها تُذكر في النتيجة بنصها ولا تقف «ما شاء الله» وحدها، وتبقى بعد إغلاق التطبيق واستئنافه', async () => {
+    const run = async cut => mush557(async () => { await rev557(); await ev(() => document.querySelector('#hifzBar [data-c="nx"]').click()); await wait(200); await full557(67, [1, 2]); if (cut) { await cut557(); await back557(); await mic557(BAR557); } await full557(67, [3, 4, 5]); await wait(2200); return { s: await rem557(), w: (await wd557(67, 1))[0], H: (await res557()).H }; });
+    const a = await run(false), b = await run(true);
+    for (const r of [a, b]) assert(r.s && !/ما شاء الله/.test(r.s.t) && / ٥ آية /.test(r.s.t) && /لا توجد كلمة خاطئة\. ما ذُكِّرتَ به: كلمة واحدة/.test(r.s.t) && r.s.rem.length === 1 && r.s.rem[0].endsWith(r.w) && /67:1=0/.test(r.H) && /67:2=1/.test(r.H), JSON.stringify({ a, b })); });
+  await check557('ظ٢٥: في عرض النص تُذكر الآية المكشوفة كلها سطرًا واحدًا، ولا تُعدّ مقروءة ما لم تُقرأ، والمسجّل كما هو، وبالإنجليزية بلا حرف عربي', async () => {
+    const l0 = await ev(() => localStorage.getItem('q.lang')); const m0 = await ev(() => { const m = localStorage.getItem('q.mode'); localStorage.setItem('q.mode', '"text"'); ['q.reciteLog', 'q.hifzAyat', 'q.hzResume'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('q.micTips', '1'); return m; }); await cut557();
+    const run = async () => { await rev557(); await ev(() => document.querySelector('#hifzBar [data-c="nx"]').click()); await wait(200); await full557(67, [2, 3, 4, 5]); await wait(2200); return { s: await rem557(), L: await log557() }; };
+    try { const r = await run(), n = (await wd557(67, 1)).length; await ev(() => { document.querySelectorAll('.dlg-back').forEach(d => d.remove()); ['q.reciteLog', 'q.hifzAyat', 'q.hzResume'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('q.lang', '"en"'); }); await p.reload(); await wait(900); await lib556(); const e = await run();
+      assert(r.s && r.s.rem && r.s.rem.join() === 'الملك ١ كاملة' && / ٤ آية /.test(r.s.t) && r.L.ay === 5 && r.L.b['67:1'] === n && e.s && /No wrong words\. You were reminded of \d+ words:/.test(e.s.t) && !/[\u0621-\u064A]/.test(e.s.t), JSON.stringify({ r, e })); }
+    finally { await ev(([l, m]) => { document.querySelectorAll('.dlg-back').forEach(d => d.remove()); if (l === null) localStorage.removeItem('q.lang'); else localStorage.setItem('q.lang', l); if (m === null) localStorage.removeItem('q.mode'); else localStorage.setItem('q.mode', m); }, [l0, m0]); await p.reload(); await wait(900); } });
+  // 5.57: today's ward with an unfinished test; ✕ between two places
+  const due557 = ids => ev(([ids, d]) => { const S = {}; ids.forEach(i => { S[i] = { r: d, iv: 7, lp: 0 }; }); localStorage.setItem('q.hzSched', JSON.stringify(S)); }, [ids, dAgo(9)]);
+  const goWard557 = async () => { await go('#/', 150); await go('#/hifzlog', 700); await ev(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); document.getElementById('hzWardGo').click(); }); await wait(150); const t = await ev(() => [...document.querySelectorAll('.toast')].map(e => e.textContent).join(' ')); await wait(800); return t; };
+  const clean557 = () => ev(() => { hzTestInfo() && document.querySelectorAll('.dlg-back').forEach(d => d.remove()); ['q.reciteLog', 'q.hifzAyat', 'q.hzResume'].forEach(k => localStorage.removeItem(k)); });
+  await check557('ظ٢٦: ورد اليوم تُرك ناقصًا: زر الورد يُكمله من موضعه دون سؤال مع سطر يقول ذلك، وبعد ٥ أيام يسأل «أكمل» أو «بداية جديدة»، وهي من أول الورد', async () => {
+    const r = await mush557(async () => { await clean557(); await cut557(); await clean557(); await due557(['s67']); await goWard557(); const T0 = (await res557()).T; await mic557(BAR557); await full557(67, [1, 2, 3]); await x557(); await pick557('.dlg-ok'); const left = await res557();
+      const t = await goWard557(), d = await dlg557(), T = await res557(); await cut557(); await age557(5); await goWard557(); const old = await dlg557(); await pick557('.dlg-no'); const b = await res557(); return { T0, left, t, d, T, old, b }; });
+    assert(r.T0 === '67,1,67:30' && /الآية ٤/.test(r.left.r) && r.left.n === 0 && /نُكمل مراجعتك من الآية ٤/.test(r.t) && r.d === null && r.T.T === '67,4,67:30' && r.T.n === 0 && /أتُكمل هذا الاختبار؟/.test(r.old || '') && /بداية جديدة/.test(r.old) && r.b.n === 1 && r.b.T === '67,1,67:30' && /67:3=1/.test(r.b.H), JSON.stringify(r)); });
+  await check557('ظ٢٧: ورد اليوم مع اختبار آخر ناقص: السؤال يسمّي ما يفتحه كل زر، و«انتقل إلى ورد اليوم» لا يعيد ما سُجّل، والإلغاء لا يغيّر شيئًا', async () => {
+    const r = await mush557(async () => { await due557(['s67']); await mic557(BAR557); await full557(67, [1, 2, 3]); await x557(); await pick557('.dlg-ok'); await goWard557(); const txt = await dlg557(); await pick557('.hz-chx'); const c = await res557();
+      await goWard557(); await pick557('.dlg-ok'); const k = await res557(); await cut557(); await goWard557(); await pick557('.dlg-no'); return { txt, c, k, b: await res557() }; });
+    assert(/لديك اختبار لم يكتمل توقفتَ في سورة الملك عند الآية ٤\. ماذا تريد الآن؟ إن انتقلتَ إلى ورد اليوم، سُجِّلت نتيجة ما قرأتَه من الملك، وما تخطّيتَه يُحسب منسيًّا\. أكمل سورة الملك انتقل إلى ورد اليوم إلغاء/.test(r.txt || '') && r.c.r && r.c.n === 0 && r.c.T === null && r.k.T === '67,4,67:5' && r.b.T === '67,4,67:30' && r.b.n === 1 && r.b.r === null && /67:3=1/.test(r.b.H), JSON.stringify(r)); });
+  await check557('ظ٢٨: صف المراجعة مع اختبار ناقص من السورة نفسها: «ابدأ الجديد» يبدأ بعد ما سُجّل لا من أوله', async () => {
+    const r = await mush557(async () => { await due557(['s67']); await mic557(BAR557); await full557(67, [1, 2, 3]); await x557(); await pick557('.dlg-ok'); await go('#/', 150); await go('#/hifzlog', 700); await ev(() => document.querySelector('.hl-due [data-test="s67"]').click()); await wait(500); const t = await dlg557(); await pick557('.dlg-no'); return { t, b: await res557() }; });
+    assert(/ابدأ الجديد/.test(r.t || '') && r.b.T === '67,4,67:30' && r.b.n === 1, JSON.stringify(r)); });
+  await check557('ظ٢٩: سؤال ورد اليوم داخل شاشة 320 بالعربية والإنجليزية، والإنجليزية بلا حرف عربي', async () => {
+    const l0 = await ev(() => localStorage.getItem('q.lang')); await p.setViewportSize({ width: 320, height: 640 });
+    const fit = () => ev(() => { const D = document.querySelector('.hz-choice'); if (!D) return null; const o = D.getBoundingClientRect(); return o.top >= 0 && o.bottom <= innerHeight && o.right <= innerWidth && [...D.querySelectorAll('button')].every(b => b.scrollWidth <= b.clientWidth + 1); });
+    try { const r = await mush557(async () => { await due557(['s67']); await mic557(BAR557); await full557(67, [1, 2]); await x557(); await pick557('.dlg-ok'); await goWard557(); const a = await fit(); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'ward557.png') }); await pick557('.hz-chx');
+        await ev(() => localStorage.setItem('q.lang', '"en"')); await cut557(); await goWard557(); return { a, e: await fit(), t: await dlg557() }; });
+      assert(r.a && r.e && /You stopped in Surah Al-Mulk, ayah 3\. What would you like to do now\?/.test(r.t) && /Continue Al-Mulk Go to today's review Cancel/.test(r.t) && !/[\u0621-\u064A\u0660-\u0669]/.test(r.t), JSON.stringify(r)); }
+    finally { await p.setViewportSize({ width: 390, height: 844 }); await ev(l => { if (l === null) localStorage.removeItem('q.lang'); else localStorage.setItem('q.lang', l); }, l0); await p.reload(); await wait(900); } });
+  // the last words of a place, and ✕ before the move to the next place (300 ms)
+  const btw557 = async a => { const w = (await wd557(67, a)).join(' '); await ev(w => { onRecite(w, 'final'); document.querySelector('#hifzBar [data-c="x"]').click(); }, w); await wait(900); };
+  await check557('ظ٣٠: ✕ في لحظة الانتقال بين موضعين لا يُنهي المراجعة: يفتح الموضع التالي، و✕ فيه يسأل، و«أكمل لاحقًا» يستأنف منه بنتيجة واحدة', async () => {
+    const r = await mush557(async () => { const o = {}; await clean557(); await rev557([[5241, 5242], [5250, 5251]]); await full557(67, [1]); await btw557(2); await wait(500);
+      o.a = [await dlg557(), await ev(() => !!document.querySelector('.rc-stats')), (await res557()).T, (await res557()).n]; await x557(); o.q = await dlg557(); await pick557('.dlg-ok'); o.l = await res557(); await cut557(); await back557(); o.bk = (await res557()).T;
+      await mic557(BAR557); await full557(67, [10, 11]); await wait(2200); o.end = [await ev(() => !!document.querySelector('.rc-stats')), await log557()]; return o; });
+    assert(r.a[0] === null && !r.a[1] && r.a[2] === '67,10,67:11' && r.a[3] === 0 && /أتُكمل لاحقًا أم تُنهي الآن؟/.test(r.q || '') && r.l.r && r.l.n === 0 && r.bk === '67,10,67:11' && r.end[0] && r.end[1].n === 1 && r.end[1].ay === 4 && !Object.keys(r.end[1].b).length, JSON.stringify(r)); });
+  await check(G557, 'ظ٩: محرك قديم لا يعرف inset (WebView قبل 87): الشريط السفلي بعرض الشاشة، والنوافذ والقوائم والترحيب تملؤها', async () => {
+    const css = require('fs').readFileSync(require('path').join(require('url').fileURLToPath(W), '..', 'style.css'), 'utf8').replace(/([\s{;])inset(-inline|-block)?(-start|-end)?:/g, '$1x-inset:');
+    const c = await b.newContext({ viewport: { width: 390, height: 800 } }), t = await c.newPage(); let r;
+    try { await t.route('**/style.css*', q => q.fulfill({ contentType: 'text/css', body: css })); await t.goto(W); await t.waitForTimeout(700);
+      const box = () => t.evaluate(() => { const o = {}, put = (n, e) => { const q = e.getBoundingClientRect(); o[n] = [q.left, q.top, q.width, q.height].map(Math.round).join(); }, q = document.getElementById('tabbar').getBoundingClientRect(); o.bar = [q.left, q.width, innerHeight - q.bottom].map(Math.round).join();
+        for (const n of ['dlg-back', 'sheet', 'index-page', 'wel', 'tour']) { const d = document.createElement('div'); d.className = n; document.body.appendChild(d); put(n, d); d.remove(); } return o; });
+      r = [await box()]; await t.setViewportSize({ width: 1000, height: 800 }); await t.waitForTimeout(100); r.push(await box()); } finally { await c.close(); }
+    const ok = (o, w, bar) => o.bar === bar && ['dlg-back', 'sheet', 'index-page', 'wel', 'tour'].every(n => o[n] === '0,0,' + w + ',800');
+    assert(ok(r[0], 390, '0,390,0') && ok(r[1], 1000, '200,600,0'), JSON.stringify(r)); });
+  await check557('ظ٦: السؤالان بالإنجليزية بلا حرف عربي', async () => {
+    const r = await mush557(async () => { await half557(); await scope557(); await ev(() => localStorage.setItem('q.lang', '"en"')); await cut557(); await go('#/hifzlog', 700); await ev(() => document.getElementById('hzGoM').click()); await wait(500); const a = await dlg557(); await pick557('.hz-chx');
+      await age557(4); await back557(); const b = await dlg557(); await ev(() => { document.querySelectorAll('.dlg-back').forEach(d => d.remove()); localStorage.setItem('q.lang', '"ar"'); }); return [a, b]; });
+    assert(r[0] && r[1] && !/[؀-ۿ]/.test(r.join('')) && /4 days ago/.test(r[1]) && /today/.test(r[0]), JSON.stringify(r)); });
+  // ---------- 5.57: the automatic copy (KeepStore.java stands in as sessionStorage "fs.*": it outlives a reload and a wiped localStorage) ----------
+  const GKEEP = 'النسخ التلقائي 5.57';
+  const keepPage = async (fn, o) => { o = o || {}; const c = await b.newContext({ viewport: { width: 412, height: 860 } }), t = await c.newPage();
+    await t.addInitScript(([o, ed]) => { window.QA_NOFS = true; const S = sessionStorage;
+      if (o.user) Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });   // the welcome shows only to a person
+      window.AppBridge = { keepWrite(n, x) { S.setItem('fs.' + n, x); S.setItem('w.' + n, +(S.getItem('w.' + n) || 0) + 1); }, keepRead(n, m) { const x = S.getItem('fs.' + n) || ''; return m > 0 ? x.slice(0, m) : x; }, setAlarms() {}, setWidget() {}, buzz() {}, buzzPattern() {}, tick() {} };
+      if (S.getItem('set')) return; S.setItem('set', '1');
+      Object.entries(Object.assign({ onboarded: true, tourDone: true, micTips: 1, edition: ed }, o.ls)).forEach(([k, v]) => v !== null && localStorage.setItem('q.' + k, JSON.stringify(v)));
+      Object.entries(o.fs || {}).forEach(([k, v]) => S.setItem('fs.' + k, JSON.stringify(v))); }, [o, ED]);
+    await t.goto(W + '#/'); await t.waitForTimeout(900);
+    const x = { t, ev: (f, a) => t.evaluate(f, a), file: n => t.evaluate(n => JSON.parse(sessionStorage.getItem('fs.' + n) || 'null'), n || 'hifz'), ls: k => t.evaluate(k => JSON.parse(localStorage.getItem('q.' + k)), k),
+      wipe: () => t.evaluate(() => localStorage.clear()), reload: async () => { await t.reload(); await t.waitForTimeout(1200); } };
+    try { return await fn(x); } finally { await c.close(); } };
+  const HK = { '67:1': { d: '2026-12-20', ok: 1 }, '67:2': { d: '2026-12-20', ok: 0, b: 2 } };
+  const KDATA = { hifzAyat: HK, hzSched: { 146: { r: '2026-12-20', iv: 7, lp: 0 } }, stats: { '2026-12-20': [2001, 2002] }, last: [18, 10], notes: { '2:255': 'ملاحظة' }, marks: [{ n: 'علامة', s: 2, a: 5, t: 1 }], 'khatma.kfgqpc': { start: '2026-12-20', days: 30, from: 1, to: 604, done: 20 }, hzPass: 90 };
+  await check(GKEEP, 'ن١: الملف فيه بيانات الحفظ والقراءة وحدها: لا أسماء ولا موقع ولا تبرع', () => keepPage(async x => {
+    await x.ev(() => QA_keep.now()); const f = await x.file(), txt = JSON.stringify(f), has = Object.keys(KDATA).filter(k => JSON.stringify(JSON.parse(f.keys[k] || 'null')) !== JSON.stringify(KDATA[k]));
+    assert(!has.length && !/سرّي|30\.04/.test(txt) && !['qiblaLoc', 'prayer', 'myName', 'students', 'family', 'donate', 'donateId', 'modelConsent'].some(k => k in f.keys), JSON.stringify([has, Object.keys(f.keys)])); },
+    { ls: Object.assign({ qiblaLoc: [30.04, 31.2, 'سرّي'], myName: 'سرّي', students: { 'سرّي': [] }, family: { name: 'سرّي', members: [] }, donate: true, donateId: 'سرّي', modelConsent: 1 }, KDATA) }));
+  await check(GKEEP, 'ن٢: هاتف جديد: تعود البيانات قبل أول شاشة، والترحيب يظهر ويقول إنها عادت (عربي وإنجليزي)', async () => {
+    const run = lang => keepPage(async x => { const back = {}; for (const k in KDATA) back[k] = await x.ls(k);
+      await x.t.waitForSelector('.wel', { timeout: 15000 }).catch(() => {});   // it opens a moment after the page, later on a busy PC
+      const w = await x.ev(() => { const e = document.querySelector('.wel .wel-got'), b = document.querySelector('.wel'); return [!!b, e && e.textContent]; }); return [JSON.stringify(back) === JSON.stringify(KDATA), w]; },
+      { user: true, ls: { onboarded: null, tourDone: null, edition: null, lang }, fs: { hifz: { n: 500, v: 1, at: '2026-12-20T10:00:00.000Z', cut: {}, keys: Object.fromEntries(Object.entries(KDATA).map(([k, v]) => [k, JSON.stringify(v)])) } } });
+    const a = await run('ar'), e = await run('en');
+    assert(a[0] && a[1][0] && /عادت.*٢٠ ديسمبر ٢٠٢٦/.test(a[1][1]) && e[0] && /is back.*20 December 2026/.test(e[1][1]) && !/[؀-ۿ]/.test(e[1][1]), JSON.stringify([a, e])); });
+  await check(GKEEP, 'ن٣: ملف أقدم من بيانات الهاتف لا يُكتب فوقها، ولا فوق بيانات نسخة أقدم من التطبيق', async () => {
+    const old = { hifz: { n: 5, v: 1, at: '2026-12-01T10:00:00.000Z', cut: {}, keys: { hifzAyat: '{"1:1":{"d":"2026-12-1","ok":0}}' } }, live: { n: 6, r: { kind: 'm' }, ha: { '1:1': { ok: 0 } } } };
+    const a = await keepPage(x => x.ls('hifzAyat'), { ls: { hifzAyat: HK, keepN: 9 }, fs: old });
+    const c = await keepPage(async x => { await x.ev(() => QA_keep.now()); return [await x.ls('hifzAyat'), (await x.file()).n]; }, { ls: { hifzAyat: HK }, fs: { hifz: old.hifz } });
+    assert(JSON.stringify(a) === JSON.stringify(HK) && JSON.stringify(c[0]) === JSON.stringify(HK), JSON.stringify([a, c])); });
+  await check(GKEEP, 'ن٤: قتل مفاجئ: آخر كلمة وآخر آية تعودان من الملف الصغير، والاختبار المنتهي لا يعود', () => keepPage(async x => {
+    const r = { kind: 'm', d: '2026-12-24', label: 'سورة الملك', hash: '#/p/562', state: { at: '67:3:2' } };
+    const snap = await x.ev(() => Object.assign({}, localStorage));   // what had reached the disk
+    await x.ev(r => { QA_keep.test('hzResume', r); QA_keep.mark('67:3', true); }, r); await x.t.waitForTimeout(60);   // the write follows the verdict, a moment later
+    const w = await x.ev(() => sessionStorage.getItem('w.hifz'));
+    const kill = () => x.ev(s => { AppBridge.keepWrite = () => {}; localStorage.clear();   // a killed process writes nothing more; the reload would fire «hidden»
+      Object.keys(s).forEach(k => localStorage.setItem(k, s[k])); }, snap);
+    await kill(); await x.reload(); const a = [(await x.ls('hzResume') || {}).state, await x.ls('hifzAyat')];
+    await x.ev(() => { QA_keep.test('hzResume', null); QA_keep.test('hifzScores', { 67: { d: '2026-12-24', score: 100 } }); }); await x.t.waitForTimeout(60);
+    await kill(); await x.reload(); const c = [await x.ls('hzResume'), await x.ls('hifzScores')];
+    assert(a[0] && a[0].at === '67:3:2' && a[1]['67:3'].ok === 1 && a[1]['67:2'].b === 2 && c[0] === null && c[1] && c[1]['67'].score === 100, JSON.stringify([w, a, c])); }, { ls: KDATA }));
+  await check(GKEEP, 'ن٥: فوق الحد تُترك أقدم أيام القراءة ولا يُترك شيء من الحفظ، والبيانات على الهاتف تبقى كاملة', () => keepPage(async x => {
+    const r = await x.ev(() => { const st = {}, H = {}; for (let d = 1; d <= 28; d++) st['2026-11-' + d] = Array.from({ length: 700 }, (_, i) => 2001 + i); for (let i = 1; i <= 286; i++) H['2:' + i] = { d: '2026-12-1', ok: 1 };
+      localStorage.setItem('q.stats', JSON.stringify(st)); localStorage.setItem('q.hifzAyat', JSON.stringify(H)); QA_keep.max(60000); const t = QA_keep.text(), f = JSON.parse(t), k = Object.keys(JSON.parse(f.keys.stats || '{}'));
+      return [t.length, k.length, k.includes('2026-11-28'), k.includes('2026-11-1'), Object.keys(JSON.parse(f.keys.hifzAyat)).length, !!f.cut.stats, Object.keys(JSON.parse(localStorage.getItem('q.stats'))).length]; });
+    assert(r[0] <= 60000 && r[1] > 0 && r[2] && !r[3] && r[4] === 286 && r[5] && r[6] === 28, JSON.stringify(r)); }));
+  await check(GKEEP, 'ن٦: التغيير يصل إلى الملف وحده بعد ثانيتين، ويُكتب فورًا عند مغادرة التطبيق', () => keepPage(async x => {
+    await x.t.waitForTimeout(3600); const n0 = (await x.file()).n; await x.ev(() => QA_keep.test('hzPass', 95)); await x.t.waitForTimeout(2400); const f = await x.file();
+    await x.ev(() => { QA_keep.test('hzPass', 80); Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); const g = await x.file();
+    assert(f.n > n0 && f.keys.hzPass === '95' && g.keys.hzPass === '80', JSON.stringify([n0, f.n, f.keys.hzPass, g.keys.hzPass])); }));
+  await check(GKEEP, 'ن٧: استرجاع النسخة اليدوية يصير هو الأحدث، والإعدادات تشرح النسخ التلقائي (ولا تظهر خارج تطبيق Android)', () => keepPage(async x => {
+    const r = await x.ev(() => { const n = QA_keep.n(); QA_bk.restore({ 'q.hifzAyat': '{"1:1":{"d":"2026-12-2","ok":1}}', 'q.keepN': '99999' }); return [n, QA_keep.n(), document.getElementById('keepBox').hidden, document.getElementById('keepAge').textContent, Object.keys(QA_bk.collect()).filter(k => /keep/.test(k)).length]; });
+    const f = await x.file(), out = await ev(() => document.getElementById('keepBox').hidden);
+    assert(r[1] === r[0] + 1 && f.n === r[1] && /"1:1"/.test(f.keys.hifzAyat) && !r[2] && /آخر حفظ تلقائي/.test(r[3]) && r[4] === 0 && out, JSON.stringify([r, f.n, out])); }, { ls: KDATA }));
+  await check(GKEEP, 'ن٨: كل مفتاح حفظ في الكود إمّا في قائمة النسخ وإمّا مستثنى عن قصد', async () => {
+    const src = ['app.js', 'hzprog.js'].map(f => require('fs').readFileSync(require('path').join(process.env.QK_WEB || require('path').join(__dirname, '../../web'), f), 'utf8')).join('\n');
+    const used = [...new Set([...src.matchAll(/save\("((?:hz|hifz)\w*)"/g)].map(m => m[1]))], keep = await ev(() => Object.keys(QA_keep.keys)), UI = ['hzHomeX', 'hzTips'];
+    const miss = used.filter(k => !keep.includes(k) && !UI.includes(k)); assert(used.length > 10 && !miss.length, miss.join()); });
   await check('عام', 'مفيش أخطاء JavaScript في كل الاختبارات',() => assert(!errs.length, errs.slice(0, 3).join(' | ')));
   await b.close();
   for (const r of out) console.log(r.join('\t'));

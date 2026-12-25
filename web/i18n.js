@@ -322,7 +322,7 @@
     "الفهرس مولَّد من جذور الكلمات ونص المصحف الموجود في التطبيق نفسه، فقد تفوته آية تتحدث عن الموضوع دون أن تذكر لفظه.": "The index is generated from the word roots and mushaf text inside the app, so it may miss a verse that speaks of a topic without using its word." };
   var D39 = { "اختبار الحفظ": "Memorisation test", "افتكرتها": "I remembered", "انتهيت": "Done", "جارٍ الاستماع…": "Listening…", "تذكّرت # · نسيت #": "Remembered # · forgot #",
     "✗ #": "✗ #", "· ✓ #": "· ✓ #","نتيجة التسميع": "Recitation result", "آية": "verses", "كلمة صح": "correct words", "كلمة خاطئة": "wrong words",
-    "الكلمات التي قيلت خطأً أو نُسيت:": "Words said wrong or skipped:", "ما شاء الله، لا توجد أي كلمة خاطئة.": "Masha'Allah, not a single wrong word.",
+    "الكلمات التي قيلت خطأً أو نُسيت:": "Words said wrong or forgotten:", "ما شاء الله، لا توجد أي كلمة خاطئة.": "Masha'Allah, not a single wrong word.",
     "قد يخطئ التعرّف على الكلام في التلاوة المجوّدة، فإن كانت كلمة معلّمة وأنت متأكد منها فلا تقلق.": "Speech recognition can mishear tajweed recitation, so don't worry about a marked word you are sure of.",
     "تم": "Done", "إحصائية التسميع بالصوت": "Voice recitation stats", "# مرة · # كلمة · الدقة #٪": "# sessions · # words · #% accurate", "# آية · # خطأ": "# verses · # wrong",
     "اختبرني على صفحات طبعة الملك فهد": "Test me on the King Fahd pages", "اختبرني على صفحات طبعة الشمرلي": "Test me on the Shamarly pages", "اختبرني على صفحات طبعة الحرمين": "Test me on the Haramain pages", "اختبرني على صفحات المصحف": "Test me on the mushaf pages",
@@ -512,6 +512,9 @@
     put("ورد اليوم في انتظارك، اضغط لتكمل من حيث توقفت.", "Today's ward is waiting, tap to continue where you stopped.");
     put("مضى شهر دون نسخة احتياطية. اضغط واحفظها على Drive حتى لا تضيع علاماتك وحفظك.", "A month without a backup. Tap to save one to Drive so your bookmarks and memorisation are safe.");
     put("يتوفر إصدار جديد", "A new version is available");
+    // 5.57: the automatic copy
+    put("يحفظ التطبيق تلقائيًا بيانات الحفظ والمراجعة والقراءة والختمة والعلامات والملاحظات. إن كان النسخ الاحتياطي مفعّلًا في إعدادات هاتفك، رفع Android نسخة منها مرة في اليوم تقريبًا، وتعود وحدها عند إعادة التثبيت أو على هاتف جديد. قد يضيع آخر يوم.",
+      "The app automatically saves your memorisation, review, reading, khatma, bookmarks and notes. If backup is turned on in your phone's settings, Android uploads a copy about once a day, and it comes back by itself after a reinstall or on a new phone. The last day may be lost.");
     put("أكمل القراءة · صفحة #", "Continue reading · page #"); put("أكمل القراءة · سورة @", "Continue reading · Surah @");
     // #32 the memorisation programme (screens in app.js "#32 برنامج الحفظ"; the lines with counts and dates are written in both languages there)
     put("وضع التلقين", "Talqin mode"); put("التلقين البسيط", "Simple talqin"); put("برنامج الحفظ", "Memorisation programme"); put("المجلس", "Session");
@@ -543,6 +546,20 @@
     put("ربع جزء", "A quarter juz'"); put("نصف جزء", "Half a juz'"); put("جزء كامل", "A full juz'"); put("ستُراجع ما حان موعد مراجعته فقط، والباقي في موعده.", "You will review only what is due; the rest stays on its schedule.");
     put("التذكير", "Reminder"); put("بعد الفجر بساعة", "One hour after Fajr"); put("بلا تذكير", "No reminder"); put("نسبة الإتقان", "Mastery level");
     put("لن تنتقل إلى الورد التالي حتى تُسمّع هذا الورد بإتقان #٪ أو أكثر.", "You will not move to the next portion until you recite this one at #% or more.");
+    put("أتُكمل لاحقًا أم تُنهي الآن؟", "Continue later or finish now?"); put("أكمل لاحقًا", "Continue later"); put("أنهِ الآن", "Finish now");
+    put("«أكمل لاحقًا» يحفظ موضعك، و«أنهِ الآن» يسجّل نتيجة ما أتممتَه.", "“Continue later” keeps your place. “Finish now” records the result of what you completed.");
+    put("حُفظ موضعك. تجد زر الاستئناف في «المراجعة».", "Your place is saved. You will find the resume button in “Review”.");
+    put("تُركت كاملة", "Skipped in full"); put("كاملة", "In full"); put("أكمل الباقي", "Read the rest");
+    put("«أكمل الباقي» يفتح أول آية تركتَها، و«أنهِ الآن» يُظهر نتيجتك.", "“Read the rest” opens the first ayah you left. “Finish now” shows your result.");
+    put("«أكمل الباقي» يفتح أول آية تركتَها، و«الموضع التالي» ينتقل إلى ما بعدها.", "“Read the rest” opens the first ayah you left. “Next place” moves on without them.");
+    put("لديك اختبار لم يكتمل", "You have an unfinished test"); put("أتُكمل هذا الاختبار؟", "Continue this test?");
+    put("إن بدأتَ الجديد سُجِّلت الآيات التي أتممتَها من السابق.", "If you start the new one, the ayat you finished in the previous test are recorded.");
+    put("إن بدأتَه من جديد سُجِّلت الآيات التي أتممتَها منه.", "If you start over, the ayat you finished in it are recorded.");
+    put("أكمل السابق", "Continue previous"); put("ابدأ الجديد", "Start the new one"); put("بداية جديدة", "Start over"); put("أكمل", "Continue");
+    put("جهدك محفوظ: ما أتقنتَه خرج من وردك، وما بقي ينتظرك، وأوّله ما تعثّرتَ فيه.", "Your effort is saved: what you mastered has left today's review, and the rest awaits you, starting with what you stumbled on.");
+    put("جهدك محفوظ: ما أتقنتَه خرج من وردك، وما بقي ينتظرك.", "Your effort is saved: what you mastered has left today's review, and the rest awaits you.");
+    put("جهدك محفوظ لا يضيع، وما تعثّرتَ فيه أوّل ما ينتظرك في وردك.", "Your effort is saved and never lost; what you stumbled on comes first in your review.");
+    put("إذا بلغتَ #٪ أو أكثر انتقل الربع إلى موعده التالي، وما دونها يبقى في ورد اليوم ويعود إليك غدًا.", "At #% or more, a quarter moves to its next date; below that it stays in today's review and comes back tomorrow.");
     put("التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من #.", "The marking is automatic and may err, so we do not recommend more than #.");
     put("نصائح لتسميع أدق", "Tips for more accurate recitation"); put("اقرأ في مكان هادئ وابتعد عن الضوضاء.", "Recite in a quiet place and keep away from noise.");
     put("اجعل الهاتف على مسافة ٣٠ سم تقريبًا من فمك، ولا تغطِّ الميكروفون بيدك.", "Keep the phone about 30 cm from your mouth, and do not cover the microphone with your hand.");   // the digits stay literal in this key: the line has 3 vowel marks, so only an exact match translates it

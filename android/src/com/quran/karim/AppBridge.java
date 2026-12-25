@@ -236,6 +236,13 @@ class AppBridge {
         });
     }
 
+    /** 5.57: the automatic copy of the hifz data (KeepStore): name = "hifz" (all of it) or "live" (the running test). */
+    @JavascriptInterface
+    public void keepWrite(String name, String text) { KeepStore.write(activity.getApplicationContext(), name, text); }
+
+    @JavascriptInterface
+    public String keepRead(String name, int max) { return KeepStore.read(activity.getApplicationContext(), name, max); }
+
     /** The next 30 days of reminders and prayer notifications, worked out by the web app. */
     @JavascriptInterface
     public void setAlarms(String json) { Alarms.store(activity, json); }
