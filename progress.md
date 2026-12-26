@@ -2343,3 +2343,5 @@ Resume: Play open-testing upload of quran-karim-v5.52-play.aab by the owner (Har
   Resume: ask the owner: push + private GitHub release; he uploads the AAB. Then 5.59 «التقرير»: study similar apps, mockup before code.
 - 2026-12-26 5.58 code pushed to GitHub (993bbfc). The APK for the private release v5.58 is still uploading (slow network, two breaks); the draft is published only when its sha256 matches. 5.59 session prompt written: plans/5.59-session-prompt.md (study of similar apps, then 3 alternatives and a mockup, code only after the owner's OK). Found while writing it: unsure words count as right in today's result (reciteTally), and extra words are not detected at all (A2 is planned after 5.65), so the report must not show them.
   Resume: new session from plans/5.59-session-prompt.md; check the v5.58 release and the Play upload first.
+- 2026-12-26 5.58 RELEASED on GitHub (private builds repo, v5.58, Latest): the uploaded APK has the same sha256 as the local file (4536c8ac…). Play: the owner uploads quran-karim-v5.58-play.aab, not confirmed yet.
+  Resume: 5.59 in a new session from plans/5.59-session-prompt.md; ask the owner about the Play upload.
