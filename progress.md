@@ -2345,3 +2345,5 @@ Resume: Play open-testing upload of quran-karim-v5.52-play.aab by the owner (Har
   Resume: new session from plans/5.59-session-prompt.md; check the v5.58 release and the Play upload first.
 - 2026-12-26 5.58 RELEASED on GitHub (private builds repo, v5.58, Latest): the uploaded APK has the same sha256 as the local file (4536c8ac…). Play: the owner uploads quran-karim-v5.58-play.aab, not confirmed yet.
   Resume: 5.59 in a new session from plans/5.59-session-prompt.md; ask the owner about the Play upload.
+- 2026-12-26 5.58 (106) UPLOADED TO PLAY by the owner (his word: «رفعت نسخة 5.58 على Play»; not checked here whether it is live yet).
+  Resume: 5.59 in a new session from plans/5.59-session-prompt.md.
