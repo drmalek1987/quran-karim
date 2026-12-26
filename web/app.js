@@ -54,7 +54,7 @@
   // key added later (a name, the location, a consent) stays out until someone puts it here.
   // Every change raises q.keepN, and each file carries the number it was written at: at start the higher number is the newer data.
   var KEEP = {}, KEEP_MAX = 1000000, keepN = load("keepN", 0), keepT = 0, keepLT = 0, keepHa = {}, keepLiveAt = 0, keepEnd = false, keepBack = "";
-  ("hifzAyat hifzLog hifzScores hifzTest hifzFlip hzRev hzSched hzProg hzProgOld hzResume hzDaily hzPass hzWardWay hzScope hzWordMap lastTest reciteLog " +
+  ("hifzAyat hifzLog hifzScores hifzTest hifzFlip hzRev hzSched hzDay hzOut hzProg hzProgOld hzResume hzDaily hzPass hzWardWay hzScope hzWordMap lastTest reciteLog " +
     "talqin tqPg stats statsWL goal rewards last marks notes edition lastPage khatma").split(" ").forEach(function (k) { KEEP[k] = 1; });
   ["kfgqpc", "kfold", "shamarly"].forEach(function (e) { KEEP["lastPage." + e] = KEEP["khatma." + e] = 1; });   // edKey()
   function keepReady() { try { return !!(window.AppBridge && AppBridge.keepWrite && AppBridge.keepRead); } catch (e) { return false; } }
@@ -2799,12 +2799,14 @@
   // Every ayah recited (or revealed in a test) goes on the hifz map by itself: q.hifzAyat {"s:a": {d: day, ok: 1|0}}.
   // one q.hifzAyat entry: b = the wrong words of this test (kept only on a wrong ayah whose count is known)
   function hzAyatEntry(ok, bad) { var n = { d: todayStr(), ok: ok ? 1 : 0 }; if (!ok && bad > 0) n.b = bad; return n; }
+  // a live mark (reciting, talqin, a mutashabihat question) over the entry h: the days a finished TEST wrote (rv, t, tb = its wrong words, tw = its tested words: hzRecord only) are never touched
+  function hzLiveEntry(h, ok, bad) { var n = hzAyatEntry(ok, bad); if (h && h.rv) n.rv = h.rv; if (h && h.t) { n.t = h.t; if (h.tb) n.tb = h.tb; if (h.tw != null) n.tw = h.tw; } return n; }
   function hifzMark(k, ok, bad) {
-    var H = load("hifzAyat", {}), rv = H[k] && H[k].rv; H[k] = hzAyatEntry(ok, bad); if (rv) H[k].rv = rv; save("hifzAyat", H); keepAyat([k], H);   // Sprint 2 #47: live marks never touch rv
+    var H = load("hifzAyat", {}); H[k] = hzLiveEntry(H[k], ok, bad); save("hifzAyat", H); keepAyat([k], H);
   }
   function hifzMarks(m, bad) {
     var ks = Object.keys(m); if (!ks.length) return;
-    var H = load("hifzAyat", {}); ks.forEach(function (k) { var rv = H[k] && H[k].rv; H[k] = hzAyatEntry(m[k], bad && bad[k]); if (rv) H[k].rv = rv; }); save("hifzAyat", H); keepAyat(ks, H);
+    var H = load("hifzAyat", {}); ks.forEach(function (k) { H[k] = hzLiveEntry(H[k], m[k], bad && bad[k]); }); save("hifzAyat", H); keepAyat(ks, H);
   }
   // Sprint 2 #29/#42: at the session end the words still skipped, and the ayat with a word revealed by «فكّرني» / a tap, count as
   // forgotten ayat (seen + missed), so the score is honest
@@ -2930,7 +2932,7 @@
     // Sprint 2 #47/#49: ONE call per finished session (ayat marks + rv + surah-level review/memo)
     var res = load("hifzScores", {}), sps = {};
     Object.keys(ts).forEach(function (x) { var e = ts[x], sp = sps[x] = e.w ? Math.round((e.w - e.bad) / e.w * 100) : 0; res[x] = { d: todayStr(), score: sp }; });
-    hzRecord(mk, score, { bad: bad, rev: !!t.end, memo: function (x) { return ts[x].n >= Q.s[+x - 1][3]; }, sp: sps });
+    hzRecord(mk, score, { bad: bad, rev: !!t.end, rvw: hzFrom, memo: function (x) { return ts[x].n >= Q.s[+x - 1][3]; }, sp: sps });
     save("hifzScores", res); syncAlarms();
     var sk = Object.keys(t.seen).sort(akCmp);
     lastTestSave({ k: "m", r: [sk[0], sk[sk.length - 1]], sc: score, ay: seen, miss: Object.keys(t.miss).sort(akCmp), w: rw, bad: rb.length });
@@ -3191,7 +3193,7 @@
     if (!h) return;
     var ht = st.ht || {}, ss = ht.ss && ht.ss.s === s && ht.ss.to === q[1] - 1 ? ht.ss : { a1: q[1], h: 0, m: 0 }, sps = {}, sp = sps[s] = Math.round((ss.h + h - ss.m - x) * 100 / (ss.h + h));
     asrStat("ok", h - x); asrStat("bad", x);
-    hzRecord(mk, Math.round((h - x) * 100 / h), { bad: bad, tw: tw, rev: ht.end != null, sp: sps, parts: ht.pa || {}, last: true });
+    hzRecord(mk, Math.round((h - x) * 100 / h), { bad: bad, tw: tw, rev: ht.end != null, rvw: !!st.hzFrom, sp: sps, parts: ht.pa || {}, last: true });
     var res = load("hifzScores", {}); res[s] = { d: todayStr(), score: sp }; save("hifzScores", res); syncAlarms();
     lastTestSave({ k: "w", r: [s + ":" + ss.a1, s + ":" + hi], sc: sp, wh: ss.h + h, wm: ss.m + x });
   }
@@ -3585,7 +3587,57 @@
   // soft (5.56, owner's decision): in «المراجعة» (its own page, and the majlis review) a pair-swap red that CTC reads right shows «not sure» (yellow, not counted wrong) (the model writes أحسرتم for a right أُحۡصِرۡتُمۡ); in every other
   // recitation (hifz tests, talqin, the majlis) the swap rule stays strict. Yellow, not right: CTC
   // also reads 13-19 % of real swaps right (plans/diag/falsered/README.md). Review = the same sessions where the reader may jump (hzFreeJump / htv.free).
+  // 5.58: then the red words at the START of the piece are also asked in the piece before it (ctcBack).
   function ctcJudge(r, key, nOwn, soft) {
+    var n = ctcOwn(r, key, nOwn, soft) + ctcBack(r, key);
+    if (r) ctcPrev = { k: key(r.b - 1), n: window.nvSeq };
+    return n;
+  }
+  // 5.58: a word read across a pause or a forced cut can sit at the end of the piece before while the page places it at the start of this one, where it
+  // is not heard: red for a word that was read. Its margin in the piece before decides: < 0 read there -> right, < CTC_BACK -> «not sure», else red as it was.
+  // ctcPrev = the last word judged (k "s:a:w", in piece n), null at the start of a mic session. Asked only when the red words come straight after that word
+  // in the mushaf (at most 2 lost between them): an ayah read again (talqin) must not be answered from its earlier reading. Never for a pair swap, nor a word
+  // equal to the one before it (دكا دكا: the first would answer for the second).
+  // Bench plans/diag/boundary558 (16,745 right words): false reds 93 -> 72; words left out and shown right 58 -> 58; lowest margin of a real error 4.7.
+  var CTC_BACK = 3.0, ctcPrev = null;
+  // up to n words before word k in the mushaf, nearest first
+  function wordsBefore(k, n) {
+    var p = k.split(":").map(Number), out = [];
+    while (out.length < n) {
+      if (p[2] > 0) p[2]--;
+      else { if (p[1] > 1) p[1]--; else if (p[0] > 1) { p[0]--; p[1] = Q.s[p[0] - 1][3]; } else break; p[2] = rWords(p[0] + ":" + p[1]).length - 1; }
+      out.push(p.join(":"));
+    }
+    return out;
+  }
+  function ctcUnitOf(k) { var p = k.split(":"), u = ctcUnits(p[0] + ":" + p[1])[+p[2]]; return u && { t: u[0], id: p[0] + ":" + p[1] + "/" + u[1] }; }
+  function ctcBack(r, key) {
+    if (!r || !ctcPrev || !(window.nvSeq > ctcPrev.n) || (Mic.cur || Mic.last) !== "nv" || !window.NvBridge || !NvBridge.ctcM || !ctcReady()) return 0;
+    var red = [], i, far = 0;
+    for (i = r.a; i < r.b && !r.v[i]; i++) if (r.v[i] === 0) red.push(i);
+    if (i === r.b) return 0;                                                       // nothing right after them: the place itself is not sure
+    while (red.length && wordsBefore(key(red[0]), 3).indexOf(ctcPrev.k) < 0) red.shift();
+    if (!red.length) return 0;
+    var ks = wordsBefore(key(red[0]), 6).reverse(), us = [], at = {}, last = null, same = {}, turned = 0, uns = 0, res;
+    for (i = red[0]; i <= red[red.length - 1]; i++) ks.push(key(i));
+    for (i = 0; i < ks.length; i++) {      // the words of one group (ctcUnits) are one unit
+      var u = ctcUnitOf(ks[i]); if (!u) return 0;
+      if (!last || u.id !== last.id) { same[ks[i]] = !!last && u.t === last.t; us.push(u.t); } else same[ks[i]] = true;
+      at[ks[i]] = us.length - 1; last = u;
+    }
+    red = red.filter(function (x) { return !same[key(x)] && !(r.sw && r.sw[x]); });
+    if (!red.length) return 0;
+    try { res = JSON.parse(NvBridge.ctcM(window.nvSeq - 1, JSON.stringify(us)) || "null"); } catch (e) { res = null; }
+    if (!res || res.length !== us.length) return 0;
+    red.forEach(function (x) {
+      var m = res[at[key(x)]];
+      if (m < 0) { r.v[x] = 1; turned++; } else if (m < CTC_BACK) { r.v[x] = 2; uns++; }
+    });
+    if (turned) asrStat("ctc", turned);
+    if (uns) asrStat("unsure", uns);
+    return turned;
+  }
+  function ctcOwn(r, key, nOwn, soft) {
     if (!r || (Mic.cur || Mic.last) !== "nv" || !window.NvBridge || !NvBridge.ctc || window.nvSeq == null || !ctcReady()) return 0;
     var tr = null;    // the trailing candidate: key + unit
     if (nOwn != null && r.b < nOwn && r.v[r.b] == null) { var tp = key(r.b).split(":"), tk = tp[0] + ":" + tp[1]; if (+tp[2] === rWords(tk).length - 1) tr = [tp, tk]; }
@@ -3815,7 +3867,7 @@
     var b = document.getElementById("rdMic"); if (b) b.classList.toggle("on", recite.on || rd.on);
     var c = document.querySelector(".rd-cap"); if (c && !rd.on) c.remove();
     if (!recite.on || !b || rd.on) return;
-    var k = recite.k, h = '<div class="rd-cap"><small>' + (k ? "سورة " + Q.s[k.split(":")[0] - 1][0] + " · الآية " + ar(+k.split(":")[1]) : "أسمعك… سمّع من حفظك") + "</small>";
+    var k = recite.k, h = '<div class="rd-cap"><small>' + (k ? "سورة " + Q.s[k.split(":")[0] - 1][0] + " · الآية " + ar(+k.split(":")[1]) : recite.live ? "أسمعك… سمّع من حفظك" : "جارٍ فتح الميكروفون…") + "</small>";
     if (k) h += "<div>" + rWords(k).slice(0, recite.pos).map(function (w, i) { var x = (recite.disp || {})[k + ":" + i]; return x === 0 ? '<span class="rc-bad">' + w + "</span>" : x === 2 ? '<span class="rc-uns">' + w + "</span>" : w; }).join(" ") + "</div>";
     b.insertAdjacentHTML("afterend", h + "</div>");
     capFollow(true); capKeep();
@@ -3908,11 +3960,11 @@
   window.onRecite = function (text, kind) {
     if (kind.indexOf("state:") === 0) {
       var st = kind.slice(6);
-      if (st === "busy") { toast("جارٍ تجهيز النموذج…"); return; }
+      if (st === "busy") return;      // 5.58: the caption says it (recite.live): the mic opens at once and the model loads meanwhile
       if (st === "noperm") toast("يلزم إذن الميكروفون للتسميع");
       else if (st === "none") toast("لا تتوفر في الهاتف خدمة التعرّف على الكلام");
       else if (st.indexOf("error") === 0) toast(window.LANG === "en" ? "Recitation stopped (" + st.slice(6) + "), tap the mic again" : "توقّف التسميع (" + st.slice(6) + ")، اضغط على الميكروفون مرة أخرى");
-      if (st === "listening" && Mic.cur === "nv") ctcReady();
+      recite.live = st === "listening"; if (recite.live && Mic.cur === "nv") ctcReady();
       if (st !== "listening") { recite.on = false; recite.base = null; } hifzBar(); reciteCap(); return;
     }
     reciteHear(text, kind === "final");
@@ -3941,6 +3993,7 @@
   function rdMicHtml() { return '<button id="rdMic" class="rd-mic' + (rd.on ? " on" : "") + '" aria-label="القراءة بالصوت">' + ic("mic") + "</button>" + (rd.on ? rdCapHtml() : ""); }
   function rdWords(s, a) { return Q.t[s - 1][a - 1].split(" "); }
   function rdCapHtml() {
+    if (!rd.s && !rd.live) return '<div class="rd-cap"><small>جارٍ فتح الميكروفون…</small></div>';
     if (!rd.s) return '<div class="rd-cap"><small>أسمعك… ابدأ القراءة من أي آية' + (rd.heard.length ? " · بدوّر على الآية" : "") + "</small>" + (rd.heard.length ? "<div>" + esc(rd.heard.join(" ")) + "</div>" : "") + "</div>";
     return '<div class="rd-cap"><small>سورة ' + Q.s[rd.s - 1][0] + " · الآية " + ar(rd.a) + "</small><div>" + rdWords(rd.s, rd.a).map(function (w, i) {
       return i === rd.w ? "<mark>" + w + "</mark>" : w; }).join(" ") + "</div></div>";
@@ -4162,7 +4215,7 @@
     cur: null,
     nv: function () { return !!window.NvBridge && NvBridge.ready(); },
     last: null,          // the engine of the session just stopped: its flushed final is still judged on that engine (ctcJudge)
-    start: function () { recite.stopAt = htv.stopAt = mtv.stopAt = 0; Mic.last = null; Mic.cur = Mic.nv() ? "nv" : "phone"; hzGlowArm(); if (Mic.cur === "nv") { if (window.NvBridge && NvBridge.setPace) NvBridge.setPace(asrPace); NvBridge.start(); } else ReciteBridge.start(); },
+    start: function () { ctcPrev = null; recite.live = rd.live = false; recite.stopAt = htv.stopAt = mtv.stopAt = 0; Mic.last = null; Mic.cur = Mic.nv() ? "nv" : "phone"; hzGlowArm(); if (Mic.cur === "nv") { if (window.NvBridge && NvBridge.setPace) NvBridge.setPace(asrPace); NvBridge.start(); } else ReciteBridge.start(); },
     stop: function () { var c = Mic.cur; Mic.last = c || Mic.last; Mic.cur = null; hzGlowStop(); try { if (c === "nv") NvBridge.stop(); else if (window.ReciteBridge) ReciteBridge.stop(); } catch (e) {} }
   };
   // ---------- 5.34 #39: the recitation mic. Only NvAsr records from a chosen input; the phone's own recogniser (ReciteBridge,
@@ -4388,7 +4441,8 @@
     if (rd.on) {
       if (kind.indexOf("state:") === 0) {
         var st0 = kind.slice(6);
-        if (st0 === "busy") { toast("جارٍ تجهيز النموذج…"); return; }
+        if (st0 === "busy") return;
+        if (st0 === "listening") { rd.live = true; rdPaint(); }
         if (st0 === "listening" && Mic.cur === "nv") { toast("ابدأ القراءة"); return; }
         if (st0 === "noperm") toast("يلزم إذن الميكروفون للقراءة بالصوت");
         if (st0.indexOf("error") === 0 && Mic.cur === "nv") { toast((window.LANG === "en" ? "Model stopped: " : "توقّف النموذج: ") + st0.slice(6)); Mic.stop(); }
@@ -4400,7 +4454,7 @@
     if (!voice.on) return reciteOnRecite(text, kind);
     if (kind.indexOf("state:") === 0) {
       var st = kind.slice(6);
-      if (st === "busy") { toast("جارٍ تجهيز النموذج…"); return; }
+      if (st === "busy") { toast("جارٍ فتح الميكروفون…"); return; }
       if (st === "noperm") toast("يلزم إذن الميكروفون للأوامر الصوتية");
       else if (st === "none") toast("لا تتوفر في الهاتف خدمة التعرّف على الكلام");
       if (st !== "listening") {
@@ -4799,7 +4853,7 @@
   function todayCard() {
     if (!Object.keys(hzRevData()).length && !Object.keys(hzSchedData()).length) return "";
     var P = plan(), W = hzWard(), kh = !P || P.finished ? "" : P.left ? "ورد الختمة: " + ar(P.left) + " صفحة" : "اكتمل ورد الختمة ✓";
-    var rv = W.list.length ? "مراجعة: " + ar(W.list.length) + " ربع/سورة ("+ ar(W.pages) + " صفحة)" : "لا توجد مراجعة مستحقة ✓";
+    var rv = W.list.length ? "مراجعة: " + ar(W.list.length) + " ربع/سورة ("+ ar(W.pages) + " صفحة)" : W.done ? "أنهيت مراجعة اليوم ✓" : "لا توجد مراجعة مستحقة ✓";
     // 5.16 U5: the reading goal is the card's ring (tap: set the goal); the lines: reading, khatma ward, review ward
     var g = goalCfg(), n = todayPages(), pct = g.pages ? Math.min(100, Math.round(n / g.pages * 100)) : 0, ok = g.pages && n >= g.pages;
     var ring = '<button class="td-goal g-ring' + (ok ? " done" : "") + '" id="tGoal" style="--p:' + pct + '" aria-label="هدف القراءة اليومي"><b>' + (!g.pages ? ic("target") : ok ? "✓" : ar(pct) + "٪") + "</b></button>";
@@ -5128,6 +5182,8 @@
   // the new entry after a pass of score p on a rub' (e = its entry or null; age = days since e.r, default from e.r); null = not added (a rub' joins
   // on its first pass, from 80). mk = hzMark(). >= 90 (or mk if higher): the next step above max(gap, real age) (a late pass counts the longer time);
   // from mk: same gap; < mk: 1 day and a lapse, and a due unit stays in today's ward (ow);
+  // 5.58: a 1-day gap goes to 3 from mk (the mark is reached, so not every day); a pass before half of the gap has passed does not lengthen it;
+  // f = the days in a row it was below mk (hzStuck).
   // first pass after a lapse: half the gap before it (not back to zero); a second pass the same day is not spacing, so no step
   function hzNextIv(e, p, age) {
     var t = todayStr(), mk = hzMark(), up = Math.max(90, mk);
@@ -5139,8 +5195,10 @@
     if (p < mk) { if (iv > 1) piv = iv; lp++; iv = 1; }
     else if (r0 === t) { /* same day */ }
     else if (iv === 1 && piv) { iv = hzFloorStep(Math.max(3, piv / 2)); piv = 0; }
+    else if (age * 2 < iv) iv = Math.min(iv, 30);   // too early to prove a longer gap
+    else if (iv === 1 && p < up) iv = 3;
     else if (p >= up) { var m = Math.max(iv, age); iv = 30; for (var i = 0; i < HZ_LADDER.length; i++) if (HZ_LADDER[i] > m) { iv = HZ_LADDER[i]; break; } }
-    var n = { r: t, iv: iv, res: p, lp: lp }; if (piv) n.piv = piv; if (ow) n.ow = 1; return n;
+    var n = { r: t, iv: iv, res: p, lp: lp }; if (piv) n.piv = piv; if (ow) n.ow = 1; if (p < mk) n.f = r0 === t && e.f ? e.f : (e.f || 0) + 1; return n;
   }
   window.hzNextIv = hzNextIv; window.hzRubOf = rubOf;   // QA
   function hzScoreOf(sc, s) { return sc[s] && sc[s].score != null ? sc[s].score : null; }
@@ -5201,8 +5259,11 @@
   //     score was < 80; else, with every ayah reviewed >= 80% (rv): the latest rv, gap 7.
   // (3) a rub' unit with no entry and >= 50% of its ayat in hzRev surahs (not nf) takes the older review and the smaller gap of those surahs; else
   //     the same rv rule. Short surahs no longer add up to fill a rub'.
+  // (4) 5.58: a unit with no entry whose words were TESTED (>= HZ_COVER of them, over any number of sessions) with >= 80% of them right enters from
+  //     the day of its last test: everything memorised is in the review. What was only heard (talqin has its own «أضِفه إلى مراجعتي») does not enter.
+  //     A unit sent back to memorising (q.hzOut) is filled by this rule only, from its tests after that day.
   function hzSchedData(heardAyat) {   // heardAyat: q.hifzAyat when the caller has already parsed it
-    var S = load("hzSched", {}), RV = hzRevData(), sc = load("hifzScores", {}), HA = heardAyat || load("hifzAyat", {}), U = hzUnits(), sh = hzShortMap(), ch = false;
+    var S = load("hzSched", {}), RV = hzRevData(), sc = load("hifzScores", {}), HA = heardAyat || load("hifzAyat", {}), U = hzUnits(), sh = hzShortMap(), ch = false, OUT = load("hzOut", {}), heard;
     var dstr = function (n) { var d = new Date(n * 864e5); return d.getUTCFullYear() + "-" + (d.getUTCMonth() + 1) + "-" + d.getUTCDate(); };
     var allRv = function (u) { var last = -1, ks = hzUAyat(u); for (var i = 0; i < ks.length; i++) { var h = HA[ks[i]]; if (!h || !h.rv) return -1; last = Math.max(last, parseDay(h.rv)); } return last; };
     Object.keys(S).forEach(function (key) {
@@ -5229,9 +5290,12 @@
       }
       delete S[key]; ch = true;
     });
+    heard = hzHeard(HA, function (k, e) { return hzTestDay(e) && !hzSentBack(k, e, OUT); });
     U.forEach(function (u) {
       if (S[u.id]) return;
-      if (u.kind === "s") {
+      var h = heard[u.id], own = h && h.own >= HZ_COVER * hzUnitWords(u);   // tested by itself: its own words decide (rule 4), not its surah or the session's average
+      if (own || OUT[u.id]) { /* only its new tests count: rule 4 */ }
+      else if (u.kind === "s") {
         var e = RV[u.s0], r0 = e && !e.nf && (e.r || e.m);
         if (r0) {
           var sv = hzScoreOf(sc, u.s0), n = { r: r0, iv: sv != null && sv < HZ_PASS ? 1 : hzFloorStep(Math.min(e.iv || 7, 30)), lp: 0 };
@@ -5248,12 +5312,35 @@
         }
         if (c && ov * 2 >= u.n) { var n2 = { r: c.r, iv: c.iv, lp: 0 }; if (c.res != null) n2.res = c.res; S[u.id] = n2; ch = true; return; }
       }
-      var last = allRv(u); if (last >= 0) { S[u.id] = { r: dstr(last), iv: 7, lp: 0 }; ch = true; }
+      var last = own || OUT[u.id] ? -1 : allRv(u); if (last >= 0) { S[u.id] = { r: dstr(last), iv: 7, lp: 0 }; ch = true; return; }
+      var sc4 = h && h.n ? Math.round((h.n - h.bad) * 100 / h.n) : 0;   // as hzRecord: right / asked
+      if (!h || sc4 < (OUT[u.id] ? hzMark() : HZ_PASS) || h.hw < HZ_COVER * hzUnitWords(u)) return;
+      var d4 = hzUAyat(u).reduce(function (m, k) { var y = hzTestDay(HA[k]); return y ? Math.max(m, parseDay(y)) : m; }, -1);
+      if (d4 >= 0) { S[u.id] = { r: dstr(d4), iv: sc4 >= Math.max(90, hzMark()) ? 3 : 1, res: sc4, lp: 0 }; ch = true;
+        if (own && h.own < hzUnitWords(u)) S[u.id].pt = { d: dstr(d4), m: hzPartKnown(u, HA, {}, OUT[u.id]).m, b: OUT[u.id] || 0 };   // the rest of it is judged with these words (hzRecord0)
+        if (OUT[u.id]) { delete OUT[u.id]; save("hzOut", OUT); } }
     });
     if (ch) save("hzSched", S);
     return S;
   }
   window.hzSchedData = hzSchedData;   // QA
+  // the day of the last finished test of an ayah (entries from before 5.58 have only rv), "" = never tested
+  function hzTestDay(h) { return (h && (h.t || h.rv)) || ""; }
+  // the wrong words of an ayah of w words: as last marked, or (test) as its last test left it: reading it again by talqin does not turn a failed test into a pass
+  function hzWrongIn(h, w, test) { return test && h.t ? Math.min(w, h.tb || 0) : h.ok === 0 ? Math.min(w, h.b > 0 ? h.b : 1) : 0; }
+  // the words of an ayah of w words that its last test asked (a test hides 25 % to 100 % of them)
+  function hzAskedIn(h, w) { return h.t && h.tw != null ? Math.min(w, h.tw) : w; }
+  // the score of the tests of unit u, ayah by ayah (each by its last one), or null when under HZ_COVER of its words were tested
+  function hzTestPct(u, HA) {
+    var hw = 0, n = 0, bad = 0;
+    hzUAyat(u).forEach(function (k) { var x = k.split(":"), h = HA[k], w = ayW(+x[0] * 1000 + +x[1]); if (hzTestDay(h)) { hw += w; n += hzAskedIn(h, w); bad += hzWrongIn(h, w, true); } });
+    return n && hw >= HZ_COVER * hzUnitWords(u) ? Math.round((n - bad) * 100 / n) : null;
+  }
+  // the ayah k belongs to a unit sent back to memorising (q.hzOut) and was not tested on a later day: it is not memorised now
+  function hzSentBack(k, h, OUT) {
+    var x = k.split(":"), d = OUT[hzUnitOf(+x[0], +x[1])], y = d && hzTestDay(h);
+    return !!d && !(y && parseDay(y) > parseDay(d));
+  }
   // the legacy surah-level info (map colour of a surah with no rub' entry and no tested ayah)
   function hzDueInfo(e, sc) {
     var age = dayNum(new Date()) - parseDay(e.r || e.m), iv = e.iv || (sc != null && sc < HZ_PASS ? 1 : 7);
@@ -5268,12 +5355,12 @@
   // the due units (age >= gap), unsorted; d = days from today (for the alarms of the coming days). ratio = age / gap: a 1-day unit 2 days
   // late is more urgent than a 30-day one 2 days late. Items: {id, kind, k (rub' of the first ayah), s, a (first ayah), u (the unit), age, over, iv, sc, ratio}
   function hzIsDue(e, d) { return !!e.ow || dayNum(new Date()) + (d || 0) - parseDay(e.r) >= (e.iv || 1); }
-  function hzDueList(d, S) {
+  function hzDueList(d, S, every) {   // every: all the scheduled units, due or not
     var today = dayNum(new Date()) + (d || 0), out = [];
     hzUnits().forEach(function (u) {
       var e = S[u.id]; if (!e) return;
       var iv = e.iv || 1, age = today - parseDay(e.r);
-      if (hzIsDue(e, d)) out.push({ id: u.id, kind: u.kind, k: u.rub, s: u.s0, a: u.a0, u: u, age: age, over: age - iv, iv: iv, sc: e.res != null ? e.res : null, ratio: e.ow ? Math.max(1, age / iv) : age / iv, lf: hzLeft(u, e) });
+      if (every || hzIsDue(e, d)) out.push({ id: u.id, kind: u.kind, k: u.rub, s: u.s0, a: u.a0, u: u, age: age, over: age - iv, iv: iv, sc: e.res != null ? e.res : null, ratio: e.ow ? Math.max(1, age / iv) : age / iv, lf: hzLeft(u, e) });
     });
     return out;
   }
@@ -5282,24 +5369,88 @@
   // least one; the first unit that does not fit ends the list). The failed (gap 1) first, up to half the budget, then by ratio. What does not fit
   // waits for tomorrow, no penalty (late). With a pages budget (> 0) units are added while the pages counted so far are under it (a page shared
   // by two units counts once). per (pages, optional) replaces q.hzDaily: the programme's review station asks for prog.rev * 20 pages (#32 C5).
-  function hzWard(d, per, keep) {   // keep (optional, C12): a filter of the due items, the programme's review keeps the units in its scope only
-    var S = hzSchedData(), all = hzDueList(d, S), n = per > 0 ? per : +load("hzDaily", 0) || 0, W = 0;
-    hzUnits().forEach(function (u) { if (S[u.id]) W += u.w; });
+  // 5.58: the ward of today is chosen ONCE a day (hzDayIds) and stays until all of it is mastered: what was done leaves it, what was failed stays,
+  // nothing late takes its place the same day. hzMore adds to it on request. The order: the failed (gap 1), up to half; then the 30-day limit
+  // (hzMonthly); then by ratio. per / keep (the programme) and the coming days (d > 0) are computed, never kept.
+  function hzWard(d, per, keep, S) {   // keep (optional, C12): a filter of the due items, the programme's review keeps the units in its scope only; S: the ledger, when the caller has it
+    S = S || hzSchedData(); var all = hzDueList(d, S), n = per > 0 ? per : +load("hzDaily", 0) || 0, own = !(per > 0) && !keep;
     if (keep) all = all.filter(keep);
-    var cap = Math.ceil(W / 30) + 2;
-    all.sort(function (a, b) { return b.ratio - a.ratio || a.u.st - b.u.st; });
-    var out = [], pg = 0, ws = 0, seen = {}, used = {}, half = n ? Math.ceil(n / 2) : cap / 2;
-    // a unit recited in part weighs, and fills pages, by what is left of it
-    var wOf = function (x) { return x.lf ? x.u.w * x.lf.left.length / hzUAyat(x.u).length : x.u.w; };
-    var pgOf = function (x) { return x.lf ? x.lf.left.map(function (y) { var z = y.split(":"); return pageOf(+z[0], +z[1]); }) : hzUPages(x.u); };
-    var full = function (x, lim) { return out.length && (n ? pg >= lim : ws + wOf(x) > lim); };
-    var take = function (x) { out.push(x); used[x.id] = 1; ws += wOf(x); pgOf(x).forEach(function (p) { if (!seen[p]) { seen[p] = 1; pg++; } }); };
-    for (var i = 0; i < all.length; i++) { if (all[i].iv !== 1) continue; if (full(all[i], half)) break; take(all[i]); }
-    for (i = 0; i < all.length; i++) { if (used[all[i].id]) continue; if (full(all[i], n || cap)) break; take(all[i]); }
-    return { list: out, pages: pg, all: all.length, per: n, late: all.length - out.length, budget: cap, w: ws };
+    if (d || !own || hzAsOf) {
+      var k = hzWardPick(d, S, all, n, own, []);
+      return { list: k.out, pages: k.pages, all: all.length, per: n, late: all.length - k.out.length, budget: k.cap, w: k.w };
+    }
+    var ids = hzDayIds(S, all, n), left = {}, pg = {}, w = 0;
+    var list = hzDueList(0, S, 1).filter(function (x) { return ids.indexOf(x.id) >= 0 && !hzPassedToday(S[x.id]); });
+    list.sort(function (a, b) { return ids.indexOf(a.id) - ids.indexOf(b.id); });
+    list.forEach(function (x) { left[x.id] = 1; w += hzLeftW(x); hzLeftPages(x).forEach(function (p) { pg[p] = 1; }); });
+    var wait = all.filter(function (x) { return ids.indexOf(x.id) < 0; });
+    return { list: list, pages: Object.keys(pg).length, all: all.length, per: n, late: wait.length, over: wait.filter(function (x) { return x.over > 0; }).length, budget: hzBudget(S), w: w, done: ids.length - list.length };
   }
+  // reviewed today and not below the mark (a unit below it keeps its parts, pt); a mark lowered later the same day counts at once
+  function hzPassedToday(e) { return e.r === todayStr() && (!e.pt || e.res >= hzMark()); }
+  // a unit recited in part weighs, and fills pages, by what is left of it
+  function hzLeftW(x) { return x.lf ? x.u.w * x.lf.left.length / hzUAyat(x.u).length : x.u.w; }
+  function hzLeftPages(x) { return x.lf ? x.lf.left.map(function (y) { var z = y.split(":"); return pageOf(+z[0], +z[1]); }) : hzUPages(x.u); }
+  function hzBudget(S) { var W = 0; hzUnits().forEach(function (u) { if (S[u.id]) W += u.w; }); return Math.ceil(W / 30) + 2; }
+  // q.hzDay = {d: the day, n: q.hzDaily it was chosen with, ids}. Another amount the same day: what was touched today stays, the rest is chosen again
+  function hzDayIds(S, all, n) {
+    var D = load("hzDay", null), t = todayStr(), same = D && D.d === t && D.ids.every(function (id) { return S[id]; });
+    if (same && D.n === n && D.ids.length) return D.ids;
+    var pre = same ? D.ids.filter(function (id) { return S[id].r === t || (S[id].pt && S[id].pt.d === t); }) : [];
+    var ids = pre.concat(hzWardPick(0, S, all, n, true, pre).out.map(function (x) { return x.id; }));
+    if (ids.length) save("hzDay", { d: t, n: n, ids: ids });
+    return ids;
+  }
+  // chooses among the due units `all`; pre = the ids already in the ward (they fill it, and are not chosen again); own = with the 30-day limit
+  function hzWardPick(d, S, all, n, own, pre) {
+    var out = [], pg = 0, ws = 0, seen = {}, used = {}, cap = hzBudget(S), half = n ? Math.ceil(n / 2) : cap / 2, i;
+    var add = function (x, w, pages) { used[x] = 1; ws += w; pages.forEach(function (p) { if (!seen[p]) { seen[p] = 1; pg++; } }); };
+    pre.forEach(function (id) { var u = hzUnit(id); add(id, u.w, hzUPages(u)); });
+    var full = function (x, lim) { return (out.length || pre.length) && (n ? pg >= lim : ws + hzLeftW(x) > lim); };
+    var take = function (x) { out.push(x); add(x.id, hzLeftW(x), hzLeftPages(x)); };
+    all = all.slice().sort(function (a, b) { return b.ratio - a.ratio || a.u.st - b.u.st; });
+    for (i = 0; i < all.length; i++) { if (all[i].iv !== 1 || used[all[i].id]) continue; if (full(all[i], half)) break; take(all[i]); }
+    if (own) {
+      var M = hzMonthly(d, S, used), w0 = ws;
+      if (!n) cap = Math.max(cap, Math.min(M.need + w0, cap * HZ_CATCH));   // after a long absence all of it is past 30 days: it comes back over some days, not in one
+      M.list.forEach(function (x) { if (ws - w0 + hzLeftW(x) / 2 <= M.need + 1e-9 && !full(x, n || cap)) take(x); });   // half: a need of a tenth of a rub' does not bring a whole one early
+    }
+    for (i = 0; i < all.length; i++) { if (used[all[i].id]) continue; if (full(all[i], n || cap)) break; take(all[i]); }
+    return { out: out, pages: pg, cap: cap, w: ws };
+  }
+  // the owner's rule: every memorised unit is reviewed within 30 days. need = the weight to review today so that no coming day has more than its
+  // share (the units by their last day, over the days left); a monthly unit may come early for it, from HZ_EARLY days on
+  var HZ_MONTH = 30, HZ_EARLY = 10, HZ_CATCH = 1.5;
+  function hzMonthly(d, S, used) {
+    var need = 0, sum = 0, L = hzDueList(d, S, 1).filter(function (x) { return !used[x.id] && x.age >= HZ_EARLY && (x.over >= 0 || x.iv >= HZ_MONTH); });
+    L.sort(function (a, b) { return b.age - a.age || a.u.st - b.u.st; });
+    L.forEach(function (x) { sum += hzLeftW(x); need = Math.max(need, sum / Math.max(1, HZ_MONTH - x.age)); });
+    return { list: L, need: need };
+  }
+  // «أريد المزيد»: once today's ward is done, one more amount of what waits
+  function hzMore() {
+    var S = hzSchedData(), all = hzDueList(0, S), n = +load("hzDaily", 0) || 0, ids = hzDayIds(S, all, n);
+    var more = hzWardPick(0, S, all.filter(function (x) { return ids.indexOf(x.id) < 0; }), n, false, []).out.map(function (x) { return x.id; });
+    if (more.length) save("hzDay", { d: todayStr(), n: n, ids: ids.concat(more) });
+    return more.length;
+  }
+  // the pages a day that keep the 30-day limit: the pages under review / 30, and half as much for the units with shorter gaps (measured: plans/diag/ward558)
+  function hzEnough() {
+    var S = hzSchedData(), pg = {}; hzUnits().forEach(function (u) { if (S[u.id]) hzUPages(u).forEach(function (p) { pg[p] = 1; }); });
+    var c = Object.keys(pg).length; return { pages: c, day: Math.ceil(c / HZ_MONTH * 1.5) };
+  }
+  // below the mark on 3 days in a row: the reader is asked whether it stays in the review or goes back to memorising (q.hzOut; it returns by a passed test)
+  var HZ_STUCK = 3;
+  function hzStuck(e) { return !!e && (e.f || 0) >= HZ_STUCK; }
+  function hzStuckSet(id, out) {
+    var S = hzSchedData(), O = load("hzOut", {}); if (!S[id]) return;
+    if (out) { O[id] = todayStr(); delete S[id]; save("hzOut", O); var D = load("hzDay", null); if (D && D.ids) { D.ids = D.ids.filter(function (x) { return x !== id; }); save("hzDay", D); } }
+    else delete S[id].f;
+    save("hzSched", S);
+  }
+  window.hzMore = hzMore; window.hzEnough = hzEnough; window.hzStuckSet = hzStuckSet;   // QA
   window.hzWard = hzWard;   // QA
-  function hifzDue(d) { var w = hzWard(d); return w.list.length ? { s: w.list[0].s, n: w.list.length, kind: w.list[0].kind } : null; }
+  function hifzDue(d, S) { var w = hzWard(d, 0, null, S); return w.list.length ? { s: w.list[0].s, n: w.list.length, kind: w.list[0].kind } : null; }
   // 5.11 G6: the hifz test, the map and the log, one tap from each other (the test is the main tool)
   function hzNav(cur) {
     return '<nav class="z-sort hz-nav">' + [["#/hifztest", "اختبار الحفظ"], ["#/hifzmap", "خريطة الحفظ"], ["#/hifzlog", "المراجعة"]].map(function (x) {
@@ -5309,6 +5460,22 @@
   // ---------- 5.13 P2.6: «المراجعة» ----------
   // A surah is memorised when the app heard 80% of its ayat right in tests (q.hifzAyat, ok = 1), never by a tap:
   // hzRecord puts it on the lists at 80%. Old marks of surahs with no tested ayah stay.
+  // 5.58 (owner: the word is the unit of judgement): a surah is on «السور المراجعة» by its own words, never by one rub' of it. An entry a test wrote
+  // (nf) counts once >= HZ_COVER of the surah's words were heard with >= 80% of them right; a mark from before 5.30 stays as it is
+  // words of a unit sent back to memorising do not count, in both lists («السور المراجعة», «السور المحفوظة»)
+  function hzSurahOn(s, e, HA) {
+    if (!e) return false;
+    var OUT = load("hzOut", {}), all = 0, hw = 0, n = 0, bad = 0, back = 0;
+    if (!e.nf && !Object.keys(OUT).length) return true;
+    for (var a = 1; a <= Q.s[s - 1][3]; a++) {
+      var k = s + ":" + a, h = HA[k], w = ayW(s * 1000 + a); all += w;
+      if (hzSentBack(k, h, OUT)) back += w;
+      else if (hzTestDay(h)) { hw += w; n += hzAskedIn(h, w); bad += hzWrongIn(h, w, true); }   // tested, not only heard
+    }
+    if (!e.nf) return back <= (1 - HZ_COVER) * all;
+    return hw >= HZ_COVER * all && (n - bad) * 100 >= HZ_PASS * n;
+  }
+  window.hzSurahOn = hzSurahOn;   // QA
   function hifzPct(s, HA) {
     var n = Q.s[s - 1][3], ok = 0, any = 0;
     for (var a = 1; a <= n; a++) { var h = HA[s + ":" + a]; if (h) { any++; if (h.ok) ok++; } }
@@ -5339,15 +5506,27 @@
   // parts: the accumulator of a session recorded part by part (hzPartsAdd; the caller keeps it between the calls), last: its last part}
   function hzRecord(marks, p, o) {
     var d0 = hzAsOf; if (o && o.d) hzAsOf = o.d;   // o.d (a pend flushed on a later day): every date written below is that day
-    try { return hzRecord0(marks, p, o); } finally { hzAsOf = d0; }
+    var d = hzAsOf;
+    try { return hzRecord0(marks, p, o); } finally { hzAsOf = d0; if (d) hzDayDrop(d); }
+  }
+  // 5.58: a result of an earlier day d recorded after today's ward was chosen: the units mastered then leave the ward
+  function hzDayDrop(d) {
+    var D = load("hzDay", null), S = load("hzSched", {}); if (!D || !D.ids || D.d === d) return;
+    var ids = D.ids.filter(function (id) { return !(S[id] && S[id].r === d && !S[id].pt); });
+    if (ids.length < D.ids.length) { D.ids = ids; save("hzDay", D); }
   }
   function hzRecord0(marks, p, o) {
     o = o || {};
-    var S = hzSchedData(), H = load("hifzAyat", {}), t = todayStr(), ss = {};   // S first: the fill must not see this session's own rv
+    if (!hzAsOf) hzWard();   // 5.58: today's ward is chosen before this session changes the ledger
+    var S = hzSchedData(), H = load("hifzAyat", {}), t = todayStr(), ss = {}, again = {}, OUT = load("hzOut", {});   // S first: the fill must not see this session's own rv; again: units with an ayah already tested today
     Object.keys(marks).forEach(function (k) {
       var h = H[k] || {}, n = hzAyatEntry(marks[k], o.bad && o.bad[k]);
-      n.d = t;
-      Object.keys(h).forEach(function (f) { if (f !== "b" && !(f in n)) n[f] = h[f]; });   // an old wrong-word count never outlives a new mark
+      n.d = n.t = t;   // t: the day of its last finished test, whatever the score (rv: only from 80); tb: its wrong words in it, tw: its tested words when some were not hidden (as in hzTally)
+      var x = k.split(":"), all = ayW(+x[0] * 1000 + +x[1]), tw = o.tw && o.tw[k] != null ? o.tw[k] : all;
+      if (h.t === t) again[hzUnitOf(+x[0], +x[1])] = 1;
+      if (!marks[k]) n.tb = Math.min(tw, o.bad && o.bad[k] != null ? o.bad[k] : tw);
+      if (tw < all) n.tw = tw;
+      Object.keys(h).forEach(function (f) { if (f !== "b" && f !== "tb" && f !== "tw" && !(f in n)) n[f] = h[f]; });   // an old wrong-word count never outlives a new mark
       if (p >= 80) n.rv = t;
       H[k] = n; ss[k.split(":")[0]] = 1;
     });
@@ -5363,19 +5542,35 @@
       var full = hzUnitWords(u), half = c.cover * 2 >= full, base = S[k], was = pa && pa.u[k];
       // a later part of the session steps from the entry of before the session, not from what the earlier part wrote (unless it was changed since)
       if (was && JSON.stringify(S[k] || null) === JSON.stringify(was[1])) base = was[0] ? JSON.parse(JSON.stringify(was[0])) : undefined;
-      var pt = base ? hzPartOf(k, base, ses.m, ses.o) : null, whole = pt && pt.cover >= full;
-      if (whole) c = pt; else if (!half && !base) return;
-      var sc0 = Math.round((c.tested - c.wrong) * 100 / c.tested), nx;
-      if (base && !whole && (!half || sc0 >= hzMark())) nx = JSON.parse(JSON.stringify(base));   // a part of it: the date stays
-      else nx = hzNextIv(base, sc0);
-      if (base && !(whole && sc0 >= hzMark())) nx.pt = { d: t, m: pt.m };
+      if (!half && !base) return;
+      // 5.58: judged by all that was recited of it, not by this session alone: the same words on one day give the same date, at once or in parts, in any order.
+      // pt.b = the entry before today's first part (0: it had none, a day: it was sent back that day), used once the whole is recited, unless an ayah was repeated today (that is no spacing)
+      var b0 = base && base.pt && base.pt.d === t && !again[k] ? base.pt.b : undefined, pt = base && hzPartOf(k, base, ses.m, ses.o);
+      if (base && (b0 === 0 || typeof b0 === "string") && pt.cover >= full) { base = undefined; if (b0) OUT[k] = b0; }   // it came in today by a part of it: now all of it decides
+      if (!base) pt = hzPartKnown(u, H, ses.m, OUT[k]);
+      var whole = pt.cover >= full, mk = hzMark(), nx, pc = function (z) { return z.tested ? Math.round((z.tested - z.wrong) * 100 / z.tested) : 0; }, sc0 = pc(pt);
+      if (!base) {
+        nx = OUT[k] && (sc0 < mk || pt.cover < HZ_COVER * full) ? null : hzNextIv(null, sc0);   // sent back for being below the mark: it returns from the mark, by a test of the unit, not of a half
+        if (nx && !whole) nx.pt = { d: t, m: pt.m, b: OUT[k] || 0 };
+      } else if (whole && sc0 >= mk) nx = hzNextIv(b0 || base, sc0);
+      else {
+        var td = hzPartSum(pt.m, function (y) { return (H[y] || {}).t === t; });   // today's words: only they can be a failure of today
+        var keep = td.cover < full && (td.cover * 2 < full || pc(td) >= mk);   // a part, not a weak half: the date stays
+        if (!keep) sc0 = pc(td);
+        nx = keep ? JSON.parse(JSON.stringify(base)) : hzNextIv(base, sc0);
+        nx.pt = { d: t, m: pt.m };
+        if (b0 !== undefined) nx.pt.b = b0;
+        else if (!keep && base.r !== t && !again[k]) { nx.pt.b = JSON.parse(JSON.stringify(base)); delete nx.pt.b.pt; }
+      }
       // C22: a unit the placement test brings in has no ledger entry, and a first score below 80 gives none: it still enters, due tomorrow
       if (!nx && !base && o.seed && o.seed.indexOf(k) >= 0) nx = { r: t, iv: 1, res: sc0, lp: 1 };
-      if (nx) { S[k] = nx; sch = true; }
-      else if (was && !base && S[k]) { delete S[k]; sch = true; }   // an earlier part brought the unit in; the whole of it does not pass
+      // 5.58: the same for a unit tested from «المراجعة» (o.rvw): the weakest must come back too
+      if (!nx && !base && o.rvw && !OUT[k]) nx = { r: t, iv: 1, res: sc0, lp: 1, f: 1 };
+      if (nx) { S[k] = nx; sch = true; if (OUT[k]) { delete OUT[k]; save("hzOut", OUT); } }
+      else if (!base && S[k]) { delete S[k]; sch = true; if (OUT[k]) save("hzOut", OUT); }   // an earlier part brought the unit in; the whole of it does not pass
       if (pa) pa.u[k] = [base || null, nx];
       if (nx && nx.pt && hzIsDue(nx, 0)) { var lf = hzLeft(u, nx); if (lf) hzKept = { ok: (hzKept && hzKept.ok) || lf.left.length < hzUAyat(u).length, weak: (hzKept && hzKept.weak) || lf.weak.length > 0 }; }
-      if ((half || whole) && (!pa || o.last || c.cover >= full)) wkR.push([k, sc0]);   // the weak queue takes the unit's settled score, not a running one
+      if ((half || (base && whole)) && (!pa || o.last || c.cover >= full)) wkR.push([k, sc0]);   // the weak queue takes the unit's settled score, not a running one
     });
     if (sch) save("hzSched", S);
     // C25: the programme's weak queue (HZP.weakResult): one load / save per hzRecord, after the ledger above; callers reload hzProg afterwards (hzPendFlush does)
@@ -5419,8 +5614,22 @@
       var x = y.split(":"); if (hzUnitOf(+x[0], +x[1]) !== k) return;
       var one = {}; one[y] = marks[y]; var c = hzTally(one, o)[k]; r.m[y] = [c.tested, c.wrong];
     });
-    Object.keys(r.m).forEach(function (y) { var x = y.split(":"); r.cover += ayW(+x[0] * 1000 + +x[1]); r.tested += r.m[y][0]; r.wrong += r.m[y][1]; });
+    r = hzPartSum(r.m); return r;
+  }
+  // the sums of {"s:a": [tested words, wrong words]}; only(y): of these ayat alone
+  function hzPartSum(m, only) {
+    var r = { m: m, cover: 0, tested: 0, wrong: 0 };
+    Object.keys(m).forEach(function (y) { if (only && !only(y)) return; var x = y.split(":"); r.cover += ayW(+x[0] * 1000 + +x[1]); r.tested += m[y][0]; r.wrong += m[y][1]; });
     return r;
+  }
+  // the same for a unit not on the ledger: this session's ayat (marks) and the last tests of its other ayat; out = the day it was sent back: older tests do not count
+  function hzPartKnown(u, H, marks, out) {
+    var m = {};
+    hzUAyat(u).forEach(function (y) {
+      var h = H[y]; if (!h || !h.t || !(y in marks) && out && parseDay(h.t) <= parseDay(out)) return;
+      var x = y.split(":"), w = ayW(+x[0] * 1000 + +x[1]); m[y] = [hzAskedIn(h, w), hzWrongIn(h, w, true)];
+    });
+    return hzPartSum(m);
   }
   // what is left of a unit recited in part: left = its ayat not mastered yet, weak = those of them recited below the mark; null = all of it
   function hzLeft(u, e) {
@@ -5593,7 +5802,7 @@
   function hzSameWard(r) {
     var m = r.state, due = {}, P = m.pl || [];
     if (r.kind !== "m" || !m.wd || !P.length) return false;
-    hzDueList(0, hzSchedData()).forEach(function (x) { due[x.id] = 1; });
+    hzDueList(0, hzSchedData()).concat(hzWard().list).forEach(function (x) { due[x.id] = 1; });   // 5.58: the ward may hold a unit before its day
     return P.every(function (p) { for (var i = p[0], y; i <= p[1]; i++) { y = gAy(i); if (!due[hzUnitOf(y[0], y[1])]) return false; } return true; });
   }
   // 5.16 U2: «بالسرد» = each due unit whole (units that follow each other are one place); «عشوائي» = random parts (3–12 ayat, at most half a page)
@@ -5642,6 +5851,19 @@
     var p = hzProgOn(), n = p ? hzDueSplit(p)[1] : 0;
     return n ? '<p class="hint hz-prog" id="hzProgLine">' + (hzEn() ? n + " of today's due items are in your programme; you will review them in your session." : ar(n) + " من المستحق اليوم في برنامج الحفظ، وستراجعها في مجلسك.") + "</p>" : "";
   }
+  // 5.58: what is due and not in today's ward, and how much of it is past its day (not everything that waits is late)
+  function hzWaitLine(W) {
+    return !W.late ? "" : '<p class="hint hz-late"><span>ينتظر الأيام القادمة: ' + ar(W.late) + " ربع/سورة</span>" + (W.over ? " · <span>منها متأخر عن موعده: " + ar(W.over) + "</span>" : "") + "</p>";
+  }
+  // a chosen amount that cannot bring everything back within 30 days says so, with the amount that can
+  function hzEnoughNote(per) {
+    var N = per ? hzEnough() : null; if (!N || per >= N.day) return "";
+    return '<div class="hz-note hz-enough">لتراجع محفوظك كله (' + ar(N.pages) + " صفحة) خلال ٣٠ يومًا تحتاج إلى نحو " + ar(N.day) + " صفحة في اليوم، أو اختر «تلقائي».</div>";
+  }
+  function hzStuckAsk(x) {
+    return '<div class="hz-note hz-stk"><span>لم تبلغ نسبة الإتقان هنا في ' + ar(HZ_STUCK) + " أيام مراجعة متتالية أو أكثر. أيبقى في المراجعة، أم تعود إلى حفظه أولًا؟</span>" +
+      '<div><button type="button" class="hm-tb" data-stk="' + x.id + '" data-o="0">يبقى في المراجعة</button> <button type="button" class="hm-tb" data-stk="' + x.id + '" data-o="1">أعود إلى حفظه</button></div></div>';
+  }
   function showHifzLog() {
     titleEl.textContent = "المراجعة";
     btnBack.hidden = false;
@@ -5651,7 +5873,7 @@
       return '<select class="input" id="' + id + '" aria-label="' + label + '">' + items.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(v) ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>";
     };
     var surahs = [], juz = [], ays = [];
-    for (var i = 1; i <= 114; i++) surahs.push([i, ar(i) + ". " + Q.s[i - 1][0] + (L[i] ? " ✓" : "")]);
+    for (var i = 1; i <= 114; i++) surahs.push([i, ar(i) + ". " + Q.s[i - 1][0] + (hzSurahOn(i, L[i], HA) ? " ✓" : "")]);
     for (var j = 1; j <= 30; j++) juz.push([j, "الجزء " + ar(j)]);
     if (c.k === "a") for (var a = 1; a <= Q.s[c.s - 1][3]; a++) ays.push([a, ar(a)]);
     var parts = c.k === "jq" || c.k === "mq" ? [[1, "الربع الأول"], [2, "الربع الثاني"], [3, "الربع الثالث"], [4, "الربع الرابع"]] : [[1, "النصف الأول"], [2, "النصف الثاني"]];
@@ -5672,25 +5894,26 @@
       (c.w === "x" ? '<p class="hint">' + (nW ? "يكون الاختبار على الآيات التي أخطأت فيها سابقًا، مع آية قبلها وآية بعدها." : "لا توجد آيات خاطئة في هذا المدى بعد.") + "</p>" : "") +
       '<div class="hz-go"><button class="continue" id="hzGoM">' + ic("book") + ' على المصحف</button><button class="continue" id="hzGoW">' + ic("eyeoff") + " بالكلمات</button></div></section>";
     // «عليك مراجعة» (5.15 S1): the daily ward of due units (spaced review, the map's yellow rule), most overdue first
-    var W = hzWard(), due = W.list, per = W.per;
+    var W = hzWard(), due = W.list, per = W.per, SC = load("hzSched", {});
     html += '<section class="hz-due" id="hzDue"><h3 class="hz-h">' + ic("rep") + "عليك مراجعة</h3>" +
-      '<div class="hz-row hz-daily"><span>ورد المراجعة اليومي</span>' + sel("hzDaily", "ورد المراجعة اليومي", [[0, "كل المستحق"], [1, "صفحة واحدة"], [2, "صفحتين"], [3, "٣ صفحات"], [5, "٥ صفحات"], [10, "١٠ صفحات"], [20, "٢٠ صفحة"]], per) + "</div>" +
+      '<div class="hz-row hz-daily"><span>ورد المراجعة اليومي</span>' + sel("hzDaily", "ورد المراجعة اليومي", [[0, "تلقائي (يوزّع محفوظك على الشهر)"], [1, "صفحة واحدة"], [2, "صفحتين"], [3, "٣ صفحات"], [5, "٥ صفحات"], [10, "١٠ صفحات"], [20, "٢٠ صفحة"]], per) + "</div>" +
       '<div class="hz-row hz-daily"><span>نسبة الإتقان</span>' + sel("hzPass", "نسبة الإتقان", HZ_MARKS.map(function (v) { return [v, hzPct(v)]; }), hzMark()) + "</div>" +
-      '<p class="hint hz-passh">إذا بلغتَ ' + ar(hzMark()) + "٪ أو أكثر انتقل الربع إلى موعده التالي، وما دونها يبقى في ورد اليوم ويعود إليك غدًا.</p>" +
+      '<p class="hint hz-passh">إذا بلغتَ ' + ar(hzMark()) + "٪ أو أكثر انتقل الربع إلى موعده التالي، وما دونها يبقى في ورد اليوم ويعود إليك غدًا، فإن كثر المتعثّر وُزّع على أيام.</p>" +
       (hzMark() > 90 ? '<div class="hz-note warn hz-passw">التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من ' + ar(90) + ".</div>" : "") +
       hzProgLine() +
-      (due.length ? '<p class="hint hz-wsum">ورد اليوم: ' + ar(due.length) + " ربع/سورة · " + ar(W.pages) + " صفحة" + "</p>" +
-        (W.late ? '<p class="hint hz-late">متأخر: ' + ar(W.late) + " ربع/سورة (يزيد الورد من الإعدادات)</p>" : "") +
+      hzEnoughNote(per) +
+      (due.length ? '<p class="hint hz-wsum">ورد اليوم: ' + ar(due.length) + " ربع/سورة · " + ar(W.pages) + " صفحة" + "</p>" + (W.done ? '<p class="hint hz-wdone">أتممتَ منه: ' + ar(W.done) + " ربع/سورة</p>" : "") + hzWaitLine(W) +
         '<div class="z-sort hz-wway">' + [["o", "بالسرد"], ["r", "اختبار عشوائي"]].map(function (x) { return '<button data-ww="' + x[0] + '"' + (load("hzWardWay", "o") === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" +
+        (load("hzWardWay", "o") === "r" ? '<p class="hint hz-wrand">الاختبار العشوائي يسأل عن مواضع متفرقة. ولا يخرج الربع أو السورة من ورد اليوم حتى تُسمّع الآيات كلها، والأقرب لذلك «بالسرد».</p>' : "") +   // until the random-test plan of 5.60: random parts never cover a whole unit
         '<button class="continue hz-wgo" id="hzWardGo">' + ic("book") + " اختبرني في ورد اليوم</button>" + due.slice().sort(function (u, v) { return u.u.st - v.u.st; }).map(function (x) {
       // one line per due unit (in mushaf order): a short surah = «سورة X»; a rub' = its place in the hizb, where it starts, then how long since the last review, the gap, and the last score if it failed
       var nm = Q.s[x.s - 1][0], t = x.kind === "s" ? "سورة " + nm : "الربع " + ar(x.k % 4 + 1) + " من الحزب " + ar(Math.floor(x.k / 4) + 1);
       return '<div class="hl-due"><div><b>' + t + "</b><small>" + (x.kind === "s" ? "" : (hzEn() ? "Surah " + hzSn(x.s) + " · from ayah " + x.a : "سورة " + nm + " · من آية " + ar(x.a)) + " · ") + hzAgeText(x.age) + " · " + hzEveryText(x.iv) + (x.sc != null && x.sc < hzMark() ? " · " + (hzEn() ? "last score " + x.sc + "%" : "آخر نتيجة " + ar(x.sc) + "٪") : "") + (x.lf ? " · " + (hzEn() ? x.lf.left.length + " ayat left" : "بقي منه " + ar(x.lf.left.length) + " آية") : "") +
-        '</small></div><button data-test="' + x.id + '">اختبرني</button></div>';
-    }).join("") : '<p class="hint">لا توجد مراجعة مستحقة اليوم. لكل ربع موعد: ' + [1, 3, 7, 14, 30].map(ar).join(" ثم ") + " يوم. " + ar(Math.max(90, hzMark())) + "٪ أو أكثر تُطيل الفاصل، وأقل من " + ar(hzMark()) + "٪ تعيدها إليك في اليوم التالي.</p>") + "</section>";
-    html += '<section><details class="hl-fold" id="hlFold"' + (hzFoldOpen ? " open" : "") + '><summary class="continue hl-sbtn">' + ic("check") + ' السور المراجعة</summary><p class="hint">تدخل السورة هذه القائمة عندما تحصل على ٨٠٪ أو أكثر في اختبار عليها من هنا («المراجعة»)، بالسرد أو عشوائي. وإذا حصلت على أقل من ٨٠٪ تبقى فيها وتعود إليك في المراجعة غدًا.</p><ul class="hl-list">';
+        '</small></div><button data-test="' + x.id + '">اختبرني</button></div>' + (hzStuck(SC[x.id]) ? hzStuckAsk(x) : "");
+    }).join("") : W.done ? '<div class="hz-note ok hz-wall" role="status"><b>أتممتَ ورد اليوم ✓</b></div>' + hzWaitLine(W) + (W.late ? '<button type="button" class="continue" id="hzMoreGo">أريد المزيد</button>' : "") : '<p class="hint">لا توجد مراجعة مستحقة اليوم. لكل ربع موعد: ' + [1, 3, 7, 14, 30].map(ar).join(" ثم ") + " يوم. " + ar(Math.max(90, hzMark())) + "٪ أو أكثر تُطيل الفاصل، ويكفي " + ar(hzMark()) + "٪ لما كان موعده كل يوم، وأقل من " + ar(hzMark()) + "٪ تعيدها إليك في اليوم التالي.</p>") + "</section>";
+    html += '<section><details class="hl-fold" id="hlFold"' + (hzFoldOpen ? " open" : "") + '><summary class="continue hl-sbtn">' + ic("check") + ' السور المراجعة</summary><p class="hint">تدخل السورة هذه القائمة بكلماتها كلها لا بربع منها: عندما تراجع ٨٠٪ من كلماتها على الأقل، وتكون نسبة الصواب ٨٠٪ أو أكثر.</p><ul class="hl-list">';
     for (var s = 1; s <= 114; s++) {
-      var e = L[s], pc = hifzPct(s, HA);
+      var e = hzSurahOn(s, L[s], HA) ? L[s] : null, pc = hifzPct(s, HA);
       html += '<li data-s="' + s + '" class="' + (e ? "on" : "") + '"><span class="hl-n">' + ar(s) + "</span><b>" + Q.s[s - 1][0] + "</b>" +
         "<small>" + (pc.any ? hzPct(pc.p) : hzEn() ? Q.s[s - 1][3] + " verses" : ar(Q.s[s - 1][3]) + " آية") + (e ? " · " + hzAgeText(today - parseDay(e.r || e.m)) : "") + '</small><i class="hl-chk">' + (e ? "✓" : "") + "</i></li>";
     }
@@ -5708,6 +5931,12 @@
     document.getElementById("hzGoM").onclick = function () { hzTestStart(c, "m"); };
     document.getElementById("hzGoW").onclick = function () { hzTestStart(c, "w"); };
     document.getElementById("hzDaily").onchange = function () { save("hzDaily", +this.value); var y = window.scrollY; showHifzLog(); window.scrollTo(0, y); };
+    var again = function () { var y = window.scrollY; showHifzLog(); window.scrollTo(0, y); }, mg = document.getElementById("hzMoreGo");
+    if (mg) mg.onclick = function () { hzMore(); syncAlarms(); again(); };
+    view.querySelectorAll("[data-stk]").forEach(function (b) { b.onclick = function () {
+      var out = b.dataset.o === "1"; hzStuckSet(b.dataset.stk, out); syncAlarms(); again();
+      toast(out ? "خرج من المراجعة، ويرجع إليها حين تبلغ نسبة الإتقان في اختباره" : "يبقى في المراجعة");
+    }; });
     var wg = document.getElementById("hzWardGo"); if (wg) wg.onclick = function () { hzWardTest(); };
     var tcs = document.getElementById("tcSend"); if (tcs) tcs.onclick = function () { teacherSend(); };
     // 5.16 U1: a due unit's «اختبرني» starts the mushaf test on that unit at once (the way of the ward above); the list of memorised surahs is only to look at (5.15b)
@@ -5891,7 +6120,7 @@
   }
   function syncAlarms() {
     if (!window.AppBridge || !AppBridge.setAlarms) return;
-    var ev = [], rc = remCfg(), cfg = prayerCfg(), loc = load("qiblaLoc", null), k = load(edKey("khatma"), null), base = new Date(), hp = majlisOn() ? load("hzProg", null) : null, loud = load("adhanLoud", false) ? 1 : 0;
+    var ev = [], rc = remCfg(), cfg = prayerCfg(), loc = load("qiblaLoc", null), k = load(edKey("khatma"), null), base = new Date(), hp = majlisOn() ? load("hzProg", null) : null, HS = rc.hifz && rc.hifz.on ? hzSchedData() : null, loud = load("adhanLoud", false) ? 1 : 0;
     for (var d = 0; d < 30; d++) {
       var day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d);
       function at(t) { var p = t.split(":"); return new Date(day.getFullYear(), day.getMonth(), day.getDate(), +p[0], +p[1]).getTime(); }
@@ -5900,7 +6129,7 @@
       if (rc.kahf.on && day.getDay() === 5) ev.push({ at: at(rc.kahf.t), kind: "rem", title: "سورة الكهف", text: "من قرأ سورة الكهف يوم الجمعة أضاء له من النور ما بين الجمعتين. اضغط لتقرأها.", hash: "#/s/18/1" });
       if (rc.fast.on) { var tmr = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1), why = fastOf(tmr);
         if (why) ev.push({ at: at(rc.fast.t), kind: "rem", title: "صيام الغد", text: "غدًا يُستحب صيامه: " + why + ". لا تنسَ السحور.", hash: "#/prayer" }); }
-      if (rc.hifz && rc.hifz.on) { var hd = hifzDue(d); if (hd) ev.push({ at: at(rc.hifz.t), kind: "rem", title: "مراجعة الحفظ", text: (hd.kind === "s" ? "راجع اليوم سورة " : "راجع اليوم ربعًا من سورة ") + Q.s[hd.s - 1][0] + (hd.n > 1 ? " و" + ar(hd.n - 1) + " ربع/سورة أخرى" : "") + ".", hash: "#/hifzlog" }); }
+      if (rc.hifz && rc.hifz.on) { var hd = hifzDue(d, HS); if (hd) ev.push({ at: at(rc.hifz.t), kind: "rem", title: "مراجعة الحفظ", text: (hd.kind === "s" ? "راجع اليوم سورة " : "راجع اليوم ربعًا من سورة ") + Q.s[hd.s - 1][0] + (hd.n > 1 ? " و" + ar(hd.n - 1) + " ربع/سورة أخرى" : "") + ".", hash: "#/hifzlog" }); }
       if (rc.stat && rc.stat.on) {
         var isToday = d === 0, sp = isToday ? dayPages(load("stats", {})[todayStr()]) : 0, sw = isToday ? wlSum(dayNum(base), 1) : [0, 0];
         ev.push({ at: at(rc.stat.t), kind: "rem", title: "قراءتك اليوم", hash: "#/khatma",
@@ -6369,13 +6598,13 @@
   }
   function hzUnitWords(u) { return hzWordTable()[u.id]; }
   // q.hifzAyat per unit: hw = words of the heard ayat, bad = wrong words in them; exact = false when a wrong ayah has no count (data before 5.56: taken as 1)
-  function hzHeard(HA) {
+  function hzHeard(HA, only) {   // only(k, e): count these ayat alone, by their last test
     var out = {};
     Object.keys(HA).forEach(function (k) {
-      var e = HA[k]; if (!e) return;
-      var x = k.split(":"), id = hzUnitOf(+x[0], +x[1]), w = ayW(+x[0] * 1000 + +x[1]), h = out[id] = out[id] || { hw: 0, bad: 0, exact: true };
-      h.hw += w;
-      if (e.ok === 0) { if (e.b > 0) h.bad += Math.min(w, e.b); else { h.bad += 1; h.exact = false; } }
+      var e = HA[k]; if (!e || (only && !only(k, e))) return;
+      var x = k.split(":"), id = hzUnitOf(+x[0], +x[1]), w = ayW(+x[0] * 1000 + +x[1]), h = out[id] = out[id] || { hw: 0, n: 0, own: 0, bad: 0, exact: true };
+      h.hw += w; h.n += only ? hzAskedIn(e, w) : w; if (e.t) h.own += w;   // n: the words asked; own: of ayat with a test since 5.58
+      h.bad += hzWrongIn(e, w, !!only); if (e.ok === 0 && !(e.b > 0)) h.exact = false;
     });
     return out;
   }
@@ -6383,12 +6612,13 @@
   // of its words -> 1; else with a ledger entry (hzSched): 2 if due or its last score < 80, else 3; heard but no entry -> 1. Old surah marks
   // (hifzLog / hzRev) stay stored and feed the review ward, not the colours.
   function hzUnitStates() {
-    var U = hzUnits(), HA = load("hifzAyat", {}), S = hzSchedData(HA), heard = hzHeard(HA), today = dayNum(new Date()), s = {}, cnt = [0, 0, 0, 0];
+    var U = hzUnits(), HA = load("hifzAyat", {}), S = hzSchedData(HA), heard = hzHeard(HA), today = dayNum(new Date()), s = {}, cnt = [0, 0, 0, 0], ward = {};
+    hzWard().list.forEach(function (x) { ward[x.id] = 1; });   // 5.58 (owner): yellow as long as it is in today's ward
     U.forEach(function (u) {
       var e = S[u.id], h = heard[u.id] || { hw: 0, bad: 0, exact: true }, w = hzUnitWords(u), c;
       if (!h.hw) c = 0;
       else if (h.hw < HZ_COVER * w || !e) c = 1;
-      else c = today - parseDay(e.r) >= (e.iv || 1) || (e.res != null && e.res < HZ_PASS) ? 2 : 3;
+      else c = ward[u.id] || today - parseDay(e.r) >= (e.iv || 1) || (e.res != null && e.res < HZ_PASS) ? 2 : 3;
       s[u.id] = { c: c, hw: h.hw, bad: h.bad, exact: h.exact, w: w }; cnt[c]++;
     });
     return { s: s, cnt: cnt };
@@ -6443,7 +6673,8 @@
   // «اختبرني»). It stays until the next tap anywhere outside it, and THAT tap is swallowed (no navigation, no card-tap to the juz list).
   // the status line of a unit (juz list row and card): last review / gap, «مستحقة» when due, or «لم يبدأ بعد» (also when none of its words was heard)
   function hzUnitInfo(u, st, e) {
-    var today = dayNum(new Date()); if (!e || !st.hw) return hzEn() ? "Not yet" : "لم يبدأ بعد";
+    var today = dayNum(new Date()); if (!st.hw) return hzEn() ? "Not yet" : "لم يبدأ بعد";
+    if (!e) return hzEn() ? "Not in the review" : "خارج المراجعة";   // 5.58: some of it was recited, so «لم يبدأ بعد» would contradict the line below it
     if (st.hw < HZ_OWN * st.w) return hzEn() ? "Old mark" : "علامة قديمة";   // its dates came from the surah, not from a review of this unit
     return hzAgeText(today - parseDay(e.r)) + " · " + hzEveryText(e.iv || 1) + (today - parseDay(e.r) >= (e.iv || 1) ? " · " + (hzEn() ? "due" : "مستحقة") : "");
   }
@@ -6451,7 +6682,7 @@
   function hzOldMark(u, S, L, RV) {
     if (S[u.id]) return true;
     var sh = hzShortMap();
-    for (var n = u.s0; n <= u.s1; n++) if (!(u.kind === "r" && sh[n]) && (L[n] || RV[n])) return true;
+    for (var n = u.s0; n <= u.s1; n++) if (!(u.kind === "r" && sh[n]) && (L[n] || (RV[n] && !RV[n].nf))) return true;
     return false;
   }
   // the three stores an old mark lives in, read once for a whole list of units
@@ -6474,14 +6705,21 @@
       return en ? "You recited " + p + "% of its words; it completes at " + full + "%"
         : "سمّعتَ " + ar(p) + "٪ من " + (f ? "كلماتها، وتكتمل" : "كلماته، ويكتمل") + " عند " + ar(full) + "٪";
     }
+    if (!e && load("hzOut", {})[u.id]) return en ? "You sent it back to memorising; it returns to the review when you reach your mastery mark in a test on it"
+      : f ? "أعدتَها إلى الحفظ، وترجع إلى المراجعة حين تبلغ نسبة الإتقان في اختبارها" : "أعدتَه إلى الحفظ، ويرجع إلى المراجعة حين تبلغ نسبة الإتقان في اختباره";
+    var tp = e ? null : hzTestPct(u, load("hifzAyat", {}));
+    if (tp != null) return en ? "Last score " + tp + "%; it enters the review at " + HZ_PASS + "%" : "آخر نتيجة " + ar(tp) + "٪، " + (f ? "وتدخل" : "ويدخل") + " المراجعة عند " + pass;
     if (!e) return en ? "You recited its words, but have not tested all of it yet" : f ? "سمّعتَ كلماتها، ولم تختبرها كاملةً بعد" : "سمّعتَ كلماته، ولم تختبره كاملًا بعد";
     var why, today = dayNum(new Date());
     if (e.res != null && e.res < HZ_PASS) why = en ? "Last score " + e.res + "%; passing is " + HZ_PASS + "%" : "آخر نتيجة " + ar(e.res) + "٪، والنجاح من " + pass;
+    else if (st.c === 2 && e.res != null && e.res < hzMark()) why = en ? "Last score " + e.res + "%; your mastery mark is " + hzMark() + "%" : "آخر نتيجة " + ar(e.res) + "٪، ونسبة الإتقان عندك " + ar(hzMark()) + "٪";
+    else if (st.c === 2 && !hzIsDue(e, 0)) why = en ? "It is in today's ward" : f ? "هي في ورد اليوم" : "هو في ورد اليوم";
     else if (st.c === 2) why = en ? "It is due for review" : "حان موعد " + (f ? "مراجعتها" : "مراجعته");
     else {
       var days = (e.iv || 1) - (today - parseDay(e.r));
-      why = en ? "Recited; review it in " + days + (days === 1 ? " day" : " days")
-        : (f ? "سمّعتَها، ومراجعتها" : "سمّعتَه، ومراجعته") + " بعد " + arCount(days, AR_DAY);
+      var soon = e.iv >= HZ_MONTH;   // a monthly unit may come earlier, so that no day is overloaded
+      why = en ? "Recited; review it " + (soon ? "within " : "in ") + days + (days === 1 ? " day" : " days")
+        : (f ? "سمّعتَها، ومراجعتها" : "سمّعتَه، ومراجعته") + (soon ? " خلال " : " بعد ") + arCount(days, AR_DAY);
     }
     if (st.exact && st.bad > 0) why += " · " + (en ? st.bad + (st.bad === 1 ? " wrong word" : " wrong words") : arCount(st.bad, ["كلمة واحدة", "كلمتان", "كلمات", "كلمة"]) + " خطأ");
     return why;
@@ -6893,9 +7131,9 @@
     return hzKeyCmp(u.s0 + ":" + u.a0, p.to) <= 0 && hzKeyCmp(u.s1 + ":" + u.a1, p.from) >= 0;
   }
   function hzProgOn() { if (!majlisOn()) return null; var p = load("hzProg", null); return p && (p.st === "on" || p.st === "pause") ? p : null; }
-  // today's due units: [all, those inside the running programme's scope]
+  // today's ward: [all, those inside the running programme's scope]
   function hzDueSplit(p) {
-    var due = hzDueList(0, hzSchedData()), n = 0;
+    var due = hzWard().list, n = 0;   // 5.58: the ward of today, the same number as on home and in «المراجعة»
     if (p) due.forEach(function (x) { if (hzInScope(p, x.u)) n++; });
     return [due.length, n];
   }
@@ -7108,10 +7346,11 @@
   // ---------- اختبار الحفظ: كلمات مخفية تكشفها لما تنساها ----------
   // 5.15c item 3: «السور المحفوظة» under the hifz test (q.hifzLog), fold-open, a list to look at
   function hzMemoList(L) {
+    var HA = load("hifzAyat", {});
     var h = '<section class="hm-memo"><details class="hl-fold" id="hmFold"' + (hzMemoOpen ? " open" : "") + '><summary class="continue hl-sbtn">' + ic("check") + " السور المحفوظة</summary>" +
       '<p class="hint">تدخل السورة هذه القائمة عندما تسمّعها كلها هنا في «اختبار الحفظ» (أو من «خريطة الحفظ») بنتيجة ٨٠٪ أو أكثر. وإذا حصلت على أقل من ٨٠٪ تخرج منها.</p><ul class="hl-list">';
     for (var s = 1; s <= 114; s++) {
-      var e = L[s];
+      var e = hzSurahOn(s, L[s], HA) ? L[s] : null;   // 5.58: not a surah sent back to memorising
       h += '<li data-s="' + s + '" class="' + (e ? "on" : "") + '"><span class="hl-n">' + ar(s) + "</span><b>" + Q.s[s - 1][0] + "</b><small>" + ar(Q.s[s - 1][3]) + " آية" +
         (e && e.score != null ? " · " + ar(e.score) + "٪" : "") + '</small><i class="hl-chk">' + (e ? "✓" : "") + "</i></li>";
     }
@@ -7119,7 +7358,8 @@
   }
   // repaint only surah s's ✓ (select option + list row) after a save: a re-render would wipe the result panel and stop the mic
   function hzPaintChecks(s) {
-    var e = hifzLogData()[s], o = document.querySelector('#htS option[value="' + s + '"]'), li = document.querySelector('.hl-list li[data-s="' + s + '"]');
+    var e = hifzLogData()[s]; if (!hzSurahOn(s, e, load("hifzAyat", {}))) e = null;
+    var o = document.querySelector('#htS option[value="' + s + '"]'), li = document.querySelector('.hl-list li[data-s="' + s + '"]');
     if (o) o.textContent = ar(s) + ". " + Q.s[s - 1][0] + (e ? " ✓" : "");
     var mini = document.querySelector(".ht-mini");   // the «% محفوظ» card counts this surah now too
     if (mini) mini.outerHTML = hifzMini();
@@ -7166,7 +7406,7 @@
       if (nx.s !== s) history.replaceState(null, "", "#/hifztest/" + nx.s);
       showHifzTest(nx.s);
     };
-    var opts = ""; for (var i = 1; i <= 114; i++) opts += '<option value="' + i + '"' + (i === s ? " selected" : "") + ">" + ar(i) + ". " + Q.s[i - 1][0] + (L[i] ? " ✓" : "") + "</option>";
+    var opts = "", HA0 = load("hifzAyat", {}); for (var i = 1; i <= 114; i++) opts += '<option value="' + i + '"' + (i === s ? " selected" : "") + ">" + ar(i) + ". " + Q.s[i - 1][0] + (hzSurahOn(i, L[i], HA0) ? " ✓" : "") + "</option>";
     // the start ayah, next to the surah (5.13 P2.5, like the map's «ابدأ من الآية»); the test shows ten ayat from it
     var aopts = ""; for (var i2 = 1; i2 <= cnt; i2++) aopts += '<option value="' + i2 + '"' + (i2 === from ? " selected" : "") + ">من الآية " + ar(i2) + "</option>";
     var aopts2 = ""; for (var i3 = from; i3 <= cnt; i3++) aopts2 += '<option value="' + i3 + '"' + (i3 === to2 ? " selected" : "") + ">إلى الآية " + ar(i3) + "</option>";
@@ -7387,7 +7627,7 @@
       if (mk) {
         var pa = load("hifzTest", {}).pa;
         if (!pa || !pa.d || dayNum(new Date()) - parseDay(pa.d) > HZ_STALE_DAYS) pa = {};
-        hzRecord(mk, score, { bad: badW, tw: testedW, rev: !!rg, memo: function () { return q1.a1 === 1 && q1.to === cnt; }, sp: sps, parts: pa, last: !nx });
+        hzRecord(mk, score, { bad: badW, tw: testedW, rev: !!rg, rvw: hzFrom, memo: function () { return q1.a1 === 1 && q1.to === cnt; }, sp: sps, parts: pa, last: !nx });
         if (!nx && hzKeptLine()) document.getElementById("htRes").insertAdjacentHTML("beforeend", '<p class="hint hz-kept">' + hzKeptLine() + "</p>");
         var c2 = load("hifzTest", {}); if (nx) c2.pa = pa; else delete c2.pa; save("hifzTest", c2);
       }
@@ -7440,7 +7680,7 @@
     else if (!document.body.contains(htv.btn)) { htv.on = false; Mic.stop(); return; }
     if (kind.indexOf("state:") === 0) {
       var st = kind.slice(6);
-      if (st === "busy") toast("جارٍ تجهيز النموذج…");
+      if (st === "busy") toast("جارٍ فتح الميكروفون…");
       else if (st === "listening") { toast("سمّع من حفظك"); if (Mic.cur === "nv") ctcReady(); }
       else { if (st === "noperm") toast("يلزم إذن الميكروفون"); else if (st.indexOf("error") === 0) toast(window.LANG === "en" ? "The mic stopped (" + st.slice(6) + "), tap it again" : "توقّف الميكروفون (" + st.slice(6) + ")، اضغط عليه مرة أخرى"); htv.on = false; htv.btn.classList.remove("rec"); htv.btn.innerHTML = ic("mic") + " سمّع بالصوت"; }
       return;
@@ -7586,7 +7826,7 @@
     var fn;
     if (sc.m === "mine") {
       var ss = {}, ks = {}, S = load("hzSched", {});
-      [hifzLogData(), load("hzRev", {})].forEach(function (o) { Object.keys(o || {}).forEach(function (s) { ss[s] = 1; }); });
+      [hifzLogData(), load("hzRev", {})].forEach(function (o) { Object.keys(o || {}).forEach(function (s) { if (o[s] && !o[s].nf) ss[s] = 1; }); });
       Object.keys(S || {}).forEach(function (id) { var u = hzUnit(id); if (u) hzUAyat(u).forEach(function (k) { ks[k] = 1; }); });
       fn = function (s, a) { return !!(ss[s] || ks[s + ":" + a]); };
       fn.empty = !Object.keys(ss).length && !Object.keys(ks).length;
@@ -7698,7 +7938,7 @@
     else if (!document.body.contains(mtv.btn)) { mtv.on = false; Mic.stop(); return; }
     if (kind.indexOf("state:") === 0) {
       var st = kind.slice(6);
-      if (st === "busy") toast("جارٍ تجهيز النموذج…");
+      if (st === "busy") toast("جارٍ فتح الميكروفون…");
       else if (st === "listening") toast("سمّع التكملة");
       else { if (st === "noperm") toast("يلزم إذن الميكروفون"); mtvOff(); }
       return;
@@ -7941,7 +8181,9 @@
       var nx = document.getElementById("tqNext"); if (opt.onNext) nx.onclick = opt.onNext; else nx.hidden = true;
       document.getElementById("tqRep").onclick = opt.onRepeat || function () { go(1); listen(); };
       var ad = document.getElementById("tqAdd");
-      if (ad) ad.onclick = function () { opt.add(marks, sc, bad); ad.outerHTML = '<p class="hint tq-added" role="status">' + (window.LANG === "en" ? "These ayahs have been added to your review; they will come up when due." : "أُضيفت هذه الآيات إلى مراجعتك، وستأتيك في موعدها.") + "</p>"; };
+      if (ad) ad.onclick = function () { opt.add(marks, sc, bad);
+        var S = hzSchedData(), inn = Object.keys(marks).every(function (k) { var x = k.split(":"); return S[hzUnitOf(+x[0], +x[1])]; });   // too few ayat of a quarter do not bring it in yet
+        ad.outerHTML = !inn ? '<p class="hint tq-added" role="status">' + (window.LANG === "en" ? "The result of these ayahs is saved; their quarter or surah enters your review once the rest of it is recited." : "حُفظت نتيجة هذه الآيات، ويدخل ربعها أو سورتها مراجعتك حين تُسمّع بقية آياته.") + "</p>" : '<p class="hint tq-added" role="status">' + (window.LANG === "en" ? "These ayahs have been added to your review; they will come up when due." : "أُضيفت هذه الآيات إلى مراجعتك، وستأتيك في موعدها.") + "</p>"; };
       if (opt.onResult) opt.onResult(sc, document.getElementById("tqRes"));
       if (opt.onFinish) opt.onFinish({ score: sc, missed: missed, n: n, right: n - missed, heard: heardN, s: s, a: a, b: b, marks: marks, bad: bad });
     }
@@ -8129,10 +8371,12 @@
   function hzKnown() {
     var k = {}, HA = load("hifzAyat", {}), L = hifzLogData(), R = load("hzRev", null) || L, s, a;
     Object.keys(HA).forEach(function (x) { if (HA[x] && HA[x].ok) k[x] = 1; });
-    for (s = 1; s <= 114; s++) if (L[s] || R[s]) for (a = 1; a <= Q.s[s - 1][3]; a++) k[s + ":" + a] = 1;
+    for (s = 1; s <= 114; s++) if (L[s] || (R[s] && !R[s].nf)) for (a = 1; a <= Q.s[s - 1][3]; a++) k[s + ":" + a] = 1;
     var P = load("hzProg", null); hzDjKnown(k, P && P.dj);   // C22: juz' declared in «أثبّت» / «الاثنان» have no ledger yet, but they are not new
+    var OUT = load("hzOut", {}); if (Object.keys(OUT).length) Object.keys(k).forEach(function (x) { if (hzSentBack(x, HA[x], OUT)) delete k[x]; });   // 5.58: «أعود إلى حفظه»
     return k;
   }
+  window.hzKnown = hzKnown;   // QA
   function hzDjKnown(k, dj) {
     if (!dj || !dj.length) return k;
     hzUnits().forEach(function (u) { if (dj.indexOf(u.juz) >= 0) hzUAyat(u).forEach(function (x) { k[x] = 1; }); });

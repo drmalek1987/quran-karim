@@ -1353,7 +1353,8 @@
     "مزايا نسخة 3.8",
     "نسخة 5.30 S4",
     "نسخة 5.26 (A)",
-    "نسخة 5.56"
+    "نسخة 5.56",
+    "نسخة 5.58"
    ],
    "phone": [],
    "risk": "high",
@@ -1372,6 +1373,13 @@
      "showHifzLog",
      "hzDueList",
      "hzWard",
+     "hzWardPick",
+     "hzDayIds",
+     "hzMonthly",
+     "hzMore",
+     "hzEnough",
+     "hzStuckSet",
+     "hzSurahOn",
      "hzWardPlan",
      "hifzDue",
      "hzRecord",
@@ -1393,6 +1401,8 @@
      "q.hzRev",
      "q.hzWardWay",
      "q.hzDaily",
+     "q.hzDay",
+     "q.hzOut",
      "q.hzPass",
      "q.hifzLog"
     ],
@@ -1404,7 +1414,8 @@
     "نسخة 5.16",
     "نسخة 5.30 S4",
     "نسخة 5.18 (Sprint D)",
-    "نسخة 5.57"
+    "نسخة 5.57",
+    "نسخة 5.58"
    ],
    "phone": [],
    "risk": "high",
@@ -1436,7 +1447,8 @@
    "ui_groups": [
     "نسخة 5.30 S4",
     "نسخة 5.15 (Sprint A)",
-    "نسخة 5.57"
+    "نسخة 5.57",
+    "نسخة 5.58"
    ],
    "phone": [],
    "risk": "high",

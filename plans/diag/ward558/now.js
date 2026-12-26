@@ -1,0 +1,6 @@
+// the ward page as the user sees it: 40 units due exactly today, «كل المستحق», then after finishing 5 pages of 20. writes PNGs to the folder given
+const path = require('path'), cp = require('child_process'), root = cp.execSync('npm root -g', { encoding: 'utf8', shell: true }).trim(), pw = require(path.join(root, '@playwright/test/node_modules/playwright'));
+const W = require('url').pathToFileURL(path.resolve(__dirname, '../../../web/index.html')).href;
+(async () => { const b = await pw.chromium.launch(), p = await (await b.newContext({ viewport: { width: 400, height: 800 } })).newPage(); await p.goto(W); await p.waitForTimeout(500);
+  const t = await p.evaluate(async () => { const d = new Date(Date.now() - 7 * 864e5), r = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), e = {}; hzUnits().slice(0, 40).forEach(u => e[u.id] = { r, iv: 7 }); localStorage.setItem('q.hzSched', JSON.stringify(e)); localStorage.setItem('q.hzDaily', '0'); location.hash = '#/hifzlog'; await new Promise(r => setTimeout(r, 700)); return ['.hz-wsum', '.hz-late', '.hz-passh'].map(q => (document.querySelector(q) || {}).textContent); });
+  console.log(t.join('\n')); await p.locator('#hzDue').screenshot({ path: path.join(process.argv[2], 'ward-now.png') }); await b.close(); })();

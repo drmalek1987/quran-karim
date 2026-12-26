@@ -90,13 +90,15 @@ class NvAsr {
     // one probe: the recorder thread reads v (0 pending, 1 fast, 2 slow); cancelled = the recorder gave the piece up (30 s cap, stop)
     private static final class Probe { volatile int v = 0; boolean cancelled = false; }
     // 5.55 أ1-ب short tail: words the last forced-cut final withheld (+ its audio / CTC group, for the page). Written and read only on the `work`
-    // thread (single, FIFO: the cut final is queued before any task of the next piece); volatile because start() clears it from the recorder thread.
-    private volatile String heldWords = ""; private volatile float[] heldY; private volatile Ctc.Grp heldGrp;
+    // thread (single, FIFO: the cut final is queued before any task of the next piece; start() clears them there too).
+    private volatile String heldWords = ""; private volatile float[] heldY; private volatile Ctc.Grp heldGrp; private volatile float[][] heldLp;
     private volatile String frozen = "";                                       // the frozen text of the piece being heard (worker thread)
     private final Activity act;
     private final WebView web;
     private final File dir;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
+    // 5.58: opens the microphone, one session after another, beside `work` (which may be busy loading the model for 1-2 s)
+    private final ExecutorService mics = Executors.newSingleThreadExecutor();
     private volatile boolean on = false, decoding = false;
     // 5.11 phone #16 (reading felt slow; 147 ms per decode of 3.9 s on M2007J3SY): a partial every 0.5 s of new speech
     // instead of 1 s, but never more often than twice the last decode time, so a slow phone is not kept busy.
@@ -126,6 +128,9 @@ class NvAsr {
     // P1b: the log-probs of the last final pieces (grouped by letter form), so the page can check its expected words on
     // them (ctc). ctcSetup gets each token's letters from the page's own norm().
     private final java.util.LinkedHashMap<Integer, Ctc.Grp> grps = new java.util.LinkedHashMap<Integer, Ctc.Grp>();
+    // 5.58: the first piece of a cold start can be decoded before the page has sent the letter forms (ctcSetup needs the loaded vocab): its raw
+    // log-probs wait here and are grouped when the page first asks about it.
+    private final java.util.LinkedHashMap<Integer, float[][]> rawLps = new java.util.LinkedHashMap<Integer, float[][]>();
     private volatile Ctc ctc;
     private float[][] lastLp;
 
@@ -171,10 +176,13 @@ class NvAsr {
             final int g = gen.incrementAndGet();
             tell("", "state:busy");
             try {
+                // 5.58: the microphone opens now and the model loads meanwhile (it used to open after the load, 1.7 s late on a cold start, and the first
+                // words were lost). `work` is FIFO: the load is queued before any decode of this session, and after everything of the last one.
                 work.execute(new Runnable() { public void run() {
                     try { load(); } catch (Throwable e) { if (gen.get() == g) { on = false; tell("", "state:error:load " + e.getMessage()); } return; }
-                    if (on && gen.get() == g) listen(g);
+                    frozen = ""; heldWords = ""; heldY = null; heldGrp = null; heldLp = null;   // 5.55 أ1-ب: nothing is held across sessions
                 } });
+                mics.execute(new Runnable() { public void run() { if (on && gen.get() == g) listen(g); } });
             } catch (java.util.concurrent.RejectedExecutionException e) { on = false; }   // the activity is closing
         } });
     }
@@ -313,11 +321,19 @@ class NvAsr {
         } catch (Exception e) { return false; }
     }
 
+    private Ctc.Grp grp(Ctc c, int seq) {
+        synchronized (grps) {
+            Ctc.Grp g = grps.get(seq); float[][] lp = g == null && c != null ? rawLps.remove(seq) : null;
+            if (lp != null) { g = c.group(lp); grps.put(seq, g); }
+            return g;
+        }
+    }
+
     /** Expected words (their letters, JSON array) on final piece seq -> JSON [1 matched | 0 skipped], or "" if unknown. */
     @JavascriptInterface
     public String ctc(int seq, String wordsJson) {
         try {
-            Ctc c = ctc; Ctc.Grp g; synchronized (grps) { g = grps.get(seq); }
+            Ctc c = ctc; Ctc.Grp g = grp(c, seq);
             if (c == null || g == null) return "";
             org.json.JSONArray a = new org.json.JSONArray(wordsJson); String[] w = new String[a.length()];
             for (int i = 0; i < w.length; i++) w[i] = a.getString(i);
@@ -332,7 +348,7 @@ class NvAsr {
     @JavascriptInterface
     public String ctcM(int seq, String wordsJson) {
         try {
-            Ctc c = ctc; Ctc.Grp g; synchronized (grps) { g = grps.get(seq); }
+            Ctc c = ctc; Ctc.Grp g = grp(c, seq);
             if (c == null || g == null) return "";
             org.json.JSONArray a = new org.json.JSONArray(wordsJson); String[] w = new String[a.length()];
             for (int i = 0; i < w.length; i++) w[i] = a.getString(i);
@@ -371,7 +387,7 @@ class NvAsr {
         try {
             work.execute(new Runnable() { public void run() { try { if (session != null) session.close(); } catch (Exception e) { } session = null; } });
         } catch (java.util.concurrent.RejectedExecutionException e) { }
-        work.shutdown();
+        work.shutdown(); mics.shutdown();
     }
 
     // The two halves are joined into one file the first time (ONNX Runtime maps it from there), then kept.
@@ -431,7 +447,7 @@ class NvAsr {
         if (!on || gen.get() != g) return;
         int min = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord ar;
-        try { ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SR)); }
+        try { ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SR * 4)); }   // 2 s: the model may be loading on every core
         catch (Exception e) { micError(g); return; }
         if (ar.getState() != AudioRecord.STATE_INITIALIZED) { ar.release(); micError(g); return; }
         final AudioRecord mic = ar;
@@ -453,7 +469,6 @@ class NvAsr {
             try {
                 try { RadioService.pause(act); } catch (Throwable ignored) { }   // the radio steps aside for the microphone
                 mic.startRecording();   // throws when the microphone cannot be taken (inside the try: this is a bare thread)
-                frozen = ""; heldWords = ""; heldY = null; heldGrp = null;   // 5.55 أ1-ب: nothing is held across sessions
                 tell("", "state:listening");
                 if (route != null && micId != 0) micInfo("routed", MicRoute.routed(mic) + " (asked id " + micId + ")");   // so a phone test can see where the sound comes from
                 while (on && gen.get() == g) {
@@ -566,11 +581,11 @@ class NvAsr {
     private void flushHeld(int g, boolean flush) {
         try {
             if (!live(g, flush)) return;
-            String h = heldWords; float[] y = heldY; Ctc.Grp gr = heldGrp;
-            heldWords = ""; heldY = null; heldGrp = null;
+            String h = heldWords; float[] y = heldY; Ctc.Grp gr = heldGrp; float[][] lp = heldLp;
+            heldWords = ""; heldY = null; heldGrp = null; heldLp = null;
             if (h.length() == 0 || y == null) return;
             frozen = "";
-            int n = addFinal(null, gr);   // CTC group only: the cut piece's audio holds 12 s of words, not just these, so it is never a training clip
+            int n = addFinal(null, gr, lp);   // CTC group only: the cut piece's audio holds 12 s of words, not just these, so it is never a training clip
             if (live(g, flush)) tell(h, "final", "window.nvSeq=" + n + ";");   // no decode of its own: nvMs / nvLen stay those of the cut final
         } catch (Throwable e) { if (live(g, flush)) tell("", "state:error:run " + e.getMessage()); }
     }
@@ -617,10 +632,10 @@ class NvAsr {
                 if (c != null && lastLp != null) gr = c.group(lastLp);
                 if (live(g, flush)) {   // 5.55 أ1-ب short tail: a forced-cut final keeps the words it withholds (same decode); any other final used / drops the old ones
                     String h = keepS != NOCUT && lastLp != null ? words(lastLp, y.length / (double) SR / lastLp.length, keepS, NOCUT) : "";
-                    heldWords = h; heldY = h.length() > 0 ? y : null; heldGrp = h.length() > 0 ? gr : null;
+                    heldWords = h; heldY = h.length() > 0 ? y : null; heldGrp = h.length() > 0 ? gr : null; heldLp = h.length() > 0 && gr == null ? lastLp : null;
                 }
                 // 5.55 أ1-ب: a final whose text was trimmed at a forced cut does not match its audio, so it is never kept as a training clip (donate2 -> "gone")
-                int n = addFinal(keepS != NOCUT || dropS > 0 || tm != 0 ? null : y, gr);
+                int n = addFinal(keepS != NOCUT || dropS > 0 || tm != 0 ? null : y, gr, lastLp);
                 before += "window.nvSeq=" + n + ";";
                 Tap tp = tap; if (tp != null) tp.piece(n, y, t, dropS, keepS, tm, flush);
             }
@@ -630,15 +645,22 @@ class NvAsr {
         } finally { if (!kind.equals("final")) decoding = false; }
     }
 
+    private static void keepLast4(java.util.Set<Integer> keys, int n) {
+        java.util.Iterator<Integer> it = keys.iterator(); while (it.hasNext()) if (it.next() <= n - 4) it.remove();
+    }
+
     // Registers a final's audio (and CTC group) under a new number; the page names it by window.nvSeq.
-    private int addFinal(float[] y, Ctc.Grp gr) {
+    private int addFinal(float[] y, Ctc.Grp gr, float[][] lp) {
         int n;
         synchronized (finals) {
             n = ++seq; finals.put(n, y);
             java.util.Iterator<Integer> it = finals.keySet().iterator();
             while (finals.size() > 4) { it.next(); it.remove(); }
         }
-        if (gr != null) synchronized (grps) { grps.put(n, gr); java.util.Iterator<Integer> it = grps.keySet().iterator(); while (grps.size() > 4) { it.next(); it.remove(); } }
+        synchronized (grps) {
+            if (gr != null) grps.put(n, gr); else if (lp != null) rawLps.put(n, lp);
+            keepLast4(grps.keySet(), n); keepLast4(rawLps.keySet(), n);
+        }
         return n;
     }
 
@@ -670,7 +692,9 @@ class NvAsr {
             lastLp = lp[0];
             double fd = y.length / (double) SR / lp[0].length;
             if (tm == 0) return words(lp[0], fd, dropS, keepS);
-            String w = words(lp[0], fd, OVL_S + TAIL_MARGIN_S, NOCUT), h = heldWords;   // 5.55 أ1-ب short tail: the withheld words, then only the new ones
+            String h = heldWords;
+            if (h.trim().length() == 0) return words(lp[0], fd, dropS, keepS);   // 5.58: the cut piece withheld nothing, so every word after the split is this piece's own (bench558.py run())
+            String w = words(lp[0], fd, OVL_S + TAIL_MARGIN_S, NOCUT);   // 5.55 أ1-ب short tail: the withheld words, then only the new ones
             return (h.trim() + " " + w.trim()).trim();
         } finally { if (r != null) r.close(); f.close(); if (l != null) l.close(); }
     }

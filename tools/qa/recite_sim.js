@@ -153,7 +153,7 @@ async function run(b) {
     const f = await facts(whole), w0 = f.w[0], k0 = f.it[0][0] + ':' + f.it[0][1], kl = k0 + ':' + (w0.length - 1), k1 = f.it[1][0] + ':' + f.it[1][1];
     const V = () => ev(() => Object.assign({}, window.__rec.V));
     await ev(() => { window.nvSeq = 0; window.NvBridge = { ready: () => true, start() {}, stop() {}, setPace() {}, mics: () => '[]', vocab: () => JSON.stringify(['\u2581قل', 'هُو', '\u2581', 'ـ']), ctc: () => '[]', ctcSetup: () => true,
-      ctcM(seq, w) { const u = JSON.parse(w); return JSON.stringify(u.map((x, i) => i === (window.__kP === 2 ? 0 : u.length - 1) ? window.__kM : -5)); } }; });
+      ctcM(seq, w) { const u = JSON.parse(w); return JSON.stringify(u.map((x, i) => i === (window.__kP === 2 && seq === window.nvSeq ? 0 : u.length - 1) ? window.__kM : -5)); } }; });
     const one = async m => {
       await ev(m => { window.__kM = m; window.__kP = 1; }, m); await startTest(whole);
       await ev(() => { window.nvSeq++; }); await say(w0.slice(0, -1).join(' '), 'final'); await wait(300);
@@ -318,6 +318,37 @@ async function run(b) {
     out.R = { i, strict: await run(196, s, i, -5, 0), review: await run(196, s, i, -5, 1), reviewNo: await run(196, s, i, 5, 1), majlisRev: await run(196, s, i, -5, 0, 'rev'), majlis: await run(196, s, i, -5, 0, 'day'),
       iy, pStrict: await run(13, s13, iy, -5, 0), pReview: await run(13, s13, iy, -5, 1), pReviewNo: await run(13, s13, iy, 5, 1) };
     await ev(() => { delete window.NvBridge; });
+  }
+  // S) 5.58: a red word at the START of a piece is also asked in the piece before it (its sound may have ended there). Mocked margins: 28 in its own piece, m in
+  // the piece before. s1 m -1 -> right, s2 m 2 -> «not sure», s3 m 4 -> red; never asked: s4 a pair swap, s5 a word that repeats the one before it (89:21 دكا دكا),
+  // s6 a red inside the piece, s8 an ayah read AGAIN (the piece before holds its first reading); s7 = s1 in the words test. T) the caption promises «أسمعك» only once the mic is open
+  {
+    await ev(() => { window.nvSeq = 0; window.__sAsk = []; window.NvBridge = { ready: () => true, start() {}, stop() {}, setPace() {}, mics: () => '[]', vocab: () => JSON.stringify(['\u2581قل', 'هُو', '\u2581', 'ـ']), ctc: () => '[]', ctcSetup: () => true,
+      ctcM(seq, u) { const back = seq < window.nvSeq; if (back) window.__sAsk.push(seq); return JSON.stringify(JSON.parse(u).map(() => back ? window.__sM : 28)); } }; });
+    const wd = (s, a) => ev(([s, a]) => window.QURAN.t[s - 1][a - 1].split(' ').filter(w => /[ء-يٱ]/.test(w)), [s, a]);
+    const run = async (S, A, pieces, at, m) => {
+      await startTest(null, S, A); await ev(m => { window.__sM = m; window.__sAsk = []; }, m);
+      for (const pc of pieces) { await ev(() => { window.nvSeq++; }); await say(pc.join(' '), 'final'); await wait(150); }
+      const o = await ev(k => ({ v: window.__rec.V[k], ask: window.__sAsk.length }), at); await stopTest(); await wait(200); return o; };
+    const a13 = await wd(2, 13), a14 = await wd(2, 14), bad = (ws, i) => ws.map((w, j) => j === i ? 'زززز' : w), k14 = '2:14:0';
+    await run(2, 13, [a13], '2:13:0', -1);   // warm-up, as in R
+    const w196 = await wd(2, 196), i = w196.findIndex(x => x.includes('صِر')), sw = w196.slice(i, i + 7); sw[0] = 'أحسرتم';
+    const d21 = await wd(89, 21), d22 = await wd(89, 22), n21 = d21.length - 1;
+    out.S = { s1: await run(2, 13, [a13, bad(a14, 0)], k14, -1), s2: await run(2, 13, [a13, bad(a14, 0)], k14, 2), s3: await run(2, 13, [a13, bad(a14, 0)], k14, 4),
+      s4: await run(2, 196, [w196.slice(0, i), sw], '2:196:' + i, -1), s5: await run(89, 21, [d21.slice(0, n21), ['زززز'].concat(d22)], '89:21:' + n21, -1),
+      s6: await run(2, 13, [a13, bad(a14, 4)], '2:14:4', -1), s8: await run(2, 13, [bad(a13, 1), bad(a13, 1)], '2:13:1', -1) };
+    await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 100, s: 2, from: 13 })); localStorage.setItem('q.hifzFlip', 'false'); window.hzFromSet(false); });
+    await go('#/hifzmap', 500); await ev(() => { window.hzFromSet(false); localStorage.removeItem('q.hzResume'); window.__sM = -1; }); await go('#/hifztest/2', 900);
+    await p.click('#htMic'); await wait(200); await say('', 'state:listening');
+    for (const pc of [a13, bad(a14, 0)]) { await ev(() => { window.nvSeq++; }); await say(pc.join(' '), 'final'); await wait(200); }
+    out.S.s7 = await ev(() => { const e = document.querySelector('.ht-text [data-a="14"].ht-w'); return e && { ok: e.classList.contains('ok'), miss: e.classList.contains('miss') }; });
+    if (await ev(() => document.querySelector('#htMic').classList.contains('rec'))) { await p.click('#htMic'); await wait(200); }
+    await ev(() => { localStorage.removeItem('q.hifzFlip'); delete window.NvBridge; });
+    const cap = () => ev(() => (document.querySelector('.rd-cap small') || {}).textContent || '');
+    await go('#/hifzmap', 700); await ev(() => window.hifzTestPages(2, 13)); await wait(1300); await p.click('#hifzBar [data-c="mic"]'); await wait(200);
+    if (!await cap()) { await p.click('#hifzBar [data-c="mic"]'); await wait(200); }
+    out.T = { t0: await cap() }; await say('', 'state:listening'); await wait(100); out.T.t1 = await cap(); await stopTest(); await wait(300);
+    await go('#/p/42', 900); await p.click('#rdMic'); await wait(200); out.T.r0 = await cap(); await say('', 'state:listening'); await wait(100); out.T.r1 = await cap(); await p.click('#rdMic'); await wait(200);
   }
   // H) decode time reaches the stats
   await ev(() => { window.nvMs = 420; window.nvLen = 3000; window.onRecite('بسم الله', 'partial'); });
