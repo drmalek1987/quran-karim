@@ -5137,7 +5137,7 @@ async function fresh(ctx, vp) {
   await check558c('الإنجليزية بلا حرف عربي في الصفحة والنوافذ الثلاث، وعرض 320 بلا تمرير أفقي، وكل زر ٤٤ بكسل على الأقل', async () => {
     const vp = p.viewportSize(), r = {}; try { await ev(() => { due9(40, 5, { f: 3, res: 50, iv: 1 }); localStorage.setItem('q.lang', '"en"'); localStorage.setItem('q.hzWardWay', '"r"'); }); await p.setViewportSize({ width: 320, height: 640 }); await p.reload(); await wait(900); await go('#/hifzlog', 500);
       const see = s => ev(s => { const E = document.querySelector(s), t = E.innerText + [...E.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join(' '); return [/[؀-ۿ]/.test(t) ? t.match(/.{0,20}[؀-ۿ]+.{0,20}/)[0] : '', document.documentElement.scrollWidth > innerWidth || E.scrollWidth > E.clientWidth + 1, [...E.querySelectorAll('button,select')].filter(b => { const h = b.getBoundingClientRect().height; return h && h < 44; }).map(b => b.textContent.slice(0, 20))]; }, s);
-      r.page = await see('.hl'); for (const id of ['rvSet', 'rvFree', 'rvHelp']) { await rvOpen(id); r[id] = await see('.rv-sheet'); await ev(() => qBack()); } }
+      r.page = await see('.hl'); for (const id of ['rvSet', 'rvFree', 'rvHelp']) { await rvOpen(id); await wait(350); r[id] = await see('.rv-sheet');   /* after the .25 s opening: mid-move a 44 px button can measure 43.99998 */ await ev(() => qBack()); } }
     finally { await ev(() => localStorage.setItem('q.lang', '"ar"')); await p.setViewportSize(vp); await p.reload(); await wait(900); }
     return assert(Object.values(r).every(x => !x[0] && !x[1] && !x[2].length), JSON.stringify(r)); });
   const GKEEP = 'النسخ التلقائي 5.57';
