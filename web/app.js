@@ -173,6 +173,7 @@
     home: '<path d="M3 11 12 3l9 8M5 9.5V21h14V9.5"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
     hands: '<path d="M7 21v-6l-3-4V6a1.5 1.5 0 0 1 3 0v4M17 21v-6l3-4V6a1.5 1.5 0 0 0-3 0v4M7 10l3 3v3M17 10l-3 3v3"/>',
+    tune: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -5846,6 +5847,120 @@
   window.addEventListener("hashchange", function () { if (hzFrom && !/^#\/(p|s|hifztest)\//.test(location.hash) && location.hash !== "#/hifzlog") hzFrom = false; });
   window.hzFromState = function () { return hzFrom; }; window.hzFromSet = function (v) { hzFrom = v; };   // QA
   var HZ_K = [["s", "سورة"], ["j", "جزء"], ["a", "آيات من سورة"], ["jq", "ربع جزء"], ["jh", "نصف جزء"], ["mq", "ربع المصحف"], ["mh", "نصف المصحف"], ["all", "القرآن كله"]];
+  // ---- 5.58 «المراجعة»: the card of today's ward, one row per unit; settings, free test and rules each open in a sheet ----
+  var RV_PG = ["صفحة واحدة", "صفحتان", "صفحات", "صفحة"], RV_RB = ["ربع واحد", "ربعان", "أرباع", "ربعًا"], RV_SR = ["سورة واحدة", "سورتان", "سور", "سورة"], RV_AY = ["آية واحدة", "آيتان", "آيات", "آية"];
+  function rvN(n, forms, word) { return hzEn() ? n + " " + word + (n === 1 ? "" : "s") : arCount(n, forms); }
+  function rvSelect(id, label, items, v) {
+    return '<select class="input" id="' + id + '" aria-label="' + label + '">' + items.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(v) ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>";
+  }
+  // a row of connected buttons, one of them on; data = the data attribute that carries the value
+  function rvGroup(cls, label, data, items, v) {
+    return '<div class="rv-grp ' + cls + '" role="group" aria-label="' + label + '">' + items.map(function (x) { var on = String(x[0]) === String(v); return '<button type="button" data-' + data + '="' + x[0] + '" aria-pressed="' + on + '"' + (on ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>";
+  }
+  function rvRedraw() { var y = window.scrollY; showHifzLog(); window.scrollTo(0, y); }
+  // A sheet over the page. It stays open while its settings change: draw() writes the body again and keeps the focus. Closes on ✕, a tap outside,
+  // Back (qBack calls _dismiss), Escape, and when the screen changes (a test started from it).
+  function rvSheet(opener, title, body, bind) {
+    var d = el('<div class="dlg-back rv-back" id="rvSheet"><div class="dlg rv-sheet" role="dialog" aria-modal="true" aria-labelledby="rvT"><div class="rv-top"><h3 id="rvT">' + title + '</h3><button type="button" class="rv-ib rv-x" aria-label="إغلاق">' + ic("x") + '</button></div><div class="rv-body"></div></div></div>').firstChild, box = d.querySelector(".rv-body");
+    function draw() {
+      var a = document.activeElement, k = !box.contains(a) ? "" : a.id ? "#" + a.id : ["v", "w", "ww"].filter(function (x) { return a.dataset[x]; }).map(function (x) { return "[data-" + x + '="' + a.dataset[x] + '"]'; })[0];
+      box.innerHTML = body(); if (bind) bind(box, draw);
+      var f = k && box.querySelector(k); if (f) f.focus({ preventScroll: true });
+    }
+    function key(e) { var all = document.querySelectorAll(".dlg-back"); if (e.key === "Escape" && all[all.length - 1] === d) { e.preventDefault(); d._dismiss(); } }   // a question over the sheet closes first
+    d._dismiss = function (e) {
+      document.removeEventListener("keydown", key); window.removeEventListener("hashchange", d._dismiss); d.remove();
+      var o = !(e && e.type === "hashchange") && document.getElementById(opener); if (o) o.focus({ preventScroll: true });
+    };
+    d.onclick = function (e) { if (e.target === d) d._dismiss(); };
+    d.querySelector(".rv-x").onclick = function () { d._dismiss(); };
+    document.addEventListener("keydown", key); window.addEventListener("hashchange", d._dismiss);
+    draw(); document.body.appendChild(d); d.querySelector(".rv-x").focus({ preventScroll: true });
+  }
+  function rvSettings() {
+    rvSheet("rvSet", "إعدادات الورد", function () {
+      var way = load("hzWardWay", "o");
+      return '<div class="rv-set"><h4>ورد المراجعة اليومي</h4>' + rvSelect("hzDaily", "ورد المراجعة اليومي", [[0, "تلقائي (يوزّع محفوظك على الشهر)"], [1, "صفحة واحدة"], [2, "صفحتين"], [3, "٣ صفحات"], [5, "٥ صفحات"], [10, "١٠ صفحات"], [20, "٢٠ صفحة"]], hzWard().per) +
+        '<p class="hint">لا يُقطع الربع، فقد يزيد الورد قليلًا على ما اخترت.</p></div>' +
+        '<div class="rv-set"><h4>نسبة الإتقان</h4>' + rvGroup("hz-pass", "نسبة الإتقان", "v", HZ_MARKS.map(function (v) { return [v, hzPct(v)]; }), hzMark()) +
+        '<p class="hint hz-passh">إذا بلغتها انتقل الربع إلى موعده التالي، وإلا بقي في وردك وعاد إليك غدًا.</p>' +
+        (hzMark() > 90 ? '<div class="hz-note warn hz-passw">التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من ' + ar(90) + ".</div>" : "") + "</div>" +
+        '<div class="rv-set"><h4>طريقة الاختبار</h4>' + rvGroup("hz-wway", "طريقة الاختبار", "ww", [["o", "بالسرد"], ["r", "اختبار عشوائي"]], way) +
+        (way === "r" ? '<p class="hint hz-wrand">الاختبار العشوائي يسأل عن مواضع متفرقة. ولا يخرج الربع أو السورة من ورد اليوم حتى تُسمّع الآيات كلها، والأقرب لذلك «بالسرد».</p>' : "") + "</div>";   // until the random-test plan of 5.60: random parts never cover a whole unit
+    }, function (box, draw) {
+      var set = function (k, v) { save(k, v); rvRedraw(); draw(); };
+      box.querySelector("#hzDaily").onchange = function () { set("hzDaily", +this.value); };
+      box.querySelectorAll(".hz-pass button").forEach(function (b) { b.onclick = function () { set("hzPass", +b.dataset.v); }; });
+      box.querySelectorAll(".hz-wway button").forEach(function (b) { b.onclick = function () { set("hzWardWay", b.dataset.ww); }; });
+    });
+  }
+  // the test of any range the reader chooses (5.13 P2.6); the ward does not depend on it
+  function rvFree() {
+    var c = load("hzScope", { k: "s", s: 1, n: 1, q: 1, a1: 1, a2: 7, w: "o" });
+    rvSheet("rvFree", "اختبار حر", function () {
+      var L = hzRevData(), HA = load("hifzAyat", {}), surahs = [], juz = [], ays = [];
+      for (var i = 1; i <= 114; i++) surahs.push([i, ar(i) + ". " + Q.s[i - 1][0] + (hzSurahOn(i, L[i], HA) ? " ✓" : "")]);
+      for (var j = 1; j <= 30; j++) juz.push([j, "الجزء " + ar(j)]);
+      if (c.k === "a") for (var a = 1; a <= Q.s[c.s - 1][3]; a++) ays.push([a, ar(a)]);
+      var parts = c.k === "jq" || c.k === "mq" ? [[1, "الربع الأول"], [2, "الربع الثاني"], [3, "الربع الثالث"], [4, "الربع الرابع"]] : [[1, "النصف الأول"], [2, "النصف الثاني"]];
+      if (c.q > parts.length) c.q = 1;
+      var R = hzRange(c), nW = hzWrong(R).length;
+      return '<section class="hz-card" id="hzCard"><div class="hz-row">' + rvSelect("hzK", "المدى", HZ_K, c.k) +
+        (c.k === "s" || c.k === "a" ? rvSelect("hzS", "السورة", surahs, c.s) : "") +
+        (c.k === "j" || c.k === "jq" || c.k === "jh" ? rvSelect("hzN", "الجزء", juz, c.n) : "") +
+        (c.k === "jq" || c.k === "jh" || c.k === "mq" || c.k === "mh" ? rvSelect("hzQ", "الجزء من المدى", parts, c.q) : "") + "</div>" +
+        (c.k === "a" ? '<div class="hz-row hz-ays"><span>من الآية</span>' + rvSelect("hzA1", "من الآية", ays, c.a1) + "<span>إلى</span>" + rvSelect("hzA2", "إلى الآية", ays, Math.max(c.a1, c.a2)) + "</div>" : "") +
+        '<p class="hint hz-rng"><span>من</span> <b>' + ayName(R[0]) + "</b> <span>إلى</span> <b>" + ayName(R[1]) + "</b> · <span>" + ar(R[1] - R[0] + 1) + " آية</span></p>" +
+        rvGroup("hz-way", "طريقة الاختبار", "w", [["o", "بالسرد"], ["r", "اختبار عشوائي"], ["x", "أخطائي فقط (" + ar(nW) + ")"]], c.w === "r" || c.w === "x" ? c.w : "o") +
+        (c.w === "x" ? '<p class="hint">' + (nW ? "يكون الاختبار على الآيات التي أخطأت فيها سابقًا، مع آية قبلها وآية بعدها." : "لا توجد آيات خاطئة في هذا المدى بعد.") + "</p>" : "") +
+        '<div class="hz-go"><button type="button" class="continue" id="hzGoM">' + ic("book") + ' على المصحف</button><button type="button" class="continue" id="hzGoW">' + ic("eyeoff") + " بالكلمات</button></div></section>";
+    }, function (box, draw) {
+      var put = function (k, v) { c[k] = v; if (k === "s") { c.a1 = 1; c.a2 = Math.min(7, Q.s[v - 1][3]); } save("hzScope", c); draw(); };
+      [["hzK", "k"], ["hzS", "s"], ["hzN", "n"], ["hzQ", "q"], ["hzA1", "a1"], ["hzA2", "a2"]].forEach(function (x) {
+        var e = box.querySelector("#" + x[0]); if (e) e.onchange = function () { put(x[1], x[1] === "k" ? this.value : +this.value); };
+      });
+      box.querySelectorAll(".hz-way button").forEach(function (b) { b.onclick = function () { put("w", b.dataset.w); }; });
+      box.querySelector("#hzGoM").onclick = function () { hzTestStart(c, "m"); };
+      box.querySelector("#hzGoW").onclick = function () { hzTestStart(c, "w"); };
+    });
+  }
+  function rvRules() {
+    rvSheet("rvHelp", "كيف يعمل الورد؟", function () {
+      var m = hzMark(), up = Math.max(90, m), E = hzEn();
+      return '<ul class="rv-rules">' + (E ? [
+        "Each quarter has its own date: after 1, 3, 7, 14, then 30 days.",
+        "At " + m + "% or more it moves to its next date. " + (up > m ? up + "% or more lengthens the gap; " + m + "% is enough for what was due every day." : "The gap then grows."),
+        "Below " + m + "% it stays in today's review and comes back tomorrow. If many fall below it, they are spread over several days.",
+        "Nothing you have memorised goes more than 30 days without review, as long as you finish your “Automatic” review each day.",
+        "A surah joins “Reviewed surahs” once you have reviewed at least 80% of its words, with 80% or more correct."
+      ] : [
+        "لكل ربع موعد: بعد ١ ثم ٣ ثم ٧ ثم ١٤ ثم ٣٠ يومًا.",
+        "إذا بلغت " + ar(m) + "٪ أو أكثر انتقل إلى موعده التالي. " + (up > m ? "و" + ar(up) + "٪ أو أكثر تُطيل الفاصل، ويكفي " + ar(m) + "٪ لما كان موعده كل يوم." : "ويطول الفاصل حينئذ."),
+        "وما دون " + ar(m) + "٪ يبقى في ورد اليوم ويعود إليك غدًا، فإن كثر المتعثّر وُزّع على أيام.",
+        "لا يمر على محفوظك أكثر من ٣٠ يومًا بلا مراجعة ما دمت تُتم وردك «التلقائي» كل يوم.",
+        "تدخل السورة «السور المراجعة» إذا راجعت ٨٠٪ من كلماتها على الأقل، وكان الصواب ٨٠٪ أو أكثر."
+      ]).map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul>";
+    });
+  }
+  // today's ward: how much is left, how much is done, one start button
+  function rvCard(W) {
+    var n = W.list.length, all = W.done + n, ns = W.list.filter(function (x) { return x.kind === "s"; }).length, nr = n - ns, E = hzEn(), S = load("hzSched", {}), h = "";
+    if (n) {
+      h = '<p class="rv-big hz-wsum"><b>' + (E ? rvN(W.pages, RV_PG, "page") + (W.done ? " left" : "") : (W.done ? "بقيت " : "") + rvN(W.pages, RV_PG)) + "</b><span>" + [nr && rvN(nr, RV_RB, "quarter"), ns && rvN(ns, RV_SR, "surah")].filter(Boolean).join(E ? " and " : " و") + "</span></p>";
+      if (W.done) h += '<div class="rv-pr"><i role="progressbar" aria-label="' + (E ? "Today's review" : "ورد اليوم") + '" aria-valuemin="0" aria-valuemax="' + all + '" aria-valuenow="' + W.done + '"><u style="width:' + Math.round(100 * W.done / all) + '%"></u></i><small class="hz-wdone">' + (E ? W.done + " of " + all + " done" : "أتممتَ " + ar(W.done) + " من " + ar(all)) + "</small></div>";
+      h += '<button type="button" class="rv-main" id="hzWardGo">' + ic("book") + "<span>" + (W.done ? "تابع المراجعة" : "ابدأ المراجعة") + "</span></button>" +
+        (load("hzWardWay", "o") === "r" ? '<p class="rv-warn">اخترت «اختبار عشوائي»: لا يخرج الربع من الورد حتى تُسمَّع آياته كلها.</p>' : "");
+    } else if (W.done) h = '<p class="rv-big ok hz-wall" role="status"><b>أتممتَ ورد اليوم ✓</b></p>' + (W.late ? '<button type="button" class="rv-sec" id="hzMoreGo">أريد المزيد</button>' : "");
+    else h = '<p class="rv-big"><b>لا مراجعة اليوم</b><span>' + (Object.keys(S).length ? "لم يحن موعد شيء من محفوظك." : "اختبر ما تحفظه من «اختبار حر». يدخل الربع في وردك إذا بلغت ٨٠٪.") + "</span></p>";
+    return '<section class="rv-card" aria-labelledby="rvH"><div class="rv-top"><h3 id="rvH">' + (E ? "Today's review" : "ورد اليوم") + '</h3><button type="button" class="rv-ib" id="rvSet" aria-label="إعدادات الورد">' + ic("tune") + "</button></div>" + h + "</section>";
+  }
+  // one row per due unit, in mushaf order; the whole row starts its test. Only what needs attention is written on it (the dates are on the hifz map)
+  function rvRow(x) {
+    var E = hzEn(), nm = Q.s[x.s - 1][0], t = x.kind === "s" ? "سورة " + nm : "الربع " + ar(x.k % 4 + 1) + " من الحزب " + ar(Math.floor(x.k / 4) + 1);
+    var tag = x.lf ? (E ? rvN(x.lf.left.length, RV_AY, "ayah").replace("ayahs", "ayat") + " left" : "بقيت " + rvN(x.lf.left.length, RV_AY)) : x.sc != null && x.sc < hzMark() ? (E ? "last score " + x.sc + "%" : "آخر نتيجة " + ar(x.sc) + "٪") : "";
+    return '<button type="button" class="rv-row" data-test="' + x.id + '"><span><b>' + t + "</b>" + (x.kind === "s" ? "" : "<small>" + (E ? "Surah " + hzSn(x.s) + " · from ayah " + x.a : "سورة " + nm + " · من الآية " + ar(x.a)) + "</small>") + "</span>" + (tag ? "<em>" + tag + "</em>" : "") + ic("left") + "</button>";
+  }
+  function rvLink(id, title, sub) { return '<button type="button" class="rv-row" id="' + id + '"><span><b>' + title + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</span>" + ic("left") + "</button>"; }
   // C14a: with a programme running, the due units inside its scope are reviewed in the session: one line above the list (hidden at 0)
   function hzProgLine() {
     var p = hzProgOn(), n = p ? hzDueSplit(p)[1] : 0;
@@ -5853,65 +5968,28 @@
   }
   // 5.58: what is due and not in today's ward, and how much of it is past its day (not everything that waits is late)
   function hzWaitLine(W) {
-    return !W.late ? "" : '<p class="hint hz-late"><span>ينتظر الأيام القادمة: ' + ar(W.late) + " ربع/سورة</span>" + (W.over ? " · <span>منها متأخر عن موعده: " + ar(W.over) + "</span>" : "") + "</p>";
+    return !W.late ? "" : '<p class="rv-wait hz-late">' + (hzEn() ? "Waiting for the coming days: " + W.late + (W.over ? ", " + W.over + " of them late" : "") : "ينتظر الأيام القادمة: " + ar(W.late) + (W.over ? "، " + (W.over === 1 ? "منها واحد متأخر" : "منها " + ar(W.over) + " متأخرة") : "")) + "</p>";
   }
-  // a chosen amount that cannot bring everything back within 30 days says so, with the amount that can
+  // a chosen amount that cannot bring everything back within 30 days says so, with one tap to the amount that can
   function hzEnoughNote(per) {
     var N = per ? hzEnough() : null; if (!N || per >= N.day) return "";
-    return '<div class="hz-note hz-enough">لتراجع محفوظك كله (' + ar(N.pages) + " صفحة) خلال ٣٠ يومًا تحتاج إلى نحو " + ar(N.day) + " صفحة في اليوم، أو اختر «تلقائي».</div>";
+    return '<div class="rv-al hz-enough"><span>وردك أقل مما يكفي لمراجعة محفوظك كله في ٣٠ يومًا.</span><button type="button" id="rvAuto">اجعله تلقائيًا</button></div>';
   }
   function hzStuckAsk(x) {
-    return '<div class="hz-note hz-stk"><span>لم تبلغ نسبة الإتقان هنا في ' + ar(HZ_STUCK) + " أيام مراجعة متتالية أو أكثر. أيبقى في المراجعة، أم تعود إلى حفظه أولًا؟</span>" +
-      '<div><button type="button" class="hm-tb" data-stk="' + x.id + '" data-o="0">يبقى في المراجعة</button> <button type="button" class="hm-tb" data-stk="' + x.id + '" data-o="1">أعود إلى حفظه</button></div></div>';
+    var E = hzEn(), s = x.kind === "s";
+    return '<div class="rv-stk hz-stk"><span>' + (E ? "This " + (s ? "surah" : "quarter") + " fell below the mark on " + HZ_STUCK + " or more review days in a row. What would you like to do?" : (s ? "تعثّرت هذه السورة" : "تعثّر هذا الربع") + " في " + ar(HZ_STUCK) + " أيام مراجعة متتالية أو أكثر. ماذا تريد؟") + "</span>" +
+      '<div><button type="button" class="hm-tb" data-stk="' + x.id + '" data-o="0">يبقى في المراجعة</button><button type="button" class="hm-tb" data-stk="' + x.id + '" data-o="1">أعود إلى حفظه</button></div></div>';
   }
   function showHifzLog() {
     titleEl.textContent = "المراجعة";
     btnBack.hidden = false;
-    var L = hzRevData(), HA = load("hifzAyat", {}), sc = load("hifzScores", {}), today = dayNum(new Date());
-    var c = load("hzScope", { k: "s", s: 1, n: 1, q: 1, a1: 1, a2: 7, w: "o" });
-    var sel = function (id, label, items, v) {
-      return '<select class="input" id="' + id + '" aria-label="' + label + '">' + items.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(v) ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>";
-    };
-    var surahs = [], juz = [], ays = [];
-    for (var i = 1; i <= 114; i++) surahs.push([i, ar(i) + ". " + Q.s[i - 1][0] + (hzSurahOn(i, L[i], HA) ? " ✓" : "")]);
-    for (var j = 1; j <= 30; j++) juz.push([j, "الجزء " + ar(j)]);
-    if (c.k === "a") for (var a = 1; a <= Q.s[c.s - 1][3]; a++) ays.push([a, ar(a)]);
-    var parts = c.k === "jq" || c.k === "mq" ? [[1, "الربع الأول"], [2, "الربع الثاني"], [3, "الربع الثالث"], [4, "الربع الرابع"]] : [[1, "النصف الأول"], [2, "النصف الثاني"]];
-    if (c.q > parts.length) c.q = 1;
-    var R = hzRange(c), nW = hzWrong(R).length;
-    var LT = load("lastTest", null);
-    var html = hzNav("#/hifzlog") + (LT ? '<div class="tc-last"><div><b>' + ltLastLine(LT) + "</b><small>" + ltDay(LT.d) +
-      (LT.miss && LT.miss.length ? " · " + ar(LT.miss.length) + " آية نسيتها" : "") + '</small></div><button class="continue" id="tcSend">' + ic("share") + " أرسل للمحفّظ</button></div>" : "") +
-      '<section class="hz-card" id="hzCard"><h3>' + ic("eyeoff") + "اختبرني</h3>" +
-      '<div class="hz-row">' + sel("hzK", "المدى", HZ_K, c.k) +
-      (c.k === "s" || c.k === "a" ? sel("hzS", "السورة", surahs, c.s) : "") +
-      (c.k === "j" || c.k === "jq" || c.k === "jh" ? sel("hzN", "الجزء", juz, c.n) : "") +
-      (c.k === "jq" || c.k === "jh" || c.k === "mq" || c.k === "mh" ? sel("hzQ", "الجزء من المدى", parts, c.q) : "") + "</div>" +
-      (c.k === "a" ? '<div class="hz-row hz-ays"><span>من الآية</span>' + sel("hzA1", "من الآية", ays, c.a1) + "<span>إلى</span>" + sel("hzA2", "إلى الآية", ays, Math.max(c.a1, c.a2)) + "</div>" : "") +
-      '<p class="hint hz-rng"><span>من</span> <b>' + ayName(R[0]) + "</b> <span>إلى</span> <b>" + ayName(R[1]) + "</b> · <span>" + ar(R[1] - R[0] + 1) + " آية</span></p>" +
-      '<div class="z-sort hz-way"><button data-w="o"' + (c.w !== "r" && c.w !== "x" ? ' class="on"' : "") + '>بالسرد</button><button data-w="r"' + (c.w === "r" ? ' class="on"' : "") + ">اختبار عشوائي</button>" +
-      '<button data-w="x"' + (c.w === "x" ? ' class="on"' : "") + ">أخطائي فقط (" + ar(nW) + ")</button></div>" +
-      (c.w === "x" ? '<p class="hint">' + (nW ? "يكون الاختبار على الآيات التي أخطأت فيها سابقًا، مع آية قبلها وآية بعدها." : "لا توجد آيات خاطئة في هذا المدى بعد.") + "</p>" : "") +
-      '<div class="hz-go"><button class="continue" id="hzGoM">' + ic("book") + ' على المصحف</button><button class="continue" id="hzGoW">' + ic("eyeoff") + " بالكلمات</button></div></section>";
-    // «عليك مراجعة» (5.15 S1): the daily ward of due units (spaced review, the map's yellow rule), most overdue first
-    var W = hzWard(), due = W.list, per = W.per, SC = load("hzSched", {});
-    html += '<section class="hz-due" id="hzDue"><h3 class="hz-h">' + ic("rep") + "عليك مراجعة</h3>" +
-      '<div class="hz-row hz-daily"><span>ورد المراجعة اليومي</span>' + sel("hzDaily", "ورد المراجعة اليومي", [[0, "تلقائي (يوزّع محفوظك على الشهر)"], [1, "صفحة واحدة"], [2, "صفحتين"], [3, "٣ صفحات"], [5, "٥ صفحات"], [10, "١٠ صفحات"], [20, "٢٠ صفحة"]], per) + "</div>" +
-      '<div class="hz-row hz-daily"><span>نسبة الإتقان</span>' + sel("hzPass", "نسبة الإتقان", HZ_MARKS.map(function (v) { return [v, hzPct(v)]; }), hzMark()) + "</div>" +
-      '<p class="hint hz-passh">إذا بلغتَ ' + ar(hzMark()) + "٪ أو أكثر انتقل الربع إلى موعده التالي، وما دونها يبقى في ورد اليوم ويعود إليك غدًا، فإن كثر المتعثّر وُزّع على أيام.</p>" +
-      (hzMark() > 90 ? '<div class="hz-note warn hz-passw">التصحيح آلي وقد يخطئ، فلا ننصح بأكثر من ' + ar(90) + ".</div>" : "") +
-      hzProgLine() +
-      hzEnoughNote(per) +
-      (due.length ? '<p class="hint hz-wsum">ورد اليوم: ' + ar(due.length) + " ربع/سورة · " + ar(W.pages) + " صفحة" + "</p>" + (W.done ? '<p class="hint hz-wdone">أتممتَ منه: ' + ar(W.done) + " ربع/سورة</p>" : "") + hzWaitLine(W) +
-        '<div class="z-sort hz-wway">' + [["o", "بالسرد"], ["r", "اختبار عشوائي"]].map(function (x) { return '<button data-ww="' + x[0] + '"' + (load("hzWardWay", "o") === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" +
-        (load("hzWardWay", "o") === "r" ? '<p class="hint hz-wrand">الاختبار العشوائي يسأل عن مواضع متفرقة. ولا يخرج الربع أو السورة من ورد اليوم حتى تُسمّع الآيات كلها، والأقرب لذلك «بالسرد».</p>' : "") +   // until the random-test plan of 5.60: random parts never cover a whole unit
-        '<button class="continue hz-wgo" id="hzWardGo">' + ic("book") + " اختبرني في ورد اليوم</button>" + due.slice().sort(function (u, v) { return u.u.st - v.u.st; }).map(function (x) {
-      // one line per due unit (in mushaf order): a short surah = «سورة X»; a rub' = its place in the hizb, where it starts, then how long since the last review, the gap, and the last score if it failed
-      var nm = Q.s[x.s - 1][0], t = x.kind === "s" ? "سورة " + nm : "الربع " + ar(x.k % 4 + 1) + " من الحزب " + ar(Math.floor(x.k / 4) + 1);
-      return '<div class="hl-due"><div><b>' + t + "</b><small>" + (x.kind === "s" ? "" : (hzEn() ? "Surah " + hzSn(x.s) + " · from ayah " + x.a : "سورة " + nm + " · من آية " + ar(x.a)) + " · ") + hzAgeText(x.age) + " · " + hzEveryText(x.iv) + (x.sc != null && x.sc < hzMark() ? " · " + (hzEn() ? "last score " + x.sc + "%" : "آخر نتيجة " + ar(x.sc) + "٪") : "") + (x.lf ? " · " + (hzEn() ? x.lf.left.length + " ayat left" : "بقي منه " + ar(x.lf.left.length) + " آية") : "") +
-        '</small></div><button data-test="' + x.id + '">اختبرني</button></div>' + (hzStuck(SC[x.id]) ? hzStuckAsk(x) : "");
-    }).join("") : W.done ? '<div class="hz-note ok hz-wall" role="status"><b>أتممتَ ورد اليوم ✓</b></div>' + hzWaitLine(W) + (W.late ? '<button type="button" class="continue" id="hzMoreGo">أريد المزيد</button>' : "") : '<p class="hint">لا توجد مراجعة مستحقة اليوم. لكل ربع موعد: ' + [1, 3, 7, 14, 30].map(ar).join(" ثم ") + " يوم. " + ar(Math.max(90, hzMark())) + "٪ أو أكثر تُطيل الفاصل، ويكفي " + ar(hzMark()) + "٪ لما كان موعده كل يوم، وأقل من " + ar(hzMark()) + "٪ تعيدها إليك في اليوم التالي.</p>") + "</section>";
-    html += '<section><details class="hl-fold" id="hlFold"' + (hzFoldOpen ? " open" : "") + '><summary class="continue hl-sbtn">' + ic("check") + ' السور المراجعة</summary><p class="hint">تدخل السورة هذه القائمة بكلماتها كلها لا بربع منها: عندما تراجع ٨٠٪ من كلماتها على الأقل، وتكون نسبة الصواب ٨٠٪ أو أكثر.</p><ul class="hl-list">';
+    var L = hzRevData(), HA = load("hifzAyat", {}), today = dayNum(new Date()), LT = load("lastTest", null), W = hzWard(), SC = load("hzSched", {});
+    var rows = W.list.slice().sort(function (u, v) { return u.u.st - v.u.st; }).map(function (x) { return rvRow(x) + (hzStuck(SC[x.id]) ? hzStuckAsk(x) : ""); }).join("");
+    var html = hzNav("#/hifzlog") + rvCard(W) + hzEnoughNote(W.per) + hzProgLine() + (rows ? '<div class="rv-rows rv-due">' + rows + "</div>" : "") + hzWaitLine(W) +
+      (LT ? '<div class="tc-last"><div><b>' + ltLastLine(LT) + "</b><small>" + ltDay(LT.d) +
+        (LT.miss && LT.miss.length ? " · " + ar(LT.miss.length) + " آية نسيتها" : "") + '</small></div><button class="continue" id="tcSend">' + ic("share") + " أرسل للمحفّظ</button></div>" : "") +
+      '<div class="rv-rows">' + rvLink("rvFree", "اختبار حر", "سورة أو جزء أو آيات تختارها") + rvLink("rvHelp", "كيف يعمل الورد؟") + "</div>" +
+      '<section><details class="hl-fold" id="hlFold"' + (hzFoldOpen ? " open" : "") + '><summary class="continue hl-sbtn">' + ic("check") + ' السور المراجعة</summary><ul class="hl-list">';
     for (var s = 1; s <= 114; s++) {
       var e = hzSurahOn(s, L[s], HA) ? L[s] : null, pc = hifzPct(s, HA);
       html += '<li data-s="' + s + '" class="' + (e ? "on" : "") + '"><span class="hl-n">' + ar(s) + "</span><b>" + Q.s[s - 1][0] + "</b>" +
@@ -5920,29 +5998,18 @@
     view.innerHTML = '<div class="hl">' + html + "</ul></details></section></div>";
     document.getElementById("hlFold").ontoggle = function () { hzFoldOpen = this.open; };
     hzResumeBind();
-    var put = function (k, v, top) {
-      c[k] = v; if (k === "s") { c.a1 = 1; c.a2 = Math.min(7, Q.s[v - 1][3]); }
-      save("hzScope", c); var y = window.scrollY; showHifzLog(); window.scrollTo(0, top ? 0 : y);
-    };
-    [["hzK", "k"], ["hzS", "s"], ["hzN", "n"], ["hzQ", "q"], ["hzA1", "a1"], ["hzA2", "a2"]].forEach(function (x) {
-      var e2 = document.getElementById(x[0]); if (e2) e2.onchange = function () { put(x[1], x[1] === "k" ? this.value : +this.value); };
-    });
-    view.querySelectorAll(".hz-way button").forEach(function (b) { b.onclick = function () { put("w", b.dataset.w); }; });
-    document.getElementById("hzGoM").onclick = function () { hzTestStart(c, "m"); };
-    document.getElementById("hzGoW").onclick = function () { hzTestStart(c, "w"); };
-    document.getElementById("hzDaily").onchange = function () { save("hzDaily", +this.value); var y = window.scrollY; showHifzLog(); window.scrollTo(0, y); };
-    var again = function () { var y = window.scrollY; showHifzLog(); window.scrollTo(0, y); }, mg = document.getElementById("hzMoreGo");
-    if (mg) mg.onclick = function () { hzMore(); syncAlarms(); again(); };
+    var on = function (id, f) { var b = document.getElementById(id); if (b) b.onclick = f; };
+    on("hzWardGo", function () { hzWardTest(); });
+    on("hzMoreGo", function () { hzMore(); syncAlarms(); rvRedraw(); });
+    on("rvAuto", function () { save("hzDaily", 0); rvRedraw(); });
+    on("tcSend", function () { teacherSend(); });
+    on("rvSet", rvSettings); on("rvFree", rvFree); on("rvHelp", rvRules);
     view.querySelectorAll("[data-stk]").forEach(function (b) { b.onclick = function () {
-      var out = b.dataset.o === "1"; hzStuckSet(b.dataset.stk, out); syncAlarms(); again();
+      var out = b.dataset.o === "1"; hzStuckSet(b.dataset.stk, out); syncAlarms(); rvRedraw();
       toast(out ? "خرج من المراجعة، ويرجع إليها حين تبلغ نسبة الإتقان في اختباره" : "يبقى في المراجعة");
     }; });
-    var wg = document.getElementById("hzWardGo"); if (wg) wg.onclick = function () { hzWardTest(); };
-    var tcs = document.getElementById("tcSend"); if (tcs) tcs.onclick = function () { teacherSend(); };
-    // 5.16 U1: a due unit's «اختبرني» starts the mushaf test on that unit at once (the way of the ward above); the list of memorised surahs is only to look at (5.15b)
-    document.getElementById("hzPass").onchange = function () { save("hzPass", +this.value); var y = window.scrollY; showHifzLog(); window.scrollTo(0, y); };
+    // 5.16 U1: a row starts the mushaf test on that unit at once, in the way chosen for the ward; the list of reviewed surahs is only to look at (5.15b)
     view.querySelectorAll("[data-test]").forEach(function (b) { b.onclick = function () { var way = load("hzWardWay", "o"); hzTestStart({ k: "u", id: b.dataset.test, w: way, wd: 1 }, "m", function () { return hzWardPlan([b.dataset.test], way); }); }; });   // data-test = the unit id (rub' index or s<n>)
-    view.querySelectorAll(".hz-wway button").forEach(function (b) { b.onclick = function () { save("hzWardWay", b.dataset.ww); var y = window.scrollY; showHifzLog(); window.scrollTo(0, y); }; });
   }
 
   // ---------- نسخة احتياطية ----------

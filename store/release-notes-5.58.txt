@@ -1,0 +1,18 @@
+<ar>
+ورد المراجعة صار أوضح وأصدق:
+• بطاقة واحدة لورد اليوم: كم بقي، وزر واحد للبدء.
+• ينتهي ورد اليوم حين تتمّه، ولك أن تطلب المزيد.
+• لا يمرّ على محفوظك أكثر من ٣٠ يومًا دون مراجعة، ما دام وردك كافيًا.
+• إذا تعثّر ربعٌ أيامًا متتالية، سألك التطبيق: أتعيد حفظه أم يبقى في المراجعة؟
+• لون الربع في الخريطة يتبع نسبة الإتقان التي اخترتها.
+• يفتح الميكروفون أسرع، فلا تضيع كلمتك الأولى.
+</ar>
+<en-US>
+A clearer, fairer daily review:
+• One card for today: what is left, and one button to start.
+• Today's review ends when you finish it, and you can ask for more.
+• Nothing you have memorised waits more than 30 days, as long as your daily amount is enough.
+• If a quarter fails several days in a row, the app asks: memorise it again, or keep reviewing it?
+• The map colour follows the mastery level you chose.
+• The microphone opens sooner, so your first word is not lost.
+</en-US>

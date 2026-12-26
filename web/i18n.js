@@ -418,6 +418,16 @@
     "لم تبلغ نسبة الإتقان هنا في # أيام مراجعة متتالية أو أكثر. أيبقى في المراجعة، أم تعود إلى حفظه أولًا؟": "You have been below your mastery mark here on # review days in a row or more. Keep it in the review, or memorise it again first?",
     "يبقى في المراجعة": "Keep it in the review", "أعود إلى حفظه": "Memorise it again", "خرج من المراجعة، ويرجع إليها حين تبلغ نسبة الإتقان في اختباره": "It left the review and returns when you reach your mastery mark in a test on it",
     "تدخل السورة هذه القائمة بكلماتها كلها لا بربع منها: عندما تراجع #٪ من كلماتها على الأقل، وتكون نسبة الصواب #٪ أو أكثر.": "A surah joins this list by all of its words, not by one quarter of it: when you have reviewed at least #% of its words with #% or more of them right." };
+  // 5.58: the review page as a card (lines with numbers are written in app.js, hzEn)
+  var D558c = {
+    "إعدادات الورد": "Review settings", "اختبار حر": "Free test", "سورة أو جزء أو آيات تختارها": "A surah, a juz' or ayat you choose", "كيف يعمل الورد؟": "How does the daily review work?",
+    "طريقة الاختبار": "Test method", "لا مراجعة اليوم": "No review today", "لم يحن موعد شيء من محفوظك.": "Nothing you have memorised is due yet.",
+    "اختبر ما تحفظه من «اختبار حر». يدخل الربع في وردك إذا بلغت ٨٠٪.": "Test what you know from “Free test”. A quarter joins your review once you score 80%.",
+    "اخترت «اختبار عشوائي»: لا يخرج الربع من الورد حتى تُسمَّع آياته كلها.": "You chose “Random test”: a quarter leaves the review only when all its ayat have been recited.",
+    "وردك أقل مما يكفي لمراجعة محفوظك كله في ٣٠ يومًا.": "Your daily amount is too small to review all you have memorised within 30 days.", "اجعله تلقائيًا": "Make it automatic",
+    "لا يُقطع الربع، فقد يزيد الورد قليلًا على ما اخترت.": "Quarters are never split, so a day can run slightly over the amount you chose.",
+    "إذا بلغتها انتقل الربع إلى موعده التالي، وإلا بقي في وردك وعاد إليك غدًا.": "When you reach it, the quarter moves to its next date; otherwise it stays in your review and comes back tomorrow." };
+  for (var c558c in D558c) if (D[c558c] === undefined) D[c558c] = D558c[c558c];
   for (var c558 in D558) if (D[c558] === undefined) D[c558] = D558[c558];
   for (var c517 in D517) if (D[c517] === undefined) D[c517] = D517[c517];
   // Sprint 2 #40 #50 #43 #1/#35

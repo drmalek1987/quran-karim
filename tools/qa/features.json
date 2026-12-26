@@ -1395,7 +1395,17 @@
      "ltLastLine",
      "hzUnitInfo",
      "hzLeft",
-     "hzKeptLine"
+     "hzKeptLine",
+     "rvCard",
+     "rvRow",
+     "rvSheet",
+     "rvSettings",
+     "rvFree",
+     "rvRules",
+     "rvGroup",
+     "hzStuckAsk",
+     "hzEnoughNote",
+     "hzWaitLine"
     ],
     "keys": [
      "q.hzRev",
@@ -1407,7 +1417,10 @@
      "q.hifzLog"
     ],
     "java": [],
-    "css": []
+    "css": [
+     ".rv-card",
+     ".rv-sheet"
+    ]
    },
    "ui_groups": [
     "نسخة 5.15 (Sprint A)",
@@ -1415,7 +1428,8 @@
     "نسخة 5.30 S4",
     "نسخة 5.18 (Sprint D)",
     "نسخة 5.57",
-    "نسخة 5.58"
+    "نسخة 5.58",
+    "نسخة 5.58 (بطاقة الورد)"
    ],
    "phone": [],
    "risk": "high",
