@@ -2739,4 +2739,4 @@ Resume: Play open-testing upload of quran-karim-v5.52-play.aab by the owner (Har
 - 2026-12-30 20:32Z 5.59 RELEASED on GitHub (owner: «نعم، ارفعها»): branch chore/backlog-cleanup pushed (e0dcf28); private builds repo v5.59, Latest, the uploaded APK has the same sha256 as the local file (bddeb287…). Play: quran-karim-v5.59-play.aab and store/release-notes-5.59.txt are ready, the owner uploads them; not confirmed yet. Goal check: 5.59 reaches the readers.
 - **Resume:** تأكيد رفع 5.59 إلى Play من المالك، وإذنه بتعديل CLAUDE.md (درويش وPLAY_KEEP)، ثم 5.60.
 - 2026-12-30 5.59 (107) UPLOADED TO PLAY by the owner (his words: «رفعته إلى Play»); live for the testers not confirmed yet. 5.59 is closed on our side.
-- **Resume:** إذن المالك بتعديل CLAUDE.md (درويش وPLAY_KEEP)، ثم خطة 5.60 (الكلمات المتقاربة، الترتيب المعكوس، الكلمات الزائدة، الكلمة المقطوعة بين مقطعين).
+- **Resume:** CLAUDE.md صُحّح بإذن المالك («نعم، صحّحه»). التالي: خطة 5.60 بإذنه (الكلمات المتقاربة، الترتيب المعكوس، الكلمات الزائدة، الكلمة المقطوعة بين مقطعين).
