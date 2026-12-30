@@ -1,0 +1,18 @@
+<ar>
+تقرير جديد بعد كل تسميع، وتجربة أصدق وأوضح:
+• ترى نسبتك وأخطاءك وما لم يُسمع منك، وتعيد الكلمات الخاطئة وحدها.
+• إن تركتَ آية سألك التطبيق عنها، ثم فتحها لك مغطّاة.
+• بطاقة للأصدقاء، وأخرى لمحفّظك.
+• لا تضيع كلماتك الأخيرة إن غادرتَ التطبيق.
+• أسئلة المتشابهات أدقّ، وتتوالى من تلقاء نفسها.
+• أُزيل كتاب «إعراب القرآن وبيانه» وتبويب «البلاغة» نزولًا على رغبة ناشره، ويبقى «الجدول في إعراب القرآن».
+</ar>
+<en-US>
+A new report after every recitation:
+• Your score, your mistakes and what was not heard; repeat only the wrong words.
+• If you leave out an ayah, the app asks about it and opens it covered.
+• A card for friends, another for your teacher.
+• Your last words count even if you leave the app.
+• Fairer “similar verses” questions that move on by themselves.
+• The book “I'rab al-Quran wa Bayanuh” and the Rhetoric tab are removed at the publisher's wish; “al-Jadwal” stays.
+</en-US>
