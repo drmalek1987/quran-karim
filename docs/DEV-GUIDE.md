@@ -131,7 +131,8 @@ Files to keep out of commits: `tools/qa/ui-results.json` and screenshots that QA
 5. **Signing.** Android release APKs are signed only by the owner, with the original key (certificate SHA-256 starts
    `7d8b31d2`). Play bundles use the owner's upload key. Keys are never in git and never shared. (You never need them: you work on `web/` only.)
 6. **Licences.** Content without a written licence is excluded from store builds (`build-win.py` `PLAY=1`: Haramain
-   scans, adhan recordings, Darwish i'rab/balagha, Ibn Ashur's tanwir).
+   scans, adhan recordings, Ibn Ashur's tanwir, each kept or dropped by `PLAY_KEEP`). A book whose publisher refused is in no build
+   (`REFUSED_BOOKS`: Darwish's i'rab/balagha).
    Status: `store/licences-status.md`.
 7. **Change method.** For a non-trivial change, cite the closest existing precedent (`file:line`), say why it works and
    what not to copy, then implement and verify by running it. Keep names clear and functions short, and comment the *why*.

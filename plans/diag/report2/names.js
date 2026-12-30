@@ -1,0 +1,2 @@
+const { pw, open } = require('../report559/wordlib.js');
+(async () => { const b = await pw.chromium.launch(), p = await open(b, { ls: { lang: 'en' } }); console.log(JSON.stringify(await p.evaluate(() => { const T = window.T || window.tr; const o = []; QURAN.s.forEach((s, i) => { const a = T(s[0]), c = T('سورة ' + s[0]).replace(/^Surah /, ''); if (a !== c || /[\u0621-\u064a]/.test(c)) o.push([i + 1, a, c]); }); return o; }))); await b.close(); })();

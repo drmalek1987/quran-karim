@@ -68,6 +68,11 @@ def zip_dir(zip_path, root, subdirs, stored=True):
                     p = os.path.join(d, n)
                     z.write(p, os.path.relpath(p, root).replace(os.sep, "/"))
 
+# Books whose rights holder said no: in no build at all (GitHub, Play, DIAG), and PLAY_KEEP cannot bring them back.
+# darwish: Dar Ibn Kathir refused on 2026-12-27; the owner: «أزله من النسختين» (store/licences-status.md).
+# The files left web/books in 5.59; this stops a build that packs them again (an old checkout, a restored copy).
+REFUSED_BOOKS = ("darwish",)
+
 DIAG = os.environ.get("DIAG") == "1"   # the owner's diagnostic log (android/src-diag): his own test builds only
 
 def main():
@@ -84,15 +89,15 @@ def main():
         p = os.path.join(W, f)
         if os.path.exists(p): os.remove(p)
     # PLAY=1: the Google Play build, without content that has no publishing licence (store/licences-status.md):
-    # the scanned Haramain edition + its tajweed layer, Darwish i'rab/balagha, Ibn Ashur's tanwir, the adhan recordings.
-    # PLAY_KEEP=harmain,darwish,tanwir,adhan keeps the ones whose written permission has arrived.
-    # Default (owner decisions 2026-12-14 and 2026-12-16, licences-status.md): keep all four; Haramain came back after
+    # the scanned Haramain edition + its tajweed layer, Ibn Ashur's tanwir, the adhan recordings.
+    # PLAY_KEEP=harmain,tanwir,adhan keeps the ones whose written permission has arrived.
+    # Default (owner decisions 2026-12-14 and 2026-12-16, licences-status.md): keep all three; Haramain came back after
     # Dar Misr's written permission (2026-12-16).
-    # PLAY_KEEP="" (set but empty) still drops all four, as a quick way back if a rights complaint comes in.
+    # PLAY_KEEP="" (set but empty) still drops all three, as a quick way back if a rights complaint comes in.
     # "majlis" is not a licence item: owner decision 2026-12-14 holds the hifz programme «مجلسك» (#/talqin/p) back from Play until the owner says.
-    # It is NOT in the default, so PLAY=1 alone hides it (window.NO_MAJLIS); PLAY_KEEP="adhan,tanwir,darwish,harmain,majlis" brings it back. The GitHub build always shows it.
-    keep = set(filter(None, os.environ.get("PLAY_KEEP", "adhan,tanwir,darwish,harmain").split(",")))
-    drop_books = [b for b in ("darwish", "tanwir") if b not in keep]
+    # It is NOT in the default, so PLAY=1 alone hides it (window.NO_MAJLIS); PLAY_KEEP="adhan,tanwir,harmain,majlis" brings it back. The GitHub build always shows it.
+    keep = set(filter(None, os.environ.get("PLAY_KEEP", "adhan,tanwir,harmain").split(",")))
+    drop_books = [b for b in ("tanwir",) if b not in keep]
     no_adhan = PLAY and "adhan" not in keep
     res_dir = os.path.join(HERE, "android", "res")
     if PLAY:
@@ -146,6 +151,10 @@ def main():
         "-0", "br", "--min-sdk-version", MIN_SDK, "--target-sdk-version", "36",
         "-A", os.path.join(OUT, "assets"), "--java", os.path.join(OUT, "gen"), os.path.join(OUT, "res.zip"),
         *(["--debug-mode"] if os.environ.get("DEBUGGABLE") else []))   # DEBUGGABLE=1: android:debuggable (run-as + WebView CDP on a phone); never for a release
+
+    # what was really packed, not what should have been
+    left = [n for n in zipfile.ZipFile(unsigned).namelist() if any("/books/%s/" % b in n for b in REFUSED_BOOKS)]
+    if left: sys.exit("refused book packed: " + left[0])
 
     # Donation relay key + address (DONATE_KEY/DONATE_URL, or keys/donate-key.txt); never in git. No key: no uploads.
     kf = os.path.join(HERE, "keys", "donate-key.txt")

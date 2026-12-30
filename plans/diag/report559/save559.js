@@ -1,0 +1,22 @@
+// Clash check of piece 1 on the app's own code: random mushaf sessions (right / wrong / not sure / skipped / reminded words) saved by hzSaveTest. The score, the log, lastTest, the surah score,
+// hifzAyat and the unit ledger must all come from the same words, and no unsure word may raise or lower anything. usage: node save559.js <seed>
+const path = require('path'), cp = require('child_process'), root = cp.execSync('npm root -g', { encoding: 'utf8', shell: true }).trim(), pw = require(path.join(root, '@playwright/test/node_modules/playwright')), W = require('url').pathToFileURL(path.resolve(__dirname, '../../../web/index.html')).href;
+(async () => { const b = await pw.chromium.launch(), p = await b.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => localStorage.setItem('q.tour', '1')); await p.goto(W); await p.waitForTimeout(700);
+  console.log(JSON.stringify(await p.evaluate(sd => { let seed = sd; const rnd = n => (seed = seed * 16807 % 2147483647) % n, L = k => JSON.parse(localStorage.getItem('q.' + k) || 'null'), U = hzUnits(), bad = {}, note = (k, x) => (bad[k] = bad[k] || []).push(x), R = window.__rec, nw = k => { const [s, a] = k.split(':'); return QURAN.t[s - 1][a - 1].split(' ').filter(w => /[ء-يٱ]/.test(w)).length; }; let allUns = 0, dropped = 0, n = 0, sameUnit = 0;
+    const KS = ['hifzAyat', 'hzSched', 'hzOut', 'hzDay', 'lastTest', 'hifzScores', 'reciteLog', 'hzRev', 'hifzLog'];
+    const save1 = (T, V, sk) => { KS.forEach(k => localStorage.removeItem('q.' + k)); R.V = V; R.skp = sk; R.words = Object.keys(V).length || 1; R.ok = 0; R.wrong = []; return QA_hzSaveTest(JSON.parse(JSON.stringify(T))); };
+    for (let t = 0; t < 250; t++) { const u = U[rnd(U.length)], ay = []; for (let s = u.s0; s <= u.s1; s++) for (let a = s === u.s0 ? u.a0 : 1; a <= (s === u.s1 ? u.a1 : QURAN.s[s - 1][3]); a++) ay.push(s + ':' + a); if (ay.length > 60) continue; n++;
+      const T = { s: u.s0, a: u.a0, end: ay[ay.length - 1], seen: {}, miss: {}, bw: {}, fg: {}, rm: {}, sw: {} }, V = {}, sk = {}, un = [0, 3, 30, 100][t % 4], c = { x: 0, l: 0, r: 0, u: 0, all: 0 }, per = {};
+      ay.forEach(k => { T.seen[k] = 1; const q = per[k] = { b: 0, u: 0, n: nw(k) }; for (let i = 0; i < q.n; i++) { c.all++; const x = k + ':' + i, z = rnd(100);
+        if (un < 100 && z < 4) { (T.rm[k] = T.rm[k] || []).push(i); T.fg[k] = (T.fg[k] || 0) + 1; T.miss[k] = 1; V[x] = rnd(3); c.r++; q.b++; }   // reminded, then said right, wrong or unsure
+        else if (un < 100 && z < 9) { V[x] = 0; T.miss[k] = 1; T.bw[k] = (T.bw[k] || 0) + 1; c.x++; q.b++; } else if (un < 100 && z < 12) { sk[x] = 1; T.miss[k] = 1; T.sw[k] = (T.sw[k] || 0) + 1; c.l++; q.b++; }
+        else if (z < 12 + un || un === 100) { V[x] = 2; c.u++; q.u++; } else V[x] = 1; } });
+      const r = save1(T, V, sk), w = c.all - c.u, m = c.x + c.l + c.r, pc = !w ? null : m ? Math.min(99, Math.round((w - m) * 100 / w)) : 100, H = L('hifzAyat') || {}, lg = (L('reciteLog') || [])[0], lt = L('lastTest'), sd = L('hzSched') || {};
+      if (r.score !== pc || r.words !== w || r.wrong !== (w ? m : 0) || r.uns !== c.u) note('result', [r.score, pc, r.words, w, r.wrong, m]);
+      if (pc === null) { allUns++; if (lg || lt || Object.keys(H).length || L('hifzScores') || Object.keys(sd).length) note('savedNothingSure', KS.filter(k => L(k))); continue; }
+      if (lg.sc !== pc || lt.sc !== pc || lg.w !== w || lg.bad !== m || lg.u !== c.u) note('logs', [lg, lt.sc, pc]);
+      ay.forEach(k => { const q = per[k], h = H[k]; if (q.u === q.n) { dropped++; if (h) note('unsureAyahRecorded', k); return; } if (!h || !!h.ok !== !q.b || (q.b && h.tb !== q.b) || (q.u ? h.tw !== q.n - q.u : h.tw != null) || lt.miss.includes(k) !== !!q.b) note('ayah', [k, q, h]); });
+      const S = Object.values(L('hifzScores')); if (S.length === 1 && S[0].score !== pc) note('surahScore', [S, pc]); const e = sd[u.id]; if (e && Math.abs(e.res - pc) > 1) note('unitRes', [e, pc]); else if (e) sameUnit++;
+      // turning every unsure word into a right one may only raise the score; dropping none of them changes the misses
+      const V2 = {}; for (const x in V) V2[x] = V[x] === 2 ? 1 : V[x]; const r2 = save1(T, V2, sk); if (r2.score < r.score || r2.wrong !== r.wrong) note('monotone', [r.score, r2.score]); }
+    return { sessions: n, allUns, dropped, sameUnit, bad: Object.fromEntries(Object.entries(bad).map(([k, v]) => [k, [v.length, v[0]]])) }; }, +process.argv[2])), errs.length, errs[0] || ''); await b.close(); })();

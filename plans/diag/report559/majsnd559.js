@@ -1,0 +1,8 @@
+// The low voice / noise line stays out of the majlis, reading aloud, search by voice and the practice; and every mic start without a box stays silent
+const { pw, open } = require('./wordlib.js');
+(async () => { const b = await pw.chromium.launch(), p = await open(b, {}); const r = await p.evaluate(async () => { const o = {}, low = JSON.stringify({ s: 20, sp: -56, n: 30, p: -57, q: -70 }), off = JSON.stringify({ s: 0, sp: null, n: 30, p: -62, q: -66 }), T = () => { const n = [...document.querySelectorAll('.toast')].filter(e => /لم يلتقط التطبيق تلاوتك/.test(e.textContent)).length; document.querySelectorAll('.toast').forEach(e => e.remove()); return n; };
+    window.NvBridge = { ready: () => true, start() {}, stop() {} }; const bar = () => document.querySelector('#hifzBar [data-c="mic"]');
+    hzTestStart({ k: 'a', s: 112, a1: 1, a2: 4, w: 'o' }, 'm'); await wait(900); bar().click(); say('', 'state:listening'); o.own = !!QA_hifzTest().snd; bar().click(); onMicInfo('level', off); await wait(40); o.ownToast = T();
+    delete QA_hifzTest().snd; QA_hifzTest().hz = 1; bar().click(); say('', 'state:listening'); o.majlis = !!QA_hifzTest().snd; bar().click(); onMicInfo('level', off); await wait(40); o.majlisToast = T(); QA_hifzTest().hz = 0; hzTestStart({ k: 'a', s: 112, a1: 1, a2: 4, w: 'o' }, 'm'); await wait(900); o.old = !!QA_hifzTest().snd;
+    onMicInfo('level', 'not json'); onMicInfo('routed', 'x'); onMicInfo('level', low); await wait(40); o.noSession = T(); return o; });
+  const ok = r.own && r.ownToast === 1 && !r.majlis && !r.majlisToast && !r.old && !r.noSession && !p.errs.length; console.log(ok ? 'CLEAN' : 'NOT CLEAN', JSON.stringify(r), p.errs.join()); await b.close(); process.exit(ok ? 0 : 1); })();

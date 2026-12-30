@@ -57,7 +57,7 @@ function playing() {
   for (const [s, a] of [[2, 255], [18, 10], [112, 1]]) {
     const tw = await bookText(s, a, 'tafsir', 'tanwir'), ir = await bookText(s, a, 'irab');
     report('على الجهاز: التحرير والتنوير ' + s + ':' + a, tw.length > 80, tw.length + '');
-    report('على الجهاز: إعراب درويش ' + s + ':' + a, ir.length > 40, ir.length + '');
+    report('على الجهاز: الإعراب من «الجدول» وحده ' + s + ':' + a, ir.length > 40 && await ev(() => !document.querySelector('[data-t=balagha], [data-b=darwish]')), ir.length + '');
   }
 
   // 3) a scheduled adhan alert 45 s from now with the muezzin's voice (Alarms -> notification channel sound, USAGE_ALARM)

@@ -20,7 +20,6 @@ BOOKS = [
     ("tanwir", "ar-tafseer-tahrir-al-tanwir", "tafsir", "التحرير والتنوير", "الطاهر ابن عاشور (ت ١٣٩٣هـ)"),
     ("qurtubi", "ar-tafseer-al-qurtubi", "tafsir", "تفسير القرطبي", "القرطبي (ت ٦٧١هـ)"),
     ("saadi", "ar-tafsir-as-saadi", "tafsir", "تفسير السعدي", "عبد الرحمن السعدي (ت ١٣٧٦هـ)"),
-    ("darwish", "i-rab-al-quran-li-al-darwish", "irab", "إعراب القرآن وبيانه", "محيي الدين درويش (ت ١٤٠٣هـ)"),
     ("jadwal", "al-jadwal-fi-i-rab-al-quran", "irab", "الجدول في إعراب القرآن", "محمود صافي (ت ١٣٧٦هـ)"),
 ]
 LEX = [

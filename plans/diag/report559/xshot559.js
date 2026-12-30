@@ -1,0 +1,8 @@
+// ✕ in the word test: pictures (light Arabic 360, dark English 320) and the case of words heard only as a partial when ✕ is pressed. OUT = folder
+const { pw, open } = require('./wordlib.js'), OUT = process.env.OUT || '.';
+(async () => { const b = await pw.chromium.launch();
+  for (const [n, o] of [['ar', {}], ['en', { vp: { width: 320, height: 640 }, ls: { lang: 'en', theme: 'dark' } }]]) { const p = await open(b, { dpr: 2, seed: 5, ...o });
+    const r = await p.evaluate(async () => { await start({ lv: 100, s: 67, from: 1 }); const X = document.getElementById('htX'), o = { hiddenFirst: X.style.visibility }; mic(); for (let a = 1; a < 5; a++) { say(words(67, a).map((w, i) => a === 2 && i === 3 ? 'زخرف' : w).join(' ')); await wait(60); } say(words(67, 5).join(' '), 'partial'); await wait(400); o.t = document.querySelector('.ht-now b').textContent; const q = X.getBoundingClientRect(); o.x = [q.width, q.height, q.top]; o.w = document.documentElement.scrollWidth; return o; }); console.log(n, JSON.stringify(r)); await p.screenshot({ path: OUT + '/x-' + n + '-1.png' });
+    await p.evaluate(async () => { document.getElementById('htX').click(); await wait(250); }); await p.screenshot({ path: OUT + '/x-' + n + '-2.png' });
+    console.log(n, JSON.stringify(await p.evaluate(async () => { document.querySelector('.hz-choice .dlg-no').click(); await wait(300); const early = !!QA_rep(); say(words(67, 5).join(' ')); await wait(400); return { early, parts: QA_ht().parts.map(p => [p.a, p.b]), l: QA_rep().l.length, x: QA_rep().x }; })), p.errs.join()); await p.waitForTimeout(300); await p.screenshot({ path: OUT + '/x-' + n + '-3.png' }); await p.context().close(); }
+  await b.close(); })();

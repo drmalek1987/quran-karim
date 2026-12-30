@@ -5,7 +5,7 @@
 // F landscape follow, G vertical hifz hides the pages ahead, H decode time reaches the stats.
 // Usage: node recite_sim.js [out.json]   (also run from ui.js, group «نسخة 5.11»)
 // Sprint 2 #48: a map box tap opens the mushaf; the long-press dialog (hzPick) is gone (5.26 #47), so the whole-page test starts through window.hifzTestPages
-const W = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web') + '/index.html').href;
+const W = require('url').pathToFileURL((process.env.QK_WEB || require('path').resolve(__dirname, '../../web')) + '/index.html').href;
 async function run(b) {
   const out = {};
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage();
@@ -122,7 +122,7 @@ async function run(b) {
     // off: the end of the part ends the test with the score
     await ev(() => { localStorage.setItem('q.hifzTest', JSON.stringify({ lv: 25, s: 2, from: 1 })); localStorage.setItem('q.hifzFlip', 'false'); }); await go('#/hifzmap', 500); await ev(() => localStorage.removeItem('q.hzResume')); await go('#/hifztest/2', 900);
     await p.click('#htMic'); await wait(200); await say('', 'state:listening'); await say(words.join(' '), 'partial'); await wait(300);
-    const off = await ev(() => [JSON.parse(localStorage.getItem('q.hifzTest')).from, document.querySelector('#htMic').classList.contains('rec'), document.getElementById('htRes').textContent]);
+    const off = await ev(() => [JSON.parse(localStorage.getItem('q.hifzTest')).from, document.querySelector('#htMic').classList.contains('rec'), (document.querySelector('.rp-pc') || {}).textContent || '']);
     if (off[1]) { await p.click('#htMic'); await wait(200); }
     await ev(() => localStorage.removeItem('q.hifzFlip'));
     out.I = { flipBtn, top0, fol, moved, nxOk, off };

@@ -25,6 +25,7 @@
     "أغلق التطبيق وانتظر دقيقة. إذا لم يصل الأذان، راجع الملاحظة تحت الزر.": "Close the app and wait a minute. If the adhan does not come, see the note under the button.",
     "تعذّر تحديد الموقع، اختر مدينتك": "Couldn't find your location, choose your city", "التنزيل متاح في تطبيق الهاتف فقط": "Downloads work in the phone app only",
     "التسجيل غير متاح على هذا الجهاز": "Recording is not available on this device", "يلزم إذن الميكروفون للتسجيل": "Microphone permission is needed to record",
+    "توقّف الميكروفون لتسمع القارئ": "Mic off while the reciter plays",
     "سمّع من حفظك": "Recite from memory", "اكتب رقم من # لـ #": "Enter a number from # to #", "اكتب الذكر": "Write the dhikr", "العدد الذي تريد الوصول إليه": "The count you want to reach",
     "بدأت ختمة رمضان، ورد كل يوم حوالي # صفحة": "Ramadan khatma started, about # pages a day", "ستبدأ الخطة في أول رمضان": "The plan will start at the beginning of Ramadan",
     "حُفظت سورة @ للاستماع بدون إنترنت": "Surah @ saved for listening offline", "حُفظت الجزء % للاستماع بدون إنترنت": "Juz % saved for listening offline",
@@ -234,7 +235,7 @@
     // books
     "ابن كثير (ت #هـ)": "Ibn Kathir (d. # AH)", "تفسير ابن كثير": "Tafsir Ibn Kathir", "تفسير الطبري": "Tafsir al-Tabari", "ابن جرير الطبري (ت #هـ)": "Ibn Jarir al-Tabari (d. # AH)",
     "الطاهر ابن عاشور (ت #هـ)": "al-Tahir Ibn 'Ashur (d. # AH)", "القرطبي (ت #هـ)": "al-Qurtubi (d. # AH)", "عبد الرحمن السعدي (ت #هـ)": "Abd al-Rahman al-Sa'di (d. # AH)",
-    "إعراب القرآن وبيانه": "I'rab al-Quran wa Bayanuh", "محيي الدين درويش (ت #هـ)": "Muhyi al-Din Darwish (d. # AH)", "الجدول في إعراب القرآن": "Al-Jadwal fi I'rab al-Quran",
+    "الجدول في إعراب القرآن": "Al-Jadwal fi I'rab al-Quran",
     "محمود صافي (ت #هـ)": "Mahmoud Safi (d. # AH)", "أسباب النزول": "Asbab al-Nuzul", "أبو الحسن الواحدي (ت #هـ)": "Abu al-Hasan al-Wahidi (d. # AH)",
     "تحبير التيسير في القراءات العشر": "Tahbir al-Taysir fi al-Qira'at al-'Ashr", "ابن الجزري (ت #هـ)": "Ibn al-Jazari (d. # AH)", "المفردات في غريب القرآن": "Al-Mufradat fi Gharib al-Quran",
     "الراغب الأصفهاني (ت #هـ)": "al-Raghib al-Isfahani (d. # AH)", "الصحاح": "Al-Sihah", "الجوهري (ت #هـ)": "al-Jawhari (d. # AH)", "مقاييس اللغة": "Maqayis al-Lughah",
@@ -289,8 +290,8 @@
     "أسبوعان": "Two weeks", "التزمت بالورد # يومًا متتالية": "Kept the portion # days in a row", "شهر من الالتزام": "A month of commitment",
     "أول ختمة": "First khatma", "أتممت ختمة كاملة": "You completed a khatma", "ثلاث ختمات": "Three khatmas", "أتممت # ختمات": "You completed # khatmas",
     "خمس ختمات": "Five khatmas", "عشر ختمات": "Ten khatmas",
-    "البلاغة": "Rhetoric (balagha)", "المتشابهات": "Similar verses", "بلاغة الآيات #–# معًا": "Rhetoric of verses #–# together",
-    "لم يذكر الكتاب فنونًا بلاغية خاصة بهذه الآية.": "The book notes no rhetorical devices for this verse.",
+    "المتشابهات": "Similar verses", 
+    
     "آيات يكثر الالتباس بينها وبين هذه الآية في الحفظ. الكلمات المختلفة مظللة.": "Verses often confused with this one when reciting from memory. The words that differ are highlighted.",
     "لا توجد في هذه القائمة آيات متشابهة مع هذه الآية.": "This list has no verses similar to this one.",
     "سورة @ · الآيات #–#": "Surah @ · verses #–#",
@@ -321,7 +322,7 @@
     "السماء": "The sky", "الشمس والقمر": "Sun & moon", "الليل والنهار": "Night & day", "المطر والماء": "Rain & water", "البحار": "Seas", "الجبال": "Mountains", "خلق الإنسان": "Creation of man",
     "الفهرس مولَّد من جذور الكلمات ونص المصحف الموجود في التطبيق نفسه، فقد تفوته آية تتحدث عن الموضوع دون أن تذكر لفظه.": "The index is generated from the word roots and mushaf text inside the app, so it may miss a verse that speaks of a topic without using its word." };
   var D39 = { "اختبار الحفظ": "Memorisation test", "افتكرتها": "I remembered", "انتهيت": "Done", "جارٍ الاستماع…": "Listening…", "تذكّرت # · نسيت #": "Remembered # · forgot #",
-    "✗ #": "✗ #", "· ✓ #": "· ✓ #","نتيجة التسميع": "Recitation result", "آية": "verses", "كلمة صح": "correct words", "كلمة خاطئة": "wrong words",
+    "✗ #": "✗ #", "· ✓ #": "· ✓ #", "· ؟ #": "· ? #","نتيجة التسميع": "Recitation result", "آية": "verses", "كلمة صح": "correct words", "كلمة خاطئة": "wrong words",
     "الكلمات التي قيلت خطأً أو نُسيت:": "Words said wrong or forgotten:", "ما شاء الله، لا توجد أي كلمة خاطئة.": "Masha'Allah, not a single wrong word.",
     "قد يخطئ التعرّف على الكلام في التلاوة المجوّدة، فإن كانت كلمة معلّمة وأنت متأكد منها فلا تقلق.": "Speech recognition can mishear tajweed recitation, so don't worry about a marked word you are sure of.",
     "تم": "Done", "إحصائية التسميع بالصوت": "Voice recitation stats", "# مرة · # كلمة · الدقة #٪": "# sessions · # words · #% accurate", "# آية · # خطأ": "# verses · # wrong",
@@ -384,6 +385,11 @@
   var D517 = { "تخصيص": "Custom", "نطاق متصل": "Continuous range", "اختيار متفرق": "Scattered picks", "لا توجد سور محفوظة أو قيد المراجعة بعد، فلا أسئلة هنا. سجّل محفوظك من «خريطة الحفظ»، أو اختر «كل القرآن» أو «تخصيص».": "Nothing memorised or under review yet, so there are no questions here. Record what you know in the Memorisation map, or choose Whole Quran or Custom.", "اختر سورة أو جزءًا واحدًا على الأقل لتبدأ الأسئلة.": "Pick at least one surah or juz to start the questions.", "اختبار المتشابهات": "Similar-verses test", "التلقين": "Talqin (listen and repeat)", "من محفوظي": "From what I memorised", "كل القرآن": "Whole Quran",
     "لا توجد سور محفوظة بعد، فالأسئلة من القرآن كله.": "No memorised surahs yet, so the questions come from the whole Quran.",
     "أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت.": "Continue this ayah correctly: pick its continuation, or recite it.",
+    "انتقال تلقائي": "Auto next", "المس الشاشة لتبقى في هذا السؤال.": "Tap the screen to stay on this question.", "توقف الانتقال التلقائي هنا. اضغط «السؤال التالي» حين تريد.": "Auto next has stopped here. Tap “Next question” when you like.",
+    "ينتقل إلى السؤال التالي تلقائيًا": "Moves to the next question by itself", "يبقى السؤال حتى تضغط «السؤال التالي»": "Stays until you tap Next question",
+    "ما الآية التالية؟": "Which ayah comes next?", "اختر الآية التالية، أو سمّعها بالصوت.": "Pick the next ayah, or recite it.", "اختر الآية التالية.": "Pick the next ayah.", "هذه الآية من سورة @ · الآية #": "That one is from Surah @ · ayah #",
+    "أكمل هذه الآية: اختر التكملة.": "Continue this ayah correctly: pick its continuation.",
+    "يصعب التمييز بالصوت بين اختيارين هنا، فأجب باللمس.": "Two choices here are hard to tell apart by voice, so tap your answer.",
     "صح # من #": "# of # right", "السؤال التالي": "Next question", "افتح الآية": "Open the ayah", "صح": "Right", "خطأ": "Wrong", "ما شاء الله": "Masha'Allah",
     "هذه تكملة سورة @ · الآية #": "That is how Surah @ · ayah # goes on", "سمّع التكملة": "Recite the continuation", "غير واضح، أكمل التكملة": "Not clear yet, go on reciting",
     "لا توجد أسئلة هنا.": "No questions here.", "الآية #": "Ayah #", "القارئ يقرأ": "Reciter reads", "# مرة": "# time", "# مرات": "# times",
@@ -569,9 +575,8 @@
     put("أتُكمل لاحقًا أم تُنهي الآن؟", "Continue later or finish now?"); put("أكمل لاحقًا", "Continue later"); put("أنهِ الآن", "Finish now");
     put("«أكمل لاحقًا» يحفظ موضعك، و«أنهِ الآن» يسجّل نتيجة ما أتممتَه.", "“Continue later” keeps your place. “Finish now” records the result of what you completed.");
     put("حُفظ موضعك. تجد زر الاستئناف في «المراجعة».", "Your place is saved. You will find the resume button in “Review”.");
-    put("تُركت كاملة", "Skipped in full"); put("كاملة", "In full"); put("أكمل الباقي", "Read the rest");
-    put("«أكمل الباقي» يفتح أول آية تركتَها، و«أنهِ الآن» يُظهر نتيجتك.", "“Read the rest” opens the first ayah you left. “Finish now” shows your result.");
-    put("«أكمل الباقي» يفتح أول آية تركتَها، و«الموضع التالي» ينتقل إلى ما بعدها.", "“Read the rest” opens the first ayah you left. “Next place” moves on without them.");
+    put("تُركت كاملة", "Skipped in full"); put("كاملة", "In full"); put("اقرأ ما تركتَه", "Read what I left");
+    put("«اقرأ ما تركتَه» يفتح أول آية تركتَها، و«أنهِ الآن» يُظهر نتيجتك.", "“Read what I left” opens the first ayah you left. “Finish now” shows your result.");
     put("لديك اختبار لم يكتمل", "You have an unfinished test"); put("أتُكمل هذا الاختبار؟", "Continue this test?");
     put("إن بدأتَ الجديد سُجِّلت الآيات التي أتممتَها من السابق.", "If you start the new one, the ayat you finished in the previous test are recorded.");
     put("إن بدأتَه من جديد سُجِّلت الآيات التي أتممتَها منه.", "If you start over, the ayat you finished in it are recorded.");
@@ -661,6 +666,19 @@
     put("لقّنّي هذه الآية", "Teach me this ayah"); put("صار الموضع هنا، اضغط ✎ لتغييره", "The passage is now here; tap ✎ to change it");
     put("أكمل التلقين", "Continue talqin"); put("التلقين", "Talqin"); put("إغلاق", "Close");
     // 5.56: the hifz map by words (the why lines and the one-time note carry numbers: both languages in app.js)
+    put("ما شاء الله، أحسنت. ثبَّت الله حفظك.", "Masha’Allah, beautifully done. May Allah keep it firm in your heart."); put("أحسنت، ولم يثبت خطأ في تلاوتك.", "Well done. No mistake was found in your recitation.");
+    put("حفظٌ راسخ، ولم تبقَ إلا مواضع يسيرة.", "Firm memorisation, with only a little left to polish."); put("كلُّ إعادةٍ تُثبّت ما قبلها، فخذها موضعًا موضعًا.", "Each repetition makes it firmer. Take it one place at a time.");
+    put("أحسنت! أعِد الكلمات الملوّنة وستحفظها.", "Well done! Say the coloured words again and you will have them."); put("أحسنت! حفظك جميل.", "Well done! Lovely memorising.");
+    put("أعِد الخاطئ فقط", "Repeat mistakes"); put("إعادة الخاطئ", "Repeating mistakes"); put("أحسنت، ولم يبقَ إلا موضع واحد.", "Well done, only one place is left."); put("أحسنت، ولم يبقَ إلا موضعان.", "Well done, only two places are left."); put("أعِد الآية المخفية من حفظك، وما تصيبه يُصحَّح في تقريرك.", "Recite the hidden ayah from memory; what you get right is corrected in your report."); put("أسمعك… أعِد الآية المخفية من حفظك", "Listening… recite the hidden ayah from memory"); put("كل تقارير التسميع", "All recitation reports");
+    put("لم يظهر خطأ", "No mistake found"); put("كل الأنواع", "All kinds"); put("الموضع السابق", "Previous place");
+    put("«لم يتأكد» ليس خطأً، ولا يدخل في النتيجة.", "“Not sure” is not a mistake and is left out of the score.");
+    put("التصحيح آلي وقد يخطئ، ولا يغني عن المعلّم.", "Marking is automatic and can be wrong. It does not replace a teacher.");
+    put("تراجع عن الاعتراض", "Undo the objection"); put("لم يبقَ لك اعتراض", "none left");
+    put("بدأ يوم جديد وحُفظت النتيجة، فلا يمكن تعديلها.", "A new day has begun and the result is saved, so it can no longer be changed.");
+    put("سُجِّلت قبل الاستئناف، فلا يمكن تعديلها", "Recorded before you resumed, so it cannot be changed"); put("إنهاء الإعادة", "End the practice"); put("كان صوتك منخفضًا، فربما لم يلتقط التطبيق بعض كلماتك. قرّب الهاتف أو ارفع صوتك قليلًا.", "Your voice was low, so the app may have missed some of your words. Bring the phone closer or speak up a little.");
+    put("كان في المكان ضجيج، فربما لم يلتقط التطبيق بعض كلماتك. اقرأ في مكان أهدأ إن أمكن.", "There was noise around you, so the app may have missed some of your words. Recite somewhere quieter if you can."); put("لم يلتقط التطبيق تلاوتك. قرّب الهاتف أو ارفع صوتك قليلًا.", "The app did not pick up your recitation. Bring the phone closer or speak up a little."); put("إنهاء الاختبار", "End the test"); put("أتمم آية واحدة على الأقل لتظهر النتيجة", "Finish at least one ayah to see a result");
+    put("بقيت كلمات لم تُسمع. اقرأها، أو المس الكلمة لتظهر.", "Some words were not heard. Recite them, or tap a word to show it.");
+    put("لم يتأكد", "not sure"); put("ما شاء الله، لا خطأ", "Masha'Allah, no mistakes"); put("النتيجة", "score"); put("لم يتأكد التطبيق من أي كلمة، فلم تُسجَّل نتيجة.", "The app was not sure of any word, so no result was recorded.");   // 5.59
     put("كلمات محفوظة", "Words memorised"); put("حفظتَ # كلمة", "# words memorised"); put("من # كلمة", "of # words"); put("#٪: تذكّرت # من # كلمة", "#%: remembered # of # words");
     put("تأكّد منها الآن", "Confirm them now"); put("مربعات تنتظر التأكيد", "Squares waiting to be confirmed");
     put("مجلس الحفظ", "Memorisation session"); put("حان موعد مجلس الحفظ: ورد اليوم في انتظارك.", "It is time for the memorisation session: today's portion is waiting for you.");

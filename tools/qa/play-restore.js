@@ -1,5 +1,5 @@
 // Play-build checks after the 2026-12-14 owner decision (store/licences-status.md): the Play build keeps the adhan
-// recordings, Ibn Ashur's tanwir and Darwish's i'rab/balagha; the Haramain edition is back since 2026-12-16 (Dar Misr permission).
+// recordings and Ibn Ashur's tanwir; Darwish's i'rab/balagha is gone from every build since 5.59 (publisher refused, 2026-12-27); the Haramain edition is back since 2026-12-16 (Dar Misr permission).
 // Usage: QK_WEB=<build>/assets/web node tools/qa/play-restore.js   (QK_WEB = the web folder a PLAY=1 build staged)
 const path = require('path');
 const { chromium } = (() => { try { return require('playwright'); } catch (e) {
@@ -41,7 +41,7 @@ function report(name, ok, info) { ok ? pass++ : fail++; console.log((ok ? 'PASS'
   const al = await p.evaluate(() => { const c = __calls.filter(c => c[0] === 'alarms').pop(); return c ? JSON.parse(c[1]).filter(e => e.kind === 'adhan').map(e => e.v) : []; });
   report('التنبيه: مواعيد الأذان بصوت المؤذن (الفجر = رفعت)', al.length > 0 && al.includes('refaat') && !al.includes('alarm'), al.slice(0, 5).join(','));
 
-  // Books: tanwir (tafsir chip) + Darwish i'rab and balagha tabs, each with real text on three ayat.
+  // Books: tanwir (tafsir chip) and the i'rab tab (al-Jadwal alone), each with real text on three ayat; no balagha tab, no Darwish.
   async function bookText(s, a, tab, chip) {
     await p.goto(URL + '#/a/' + s + '/' + a); await wait(500);
     const has = await p.evaluate(t => !!document.querySelector('.ay-tabs [data-t="' + t + '"]'), tab);
@@ -55,9 +55,12 @@ function report(name, ok, info) { ok ? pass++ : fail++; console.log((ok ? 'PASS'
   for (const [s, a] of AYAT) {
     const tw = await bookText(s, a, 'tafsir', 'tanwir'), ir = await bookText(s, a, 'irab'), bl = await bookText(s, a, 'balagha');
     report('التحرير والتنوير يفتح على ' + s + ':' + a, tw.length > 80, tw.length + ' ' + tw.slice(0, 50));
-    report('إعراب درويش يفتح على ' + s + ':' + a, ir.length > 40, ir.length + ' ' + ir.slice(0, 50));
-    report('بلاغة درويش تفتح على ' + s + ':' + a, bl.length > 0 && !/no tab|still loading/.test(bl), bl.length + ' ' + bl.slice(0, 50));
+    const who = await p.evaluate(() => window.BOOKS.books.filter(b => b.kind === 'irab').map(b => b.id).join());
+    report('الإعراب من «الجدول» وحده على ' + s + ':' + a, ir.length > 40 && who === 'jadwal', who + ' ' + ir.length + ' ' + ir.slice(0, 50));
+    report('لا تبويب للبلاغة على ' + s + ':' + a, bl === 'no tab balagha', bl.slice(0, 50));
   }
+
+  report('لا ملفات لكتاب الدرويش في النسخة', !require('fs').existsSync(path.join(WEB, 'books/darwish')), '');
 
   // Haramain is back: its button sits in the edition picker next to the others (its pages download as harmain.zip, like the rest).
   const ed = await p.evaluate(() => ({ btn: [...document.querySelectorAll('button[data-v]')].map(x => x.dataset.v).filter(v => /^(kfgqpc|kfold|shamarly|harmain)$/.test(v)),
@@ -68,9 +71,9 @@ function report(name, ok, info) { ok ? pass++ : fail++; console.log((ok ? 'PASS'
   const cur = await p.evaluate(() => [...document.querySelectorAll('button[data-v][data-ed="harmain"], #edPick .on, .seg .on')].map(x => x.dataset.v || x.textContent).join(','));
   report('اللي مختار الحرمين بيفتح عليها', /harmain|الحرمين/.test(cur), cur);
 
-  // Credits in the About box: Darwish, Ibn Ashur, Athan-MP3 present (both languages' boxes).
+  // Credits in the About box: Ibn Ashur, Athan-MP3 present, Darwish gone (both languages' boxes).
   const ab = await p.evaluate(() => [...document.querySelectorAll('.about-box')].map(x => x.textContent).join(' '));
-  report('حول التطبيق: درويش + ابن عاشور + Athan-MP3 (عربي و EN)', /درويش/.test(ab) && /ابن عاشور/.test(ab) && /Athan-MP3/.test(ab) && /Darwish/.test(ab) && /Ibn 'Ashur/.test(ab), '');
+  report('حول التطبيق: ابن عاشور + Athan-MP3 بلا درويش (عربي و EN)', !/درويش/.test(ab) && /ابن عاشور/.test(ab) && /Athan-MP3/.test(ab) && !/Darwish/.test(ab) && /Ibn 'Ashur/.test(ab), '');
 
   // The hifz programme «مجلسك» (#/talqin/p) is held back from Play (owner decision 2026-12-14, window.NO_MAJLIS); the rest of hifz stays.
   await p.evaluate(() => { localStorage.setItem('q.edition', '"kfgqpc"'); localStorage.removeItem('q.hzProg'); });

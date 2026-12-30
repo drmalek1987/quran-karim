@@ -1,0 +1,5 @@
+// the reader leaves out the first n words of the range: does the report say «not heard»? QK_WEB=<web> node firstwords.js
+const { pw, open } = require('../report559/wordlib.js');
+(async () => { const b = await pw.chromium.launch(); await Promise.all([[1, 1], [3, 1], [1, 0], [3, 0]].map(async ([n, rev]) => { const p = await open(b, { ls: { edition: 'harmain', mode: 'pages' } });
+  const r = await p.evaluate(async ([n, rev]) => { const w = ms => new Promise(q => setTimeout(q, ms)), g = a => QURAN.s[0][3] + a - 1; hzFromSet(!!rev); hzTestStart({ k: 'u', id: '146', w: 'o' }, 'm', [[g(204), g(206)]]); await w(1300); document.querySelector('#hifzBar [data-c=mic]').click(); onRecite('', 'state:listening'); for (const a of [204, 205, 206]) { onRecite(words(2, a).slice(a === 204 ? n : 0).join(' '), 'final'); await w(500); } await w(1500); const R = QA_rep(); return R ? { w: R.sum.words + '/' + R.sum.all, x: R.x, l: R.l, score: R.sum.score } : { V: Object.keys(__rec.V).length, dlg: (document.querySelector('.hz-choice') || {}).innerText }; }, [n, rev]);
+  console.log('left out', n, rev ? 'review' : 'test', JSON.stringify(r)); await p.close(); })); await b.close(); })();

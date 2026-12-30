@@ -1,7 +1,7 @@
 # Google Play – texts to paste (Play build, 5.20 / versionCode 68)
 
 Everything here matches the **PLAY=1 build**. Since 5.50 (owner decision 2026-12-14, `licences-status.md`) it has the adhan
-recordings (9 muezzins), Darwish i'rab-balagha and Ibn Ashur's tanwir, like the GitHub APK; only the Haramain edition is left out. Lengths checked with `len()` (Play counts characters).
+recordings (9 muezzins) and Ibn Ashur's tanwir, like the GitHub APK; since 5.52 the Haramain edition too. Since 5.59 Darwish's i'rab-balagha is in no build. Lengths checked with `len()` (Play counts characters).
 Graphics: `store/play/` (icon-512 RGBA, feature graphic 1024×500 RGB, 7 phone shots 1080×1920, 4 tablet shots 1440×2560).
 Data safety: `store/data-safety.md`. Privacy policy: `https://drmalek1987.github.io/quran-karim/privacy-policy.html`
 (after GitHub Pages is on, see the guide).

@@ -1,0 +1,3 @@
+// The full-screen motion check alone (ui.js 5.11 uses the same measure): QK_WEB=<web> node fsrun.js
+const { pw } = require('../report559/wordlib.js'), M = require('../../../tools/qa/fs-motion/measure.js');
+(async () => { const b = await pw.chromium.launch(), p = await M.headlessPage(b), r = (await M.measureAll(p)).res; Object.keys(r).forEach(k => console.log(k, r[k].ok, r[k].ok ? '' : JSON.stringify({ up: r[k].up, down: r[k].down, maxStep: r[k].maxStep, maxW: r[k].maxWidthStep, fsAt: r[k].fsAt }))); await b.close(); process.exit(0); })().catch(e => { console.log('ERR', e.message.slice(0, 300)); process.exit(1); });

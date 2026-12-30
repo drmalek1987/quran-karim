@@ -1,0 +1,20 @@
+// Where does a piece go when the reader leaves ayat out and says a later one with a slip? The app's own rLocal + rNoAhead + hzNoticed, text only.
+// two = two wrong words, most = two of three words are other words, next = the waited ayah all wrong and the next one right, first = two words of it, then the next ayah.
+// node place.js <app.js> [show]    for every ayah a of the sample: the test waits at a, the reader says a+g (g 0..3) right / one word wrong / one word left out.
+const path = require('path'), fs = require('fs'); let src = fs.readFileSync(path.join(__dirname, '../boundary558/appjudge.js'), 'utf8').split('for (;;) {')[0], app0 = fs.readFileSync(process.argv[2], 'utf8');
+src = src.replace("'ctcOwn']", "'ctcOwn', 'rHeard', 'rDropOpening', 'rNoAhead', 'hzNoticed'" + (app0.includes('function rGap(') ? ", 'rGap'" : '') + ']').replace('[line(/^\\s*var CTC_BACK', '[line(/^\\s*var CTC_NEAR = .*$/m), line(/^\\s*var CTC_BACK').replace('path.dirname(process.argv[2])', "'D:/Quran App/quran-karim/web'");
+globalThis.require = require; globalThis.__dirname = __dirname; (0, eval)(src.replace(/^const /gm, 'var ').replace(/^let /gm, 'var ').replace(/; let app/, '; var app'));
+const show = process.argv[3], out = {}, ex = {}; let sd = 7; const R = n => { sd = sd * 48271 % 2147483647; return sd % n; };
+function place(heard, E, p0, keys) { const hs = F.rHeard(heard), h = hs.slice(F.rDropOpening(hs, E, p0)); let r = F.rLocal(h, E, p0); if (F.rGap) r = F.rGap(h, E, p0, r, p0, false, keys); return { r0: r, r: F.rNoAhead(r, p0, false) }; }
+module.exports = { F, place };
+if (require.main === module) {
+  if (show) { const [s, a, y, act, i] = show.split(',').map((x, k) => k === 3 ? x : +x); run1(s, a, y, act, i, true); process.exit(); }
+  Q.t.forEach((S, s) => { for (let a = 0; a + 3 < S.length; a += S.length > 60 ? 9 : 3) for (let g = 0; g < 4; g++) { const n = F.rWords((s + 1) + ':' + (a + g + 1)).length; if (n < 4 || n > 14) continue; for (const act of g ? ['right', 'wrong', 'drop', 'two'] : ['right', 'wrong', 'drop', 'two', 'most', 'next', 'first']) { const t = run1(s + 1, a + 1, a + g + 1, act, 1 + R(n - 2)), k = (g ? 'later ' : 'same  ') + act; (out[k] = out[k] || {})[t] = (out[k][t] || 0) + 1; ((ex[k + t] = ex[k + t] || [])).push([s + 1, a + 1, a + g + 1, act].join()); } } });
+  for (const k of Object.keys(out).sort()) { const N = Object.values(out[k]).reduce((x, y) => x + y); console.log(k, N, Object.entries(out[k]).sort((x, y) => y[1] - x[1]).map(([t, c]) => t + ' ' + c + ' (' + (100 * c / N).toFixed(1) + '%)').join(' | ')); } }
+function other() { const S = Q.t[R(114)], v = S[R(S.length)].split(' '); return F.norm(v[R(v.length)]).split(' ')[0] || 'قال'; }
+function run1(s, a, y, act, i, talk) { const E = [], K = []; for (let q = a; q < a + 6 && q <= Q.t[s - 1].length; q++) F.rWords(s + ':' + q).forEach(w => { E.push(F.rSkelP(w)); K.push(q); });
+  let w = F.rWords(s + ':' + y).map(x => F.norm(x)).join(' ').split(' '); if (act === 'wrong') w[i] = 'زخرف'; if (act === 'drop') w.splice(i, 1); if (act === 'two') w[i] = w[i + 1] = 'زخرف'; if (act === 'most') w = w.map((x, j) => j % 3 === 1 ? x : other());
+  const nx = (y < Q.t[s - 1].length ? F.rWords(s + ':' + (y + 1)) : []).map(x => F.norm(x)).join(' ').split(' '); if (act === 'next') w = w.map(other).concat(nx); if (act === 'first') w = w.slice(0, 2).concat(nx); const { r0, r } = place(w, E, 0, K.map((q, i) => s + ":" + q + ":" + i)); if (talk) { console.log(w.join(' ')); if (r0) console.log(r0.a, r0.b, Object.keys(r0.v).map(z => K[z] + ':' + E[z] + '=' + r0.v[z]).join(' ')); }
+  if (!r0) return 'nothing'; const ok = {}; Object.keys(r0.v).forEach(z => { ok[K[z]] = ok[K[z]] || [0, 0]; ok[K[z]][r0.v[z] === 1 ? 0 : 1]++; });
+  if (y === a) return r ? (ok[a] ? 'judged there' : 'judged elsewhere') : F.hzNoticed(r0.v) ? 'said to be later' : 'nothing';
+  if (r) return 'JUDGED AS THE WAITED AYAH'; if (!F.hzNoticed(r0.v)) return 'too few words to notice'; return ok[y] && ok[y][0] ? 'noticed' : 'noticed elsewhere'; }

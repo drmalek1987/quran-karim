@@ -46,7 +46,8 @@
       o.frequency.value = 520; g.gain.value = 0.06; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.12);
       setTimeout(function () { c.close(); }, 400); } catch (e) {}
   }
-  function save(k, v) { try { localStorage.setItem("q." + k, JSON.stringify(v)); } catch (e) {} keepNote(k); }
+  var saveWas = null;   // 5.59: while a test's result is recorded, {key: its text before} (hzTestWrite), so that an objection can put it back
+  function save(k, v) { if (saveWas && !(k in saveWas)) saveWas[k] = localStorage.getItem("q." + k); try { localStorage.setItem("q." + k, JSON.stringify(v)); } catch (e) {} keepNote(k); }
 
   // ---------- النسخ التلقائي (5.57) ----------
   // Only the hifz / review, reading, khatma, marks and notes data is copied to a small native file (KeepStore.java), which is all
@@ -54,7 +55,7 @@
   // key added later (a name, the location, a consent) stays out until someone puts it here.
   // Every change raises q.keepN, and each file carries the number it was written at: at start the higher number is the newer data.
   var KEEP = {}, KEEP_MAX = 1000000, keepN = load("keepN", 0), keepT = 0, keepLT = 0, keepHa = {}, keepLiveAt = 0, keepEnd = false, keepBack = "";
-  ("hifzAyat hifzLog hifzScores hifzTest hifzFlip hzRev hzSched hzDay hzOut hzProg hzProgOld hzResume hzDaily hzPass hzWardWay hzScope hzWordMap lastTest reciteLog " +
+  ("hifzAyat hifzLog hifzScores hifzTest hifzFlip hzRev hzSched hzDay hzOut hzProg hzProgOld hzResume hzDaily hzPass hzWardWay hzScope hzWordMap hzWLog hzReps lastTest reciteLog " +
     "talqin tqPg stats statsWL goal rewards last marks notes edition lastPage khatma").split(" ").forEach(function (k) { KEEP[k] = 1; });
   ["kfgqpc", "kfold", "shamarly"].forEach(function (e) { KEEP["lastPage." + e] = KEEP["khatma." + e] = 1; });   // edKey()
   function keepReady() { try { return !!(window.AppBridge && AppBridge.keepWrite && AppBridge.keepRead); } catch (e) { return false; } }
@@ -388,6 +389,9 @@
   }
   // Hands a setting to the Android shell; nothing happens in a plain browser or an older app without that method.
   function tailMs() { return asrPace === "normal" ? 3000 : 5000; }   // the flush judge window after stop: a held (slow) piece is up to 30 s to decode
+  // the phone stopped the mic itself (the app left the screen): the last piece is still judged, as after the stop button, and it is given 5 s more,
+  // since the model is slower out of sight (measured 2.6 s for a 10 s piece on a fast phone)
+  function micAwayAt() { return Date.now() + 5000; }
   function bridgeSet(bridge, fn, v) { try { if (bridge && bridge[fn]) bridge[fn](v); } catch (e) {} }
   function applySettings() {
     root.style.setProperty("--quran-size", fontSize + "px");
@@ -1032,6 +1036,7 @@
     if (!indexSheet.hidden) { indexSheet.hidden = true; blurIn(indexSheet); return true; }
     var x = document.querySelector('#ayahBar button[data-c="x"]');
     if (x) { x.click(); return true; }
+    if (hzRepShut()) return true;
     if (/^#\/p\//.test(location.hash) && document.body.classList.contains("fs") && !pgFromHome) { fsSet(false); return true; }   // from home: straight home, not one back to leave full screen
     return navBack(true);
   };
@@ -1050,6 +1055,8 @@
   function navBack(hw) {
     var home = !location.hash || location.hash === "#/" || location.hash === "#", now = Date.now();
     if (HZPG && /^#\/(p|s)\//.test(location.hash)) { qBackN = 0; hzPgAbandon(); return true; }   // C12b: a programme piece on the page: back = «رجوع», to the station
+    if (hifz.on && hifz.test && hifz.test.ag && /^#\/(p|s)\//.test(location.hash)) { qBackN = 0; hzCloseAsk(); return true; }   // 5.59: a practice: back = to its report
+    if (htAg) { qBackN = 0; htAgEnd(); return true; }   // the same in the word test
     if (hzFrom && /^#\/(p|s|hifztest)\//.test(location.hash)) {
       hzFrom = false; qBackN = 0; location.hash = "#/hifzlog"; setTimeout(function () { window.scrollTo(0, 0); }, 0); return true;
     }
@@ -1671,9 +1678,9 @@
         var shownAy = !!hifz.shown[k], wb = shownAy ? null : hzWb(k);
         var cls = function (i) {
           var x = k + ":" + i, v = V[x];
-          if (hzLive() && recite.skp && recite.skp[x] && !(x in V)) return "rc-skipw";   // #29: skipped, violet until read
-          if (shownAy) return (recite.disp || recite.V || {})[x] === 0 ? "rc-badw" : null;
-          return v === 0 ? "rc-badw" : v === 2 ? "rc-unsw" : null;
+          if (hzLive() && !(x in V) && hzSkipOpen(x, V)) return "rc-skipw";   // #29: skipped, violet until read
+          var red = (recite.no || {})[x] ? "rc-skipw" : "rc-badw"; if (shownAy) return (recite.disp || recite.V || {})[x] === 0 ? red : null;
+          return v === 0 ? red : v === 2 ? "rc-unsw" : null;
         };
         wl.forEach(function (w, i) { var c = cls(i); if (c && (shownAy || !hzHidden(k, i, V) || c === "rc-skipw")) wordBoxes(+sa[0], +sa[1], wl, i, boxOf, c, k); });
         if (shownAy) return;
@@ -1687,7 +1694,7 @@
           else mids.forEach(function (m, i) { if (m >= x0 && m < x1) mine.push(i); });
           var bx = boxOf(b[0]); if (!bx || !mine.length) return;
           // runs of consecutive hidden words on this line
-          var runs = [], cur = null;
+          var runs = [], cur = null, went = function (run) { return hzLive() && !(hifz.test && hifz.test.all) && run.every(function (i) { return (recite.skp || {})[k + ":" + i]; }); };   // jumped over: covered, and marked
           mine.forEach(function (i) { if (hzHidden(k, i, V)) { if (cur) cur.push(i); else runs.push(cur = [i]); } else cur = null; });
           runs.forEach(function (run) {
             var R;
@@ -1699,7 +1706,7 @@
               R = [l, b[2] + 5, pos(cs[run[0]]), b[4] - 4];
             }
             if (!R) return;
-            var d = document.createElement("div"); d.className = "hifz-mask"; d.dataset.k = k;
+            var d = document.createElement("div"); d.className = "hifz-mask" + (went(run) ? " hz-went" : ""); d.dataset.k = k;
             d.style.cssText = "left:" + R[0] / 10 + "%;top:" + R[1] / 10 + "%;width:" + (R[2] - R[0]) / 10 + "%;height:" + (R[3] - R[1]) / 10 + "%";
             bx.appendChild(d);
           });
@@ -1713,8 +1720,18 @@
   function hzV() { return hzLive() ? (recite.disp || recite.V || {}) : {}; }
   function hzHidden(k, i, V) {
     var x = k + ":" + i;
-    return !hifz.shown[k] && !hifz.wsh[x] && !(x in V) && !(hzLive() && recite.skp && recite.skp[x]);
+    return !hifz.shown[k] && !hifz.wsh[x] && !(x in V) && !(hzLive() && hzSkipOpen(x, V));
   }
+  // is the skipped word x open, in violet? Only when a later word of its own ayah was said: an ayah jumped over whole stays covered (its cover has a violet edge),
+  // else the reader who goes back to it reads it from the page and it counts as remembered
+  function hzSkipOpen(x, V) {
+    var p = x.split(":"), k = p[0] + ":" + p[1], i = +p[2] + 1, n; if (!recite.skp || !recite.skp[x]) return false;
+    if (hifz.shown[k]) return true;
+    for (n = rWords(k).length; i < n; i++) if ((k + ":" + i) in V) return true;
+    return false;
+  }
+  // the alerts count every skipped word of the first reading; after «اقرأ ما تركتَه» not those of the ayat that are still being asked
+  function hzSkipTold(x, V) { return !!(recite.skp && recite.skp[x]) && (!(hifz.test && hifz.test.all) || hzSkipOpen(x, V)); }
   // W3: ayah k's measured word boxes by word (rWords numbering): per word its pieces [li, x0, y0, x1, y1], li = the ayah's
   // line rect (Q.r) nearest the piece's centre. Null (the estimate is used) when the edition has no boxes, a page's boxes
   // are not loaded yet (asked for; QWB repaints) or a word has no box.
@@ -2117,7 +2134,7 @@
     store["wb/" + ed + "/" + n] = rows;
     // bug #14: boxes that arrive late repaint the overlays drawn from the letter-count estimate (rows are stored now, so no loop)
     if (ed !== edition) return;
-    try { if (hifz.on && hifz.paint) hifz.paint(); if (rd.on) rdPaint(); } catch (e) {}
+    try { if (hifz.on && hifz.paint) hifz.paint(); if (rd.on) rdPaint(); hzRepPaint(); } catch (e) {}
   };
   function wbNeed(p, done) { var ed = EDS[edition]; if (!ed || !ed.w) return done(null); need("wb/" + edition + "/" + p, ed.w + pad(p) + ".js", done); }
   function wbRows(p) { return EDS[edition] && EDS[edition].w ? store["wb/" + edition + "/" + p] || null : null; }
@@ -2504,7 +2521,7 @@
     function hasBasmala(s, a) { return a === 1 && s !== 1 && s !== 9; }
     // step: "b" = the basmala before ayah 1, "a" = the ayah itself
     function start(s, a, step) {
-      var my = ++seq;
+      reciterOpens(); var my = ++seq;
       if (!cur || cur.s !== s || cur.a !== a) heard = 0;
       cur = { s: s, a: a, step: step || (hasBasmala(s, a) ? "b" : "a") };
       playing = true; show(); paint(true);
@@ -2544,7 +2561,7 @@
     });
     function toggle() {
       if (!cur) return;
-      if (playing) { audio.pause(); playing = false; } else { playing = true; audio.play().catch(function () { start(cur.s, cur.a); }); }
+      if (playing) { audio.pause(); playing = false; } else { reciterOpens(); playing = true; audio.play().catch(function () { start(cur.s, cur.a); }); }
       show();
     }
     function stop() { seq++; audio.pause(); cur = null; playing = false; range = null; ratesOpen = false; show(); paint(); }
@@ -2707,8 +2724,8 @@
   var hifz = { on: false, shown: {}, wsh: {}, items: [], paint: null, next: null };   // Sprint 2 #11/#42: wsh = words revealed by a tap / «فكّرني» ("s:a:w" -> 1)
   var HZPG = null, hzPgRet = null, hzPgAuto = false;   // C12b: HZPG = the programme piece open on the mushaf page; hzPgRet = what the station restores when the page hands back; hzPgAuto = reopen it by itself (the home card)
   window.hifzToggle = function () { hifzToggle(); };
-  function hifzToggle() { hifz.on = !hifz.on; hzFsPend = hifz.on; if (!hifz.on) hzFs = false; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; recite.V = {}; recite.held = {}; recite.pend = null; recite.disp = null; recite.ptr = null; recite.ok = recite.words = 0; recite.wrong = []; if (!hifz.on) { hifz.test = null; reciteStop(); } var y = window.scrollY; route(); hifzBar(); window.scrollTo(0, y); }
-  function hifzMount(items, paint) { hifz.items = items; hifz.shown = {}; hifz.fk = null;
+  function hifzToggle() { hzRepEnd(); hifz.on = !hifz.on; hzFsPend = hifz.on; if (!hifz.on) hzFs = false; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.no = {}; recite.skC = {}; recite.alerted = {}; recite.V = {}; recite.held = {}; recite.pend = null; recite.disp = null; recite.ptr = null; recite.ok = recite.words = 0; recite.wrong = []; if (!hifz.on) { hifz.test = null; reciteStop(); } var y = window.scrollY; route(); hifzBar(); window.scrollTo(0, y); }
+  function hifzMount(items, paint) { hifz.v0 = Object.assign({}, recite.V); hifz.sk0 = Object.assign({}, recite.skp); hifz.items = items; hifz.shown = {}; hifz.fk = null;
     // a test that starts at a chosen ayah (map › «ابدأ من الآية», 5.11 G6): the ayat before it stay open as context
     // (and in a random test, 5.14, the ayat before the place being tested)
     var T0 = hifz.test; if (T0 && (T0.a > 1 || T0.pn > 1 || T0.end)) items.forEach(function (k) { var p = k.split(":"); if (+p[0] < T0.s || (+p[0] === T0.s && +p[1] < T0.a)) hifz.shown[k] = true; });
@@ -2718,7 +2735,7 @@
     if (T0 && T0.res) { items.forEach(function (k) { if (T0.seen[k]) hifz.shown[k] = true; }); if (hzBackOn()) setTimeout(hzBackView, 60); }
     // a new page while reciting: ayat already recited (one split over the page end) stay open, and the words heard so
     // far in this utterance belong to the last page, so the matcher skips them
-    if (recite.on) { items.forEach(function (k) { if ((k + ":" + (rWords(k).length - 1)) in (recite.V || {})) hifz.shown[k] = true; }); if (!recite.cmt) recite.skip = recite.heard || 0; recite.cmt = false; recite.base = null; } hifz.paint = paint; hifz.next = null; hifz.ending = null; paint(); hifzBar();
+    if (recite.on) { items.forEach(function (k) { if ((k + ":" + (rWords(k).length - 1)) in (recite.V || {})) hifz.shown[k] = true; }); recPageDrawn(items); recite.base = null; } hifz.paint = paint; hifz.next = null; hifz.ending = null; paint(); hifzBar();
     if (hzAutoMic) { hzAutoMic = false; setTimeout(function () { if (hifz.on && hifz.test && !recite.on) reciteToggle(); }, 0); } }
   function hifzFlip(k) {
     if (hifz.test && hifz.test.hz) return;   // C12b: a programme piece on the page opens a word only through «ذكِّرني»
@@ -2730,8 +2747,9 @@
   }
   // The hifz test on the pages of the chosen edition: whole ayat are hidden, and the score is the share remembered.
   function hifzTestPages(s, a, rep) {
+    hzRepEnd();
     hzResumeClear(); hzFsPend = true;   // Sprint 2 #1/#35 a new test replaces the old resume; #26 fullscreen
-    hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: s, a: a, seen: {}, miss: {} };
+    hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.no = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: s, a: a, seen: {}, miss: {} };
     recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.pend = null; recite.disp = null; recite.ptr = null;
     var h = mode === "pages" ? "#/p/" + pageOf(s, a) : "#/s/" + s + "/" + a;
     if (location.hash === h) setTimeout(route, 0); else if (rep) location.replace(h); else location.hash = h;   // 5.26: the vertical reader already rewrote ?r= away: the same hash must still re-render, after the caller set hifz.test.end (async like a hashchange)
@@ -2740,35 +2758,8 @@
   function reciteHistory() {
     var log = load("reciteLog", []); if (!log.length) return "";
     var w = 0, b = 0; log.forEach(function (x) { w += x.w; b += x.bad; });
-    return '<div class="rc-hist"><b>إحصائية التسميع بالصوت</b><p class="hint">' + ar(log.length) + " مرة · " + ar(w) + " كلمة · الدقة " + ar(Math.round((w - b) / w * 100)) + "٪</p>" +
-      log.slice(0, 5).map(function (x) { return "<div><span>" + Q.s[x.s - 1][0] + "</span><small>" + x.d.split("-").reverse().map(function (n) { return ar(+n); }).join("/") + " · " + ar(x.ay) + " آية · " + ar(x.bad) + " خطأ</small></div>"; }).join("") + "</div>";
-  }
-  // Words of a recitation ("s:a:w" keys) for its result: [["s:a", the words]] in reading order; neighbouring ayat taken whole are one row
-  // [first, null, last]
-  function hzWordRows(keys) {
-    var by = {}, out = [];
-    keys.forEach(function (x) { var i = x.lastIndexOf(":"), k = x.slice(0, i); (by[k] = by[k] || []).push(+x.slice(i + 1)); });
-    Object.keys(by).sort(akCmp).forEach(function (k) {
-      var w = rWords(k), q = k.split(":"), l = out[out.length - 1], e = l && !l[1] && l[2].split(":");
-      if (by[k].length < w.length) out.push([k, by[k].sort(function (a, b) { return a - b; }).map(function (i) { return w[i]; })]);
-      else if (e && e[0] === q[0] && +e[1] + 1 === +q[1]) l[2] = k; else out.push([k, null, k]);
-    });
-    return out;
-  }
-  function hzWordList(keys, cls, title, whole) {
-    var num = hzEn() ? String : ar;   // "2–3" is not a number the page translator knows
-    return '<p class="hint">' + title + '</p><div class="rc-wrong ' + cls + '">' + hzWordRows(keys).map(function (r) {
-      var a = r[0].split(":"), z = r[2] && r[2] !== r[0] ? "–" + num(+r[2].split(":")[1]) : "";
-      return "<div><small><span>" + Q.s[a[0] - 1][0] + "</span> " + num(+a[1]) + z + "</small>" + (r[1] ? '<span class="ay-q">' + r[1].join(" · ") + "</span>" : '<span class="rc-whole">' + whole + "</span>") + "</div>";
-    }).join("") + "</div>";
-  }
-  // the words skipped (sk) and the words the app reminded the reader of (rm), each in its own list; bad = the number of wrong words
-  function hzLeftHtml(sk, rm, bad) {
-    var h = "", en = hzEn(), no = bad ? "" : en ? "No wrong words. " : "لا توجد كلمة خاطئة. ", n = sk.length;
-    if (n) { h = hzWordList(sk, "rc-left", no + (en ? "You skipped " + n + (n === 1 ? " word:" : " words:") : "تركتَ " + arCount(n, ["كلمة واحدة", "كلمتين", "كلمات", "كلمة"]) + ":"), "تُركت كاملة"); no = ""; }
-    n = rm.length;
-    if (n) h += hzWordList(rm, "rc-rem", no + (en ? "You were reminded of " + n + (n === 1 ? " word:" : " words:") : "ما ذُكِّرتَ به: " + arCount(n, ["كلمة واحدة", "كلمتان", "كلمات", "كلمة"])), "كاملة");
-    return h;
+    return '<div class="rc-hist"><b>إحصائية التسميع بالصوت</b><p class="hint">' + ar(log.length) + " مرة · " + ar(w) + " كلمة · الدقة " + (w ? ar(hzWordPct(w - b, w)) + "٪" : "—") + "</p>" +
+      log.slice(0, 5).map(function (x) { return "<div><span>" + Q.s[x.s - 1][0] + "</span><small>" + x.d.split("-").reverse().map(function (n) { return ar(+n); }).join("/") + " · " + ar(x.ay) + " آية · " + (x.sc == null ? ar(x.bad) + " خطأ" : ar(x.sc) + "٪") + "</small></div>"; }).join("") + (load("hzReps", []).length ? '<a class="rc-all" href="#/reports">كل تقارير التسميع</a>' : "") + "</div>";
   }
   // Which words of a mushaf test were opened by «ذكِّرني» or a tap: T.rm {"s:a": 1 = the whole ayah | [word indexes]}. T.fg holds only their number,
   // and hifz.wsh loses a word that was read after it once the session is resumed. Only the result screen reads it
@@ -2780,22 +2771,6 @@
     var o = [], m = T.rm || {};
     Object.keys(m).forEach(function (k) { (m[k] === 1 ? rWords(k).map(function (w, i) { return i; }) : m[k]).forEach(function (i) { o.push(k + ":" + i); }); });
     return o;
-  }
-  // how many of the seen ayat were read, at least in part: not the ones skipped whole or only opened
-  function hzReadN(T, sk, rm) {
-    var V = recite.V || {}, no = {};
-    sk.concat(rm).forEach(function (x) { if (!(x in V)) no[x] = 1; });
-    return Object.keys(T.seen).filter(function (k) { return !rWords(k).every(function (w, i) { return no[k + ":" + i]; }); }).length;
-  }
-  function reciteSummary(r) {
-    var g = {}; r.wrong.forEach(function (x) { (g[x[0]] = g[x[0]] || []).push(x[1]); });
-    var left = hzLeftHtml(r.skp || [], r.rem || [], r.bad);
-    var d = el('<div class="dlg-back"><div class="dlg rc-dlg"><b>نتيجة التسميع</b><div class="rc-stats"><span><b>' + ar(r.ay) + "</b>آية</span><span><b>" + ar(r.w - r.bad) + "</b>كلمة صح</span><span><b>" + ar(r.bad) + "</b>كلمة خاطئة</span></div>" +
-      (r.bad || left ? '<div class="rc-lists">' + (r.bad ? '<p class="hint">الكلمات التي قيلت خطأً أو نُسيت:</p><div class="rc-wrong">' + Object.keys(g).map(function (k) { var sa = k.split(":"); return "<div><small>" + Q.s[sa[0] - 1][0] + " " + ar(+sa[1]) + '</small><span class="ay-q">' + g[k].join(" · ") + "</span></div>"; }).join("") + "</div>" : "") + left + "</div>"
-        : '<p class="hint">ما شاء الله، لا توجد أي كلمة خاطئة.</p>') +
-      (r.kept ? '<p class="hint hz-kept">' + r.kept + "</p>" : "") +
-      '<p class="hint">قد يخطئ التعرّف على الكلام في التلاوة المجوّدة، فإن كانت كلمة معلّمة وأنت متأكد منها فلا تقلق.</p><div class="dlg-btns"><button class="dlg-ok">تم</button></div></div></div>').firstChild;
-    document.body.appendChild(d); d.querySelector(".dlg-ok").onclick = function () { d.remove(); }; d.onclick = function (e) { if (e.target === d) d.remove(); };
   }
   // Every ayah recited (or revealed in a test) goes on the hifz map by itself: q.hifzAyat {"s:a": {d: day, ok: 1|0}}.
   // one q.hifzAyat entry: b = the wrong words of this test (kept only on a wrong ayah whose count is known)
@@ -2826,6 +2801,44 @@
     });
     return out;
   }
+  // 5.59: the one percent every screen shows and every log keeps: ok of all, rounded; never 100 while a word is missed; null when nothing was tested
+  function hzWordPct(ok, all) { return !all ? null : ok < all ? Math.min(99, Math.round(ok * 100 / all)) : 100; }
+  function hzUnsTxt(n) { return hzEn() ? "not sure of " + n + (n === 1 ? " word" : " words") : n === 1 ? "كلمة واحدة لم يتأكد منها" : "لم يتأكد من " + arCount(n, ["", "كلمتين", "كلمات", "كلمة"]); }
+  // 5.59: more words not sure of than judged: a percent of the few judged ones would be read as the result of the whole, so there is no result
+  // (no percent, no praise, no log), the same in the reports, the word test and the simple talqin. heard: the rest was not heard at all.
+  // What is RECORDED is decided for each ayah by itself, by the same half: the ledger holds what it would hold had the reader recited the clear ayat only.
+  // ob = words the reader objected to: they leave the score but were heard, so an objection takes no result and no ayah away
+  // (but an ayah with no other sure word: nothing is left to record)
+  function hzFew(n, uns, ob) { return n > 0 && uns - (ob || 0) > n + (ob || 0); }
+  function hzClear(tw, uns, ob) { return tw > 0 && !hzFew(tw, uns, ob); }
+  // how much was recorded (ok ayat of all): "" when all of it, or for one ayah (the line above it says enough)
+  function hzRecTxt(ok, all) {
+    if (ok >= all || all < 2) return "";
+    if (hzEn()) return ok ? "Recorded: " + ok + (ok === 1 ? " clear ayah" : " clear ayat") + ". Left to recite again: " + (all - ok) + "." : "No ayah was clear enough to be recorded; recite them again.";
+    return ok ? "سُجّلت " + arCount(ok, ["آية واحدة واضحة", "آيتان واضحتان", "آيات واضحة", "آية واضحة"]) + "، وبقيت " + arCount(all - ok, ["آية واحدة", "آيتان", "آيات", "آية"]) + " للإعادة." : "لم تتضح أي آية بما يكفي لتسجيلها، فأعِدها.";
+  }
+  function hzFewTxt(n, all, heard) {
+    if (hzEn()) return (heard ? "Heard " : "Sure of ") + n + " of " + all + " words: not enough for a result.";
+    return (heard ? "سُمعت " : "لم يتأكد التطبيق إلا من ") + arCount(n, ["كلمة واحدة", heard ? "كلمتان" : "كلمتين", "كلمات", "كلمة"]) + " من " + ar(all) + "، ولا تكفي لحساب نتيجة.";
+  }
+  // 5.59: every word of the seen ayat of a mushaf test in ONE class, so no word is counted twice: r reminded, x said wrong, l not heard (skipped),
+  // u not sure; the rest are right. {"s:a": {x: [word indexes], l, r, u, n: its words, bad: x + l + r, tw: the words that count = n - u,
+  // ob: how many of u the reader objected to (hzRepObject, htClasses)}}
+  function hzClasses(t) {
+    var V = recite.V || {}, sk = recite.skp || {}, rm = {}, old = hzBadWords(t), out = {};
+    hzRemKeys(t).forEach(function (x) { rm[x] = 1; });
+    Object.keys(t.seen).sort(akCmp).forEach(function (k) {
+      var e = out[k] = { x: [], l: [], r: [], u: [], n: 0 }, first = rWords(k).findIndex(function (w, i) { return (k + ":" + i) in V; });   // -1: none judged
+      rWords(k).forEach(function (w, i) {
+        var x = k + ":" + i, c = rm[x] ? "r" : V[x] === 0 ? (recite.no || {})[x] ? "l" : "x" : sk[x] ? "l" : V[x] === 2 || !(x in V) && i < first ? "u" : "";
+        e.n++; if (c) e[c].push(i);
+      });
+      e.bad = e.x.length + e.l.length + e.r.length;
+      if (!e.bad && t.miss[k]) e.bad = Math.min(old[k], e.n - e.u.length);   // a session cut before 5.57 kept only the count, not which words
+      e.tw = e.n - e.u.length;
+    });
+    return out;
+  }
   // Sprint 2 #29: the words of this page (keys, in reading order) that are unjudged but before the furthest judged one are the skipped
   // ones (recite.skp), kept per word until they are judged; the first time a short legend says what the violet words are
   // only the ayat the test covers (its start to its end: a range / place test leaves the others open as context) are looked at
@@ -2836,17 +2849,23 @@
   // 5.36 #28: a run of 5+ consecutive error words (judged wrong or skipped), at least one of them judged wrong, in reading order up to the
   // furthest judged word: one errAlert per run (remembered by the run's first word in recite.alerted). Skips alone are skipAlert's.
   function hzErrRun(disp, keys) {
-    var ks = hzScope(keys), sk = recite.skp || {}, al = recite.alerted = recite.alerted || {}, l = -1, i, run = 0, bad = 0, first = null, fired = false;
+    var ks = hzScope(keys), al = recite.alerted = recite.alerted || {}, l = -1, i, run = 0, bad = 0, first = null, fired = false;
     for (i = 0; i < ks.length; i++) if (ks[i] in disp) l = i;
     for (i = 0; i <= l; i++) {
       var x = ks[i];
-      if (disp[x] === 0 || sk[x]) {
+      if (disp[x] === 0 || hzSkipTold(x, disp)) {
         if (!run++) { first = x; bad = 0; }
         if (disp[x] === 0) bad++;
         if (run >= 5 && bad && !al[first]) { al[first] = 1; fired = true; }
       } else run = 0;
     }
     return fired;
+  }
+  // 5.59: in a review, whole ayat at the top of the page before the first one said, and the reader was already reciting before this page: they were left on the
+  // way, as in the middle of a page (they were not in the count). Returns how many words they hold
+  function hzReadBefore(keys, f) {
+    var T = hifz.test, ay = function (x) { return x.slice(0, x.lastIndexOf(":")); }, g = function (x) { var p = x.split(":"); return gIdx(+p[0], +p[1]); }; if (!T || !T.rw || T.hz || f <= 0 || ay(keys[0]) === ay(keys[f])) return 0;
+    var lo = gIdx(T.s, T.a || 1), hi = g(keys[0]); return Object.keys(recite.V).some(function (x) { var n = g(x); return n >= lo && n < hi; }) ? keys.findIndex(function (x) { return ay(x) === ay(keys[f]); }) : 0;
   }
   // returns the number of words newly skipped since the last final step (0 on a partial: it judges only right words, so wrong words look skipped)
   function hzSkips(disp, keys, fin) {
@@ -2855,7 +2874,9 @@
     for (i = 0; i < keys.length; i++) if (keys[i] in disp) { if (f < 0) f = i; l = i; }
     var was = {}; keys.forEach(function (x) { if (sk[x]) was[x] = 1; delete sk[x]; });
     var fresh = 0, wc = recite.skC = recite.skC || {};   // 5.36 #29: words newly skipped since the last final step (wc = the skipped words as of then)
-    for (i = f + 1; f >= 0 && i < l; i++) if (!(keys[i] in disp) && !hifz.wsh[keys[i]]) { sk[keys[i]] = 1; add++; if (!wc[keys[i]]) fresh++; }
+    var top = hzReadBefore(keys, f);
+    for (i = top ? 0 : f + 1; f >= 0 && i < l; i++) if ((i > f || i < top) && !(keys[i] in disp) && !hifz.wsh[keys[i]]) { sk[keys[i]] = 1; if (hzSkipTold(keys[i], disp)) { add++; if (!wc[keys[i]]) fresh++; } }
+    keys.forEach(function (x) { if ((hifz.sk0 || {})[x] && !(x in disp) && !hifz.wsh[x]) sk[x] = 1; });   // left on an earlier page: still left, no new alert
     if (fin) keys.forEach(function (x) { if (sk[x]) wc[x] = 1; else delete wc[x]; });
     if (add && !load("skipTip", false)) { save("skipTip", true); toast("الكلمات التي تخطّيتها معلّمة بلون بنفسجي، ارجع واقرأها"); }
     return fin ? fresh : 0;
@@ -2907,37 +2928,849 @@
       if (Date.now() < t.waitTo) { setTimeout(function () { if (hifz.on && hifz.test === t) hifzTestDone(); }, 100); return; }
     }
     hzFlush(t);
+    if (t.ag) return hzAgainDone(t);
     var seen = Object.keys(t.seen).length;
-    if (!seen) return toast("اكشف آية واحدة على الأقل أولًا");
+    if (!seen && !(now && t.lt && Object.keys(t.lt).length)) return toast("اكشف آية واحدة على الأقل أولًا");   // heard, and none of it counted: the report says why
+    var res = t.early ? hzResumeGet() : null;   // «أكمل من الآية …» in the report takes the same test up again from here
     hzResumeClear();   // Sprint 2 #1/#35: the session is over, nothing to resume
-    var r = hzSaveTest(t), rem = hzRemKeys(t), skp = Object.keys(recite.skp || {}).filter(function (x) { return rem.indexOf(x) < 0; }), read = hzReadN(t, skp, rem);   // before hifzToggle clears them
-    hifzToggle();
-    if (r.rw) reciteSummary({ ay: read, w: r.rw, bad: r.wrongW.length, wrong: r.wrongW, skp: skp, rem: rem, kept: hzKeptLine() });
-    else cheer(ar(r.score) + "٪: تذكّرت " + ar(r.words - r.wrong) + " من " + ar(r.words) + " كلمة");
-    if (!r.rw && hzKeptLine()) toast(hzKeptLine());
+    var p = hzTestPack(t);   // before hifzToggle clears the words
+    hzCarryOb(p); hifzToggle(); hzRepOpen(p, t.early, res);
   }
-  // writes the result of the mushaf test t (its seen / missed ayat, recite.words / wrong) once: the marks, the dates, the logs and the last test
-  function hzSaveTest(t) {
-    var seen = Object.keys(t.seen).length;
-    // the score is by words: (words of the seen ayat - wrong words) / words, for the session and for each surah
-    var bad = hzBadWords(t), ts = {}, words = 0, wrong = 0;
-    Object.keys(t.seen).forEach(function (k) {
-      var x = k.split(":")[0], e = ts[x] = ts[x] || { n: 0, w: 0, bad: 0 }, w = rWords(k).length, b = t.miss[k] ? bad[k] : 0;
-      e.n++; e.w += w; e.bad += b; words += w; wrong += b;
+  // The result of a mushaf test in three steps (5.59): hzTestPack = the classes of its words with what the recorder needs, hzTestSum = the numbers
+  // (nothing is saved), hzTestWrite = the marks, the dates, the logs and the last test, once
+  function hzSaveTest(t) { return hzTestWrite(hzTestPack(t)); }
+  function hzTestPack(t) {
+    return { C: hzClasses(t), s: t.s, rev: !!t.end, rvw: hzFrom, rw: recite.words, aok: recite.ok, abad: recite.wrong.length, hf: hzHalf(t), d: todayStr(), jump: t.rw ? 1 : 0, snd: t.snd, pl: hzChosen(t), lt: t.lt || {}, ob: t.ob, fx: t.fx };
+  }
+  // everything the reader chose for this test, as places [[first, last] ayah index]; null when no end was chosen (then the report is about what was recited)
+  function hzChosen(t) { return t.pl || (t.end && !(t.pt > 1) ? [[gIdx(t.s, t.a || 1), gIdx.apply(null, t.end.split(":").map(Number))]] : hzLateTo(t.lt, gIdx(t.s, t.a || 1))); }
+  // no end was chosen: from the first ayah to the last one heard, so an ayah that was heard and not counted is not passed over in silence
+  function hzLateTo(lt, i0) { var L = Object.keys(lt || {}).map(function (k) { return gIdx.apply(null, k.split(":").map(Number)); }).filter(function (i) { return i >= i0; }); return L.length ? [[i0, Math.max.apply(null, L)]] : null; }
+  // ayat begun and not finished when the test was ended
+  function hzHalf(t) { var o = {}; Object.keys(recite.V || {}).forEach(function (x) { var k = x.slice(0, x.lastIndexOf(":")); if (!t.seen[k] && hzInTest(k)) o[k] = 1; }); return o; }
+  // the score is by words: (words of the seen ayat - missed words) / words, for the session and for each surah. 5.59: a word the app is not sure
+  // of is in neither side, and an ayah with more of them than of the others is not recorded at all: nobody knows how it was read (hzClear).
+  // score null: no result (hzFew). mk, ts, rw0 / rb0 (words, wrong) are of the recorded ayat only; left = the ayat not recorded
+  function hzTestSum(p) {
+    var C = p.C, o = { sk: Object.keys(C), ts: {}, words: 0, wrong: 0, uns: 0, all: 0, ob: 0, rw0: 0, rb0: 0, left: 0, mk: {}, bad: {}, tw: {}, wrongW: [], rw: p.rw, cls: C };
+    o.sk.forEach(function (k) {
+      var c = C[k], x = k.split(":")[0], e, ws = c.x.length ? rWords(k) : null; o.uns += c.u.length + (c.q || []).length; o.all += c.n; o.ob += c.ob || 0;
+      c.x.forEach(function (i) { o.wrongW.push([k, ws[i]]); });
+      o.words += c.tw; o.wrong += c.bad; if (c.bad) o.bad[k] = c.bad;
+      if (!hzClear(c.tw, c.u.length + (c.q || []).length, c.ob)) { if (c.n) o.left++; return; }
+      e = o.ts[x] = o.ts[x] || { n: 0, w: 0, bad: 0 };
+      o.mk[k] = !c.bad; if (c.u.length) o.tw[k] = c.tw;
+      e.n++; e.w += c.tw; e.bad += c.bad; o.rw0 += c.tw; o.rb0 += c.bad;
     });
-    var score = words ? Math.round((words - wrong) / words * 100) : 0, s = t.s, rw = recite.words, rb = recite.wrong.slice();
-    var mk = {}; Object.keys(t.seen).forEach(function (k) { mk[k] = !t.miss[k]; });
-    if (rw) { asrStat("ok", recite.ok); asrStat("bad", rw - recite.ok); }
-    if (rw) { var log = load("reciteLog", []); log.unshift({ d: todayStr(), s: s, ay: seen, w: rw, bad: rb.length, wrong: rb.slice(0, 40) }); save("reciteLog", log.slice(0, 60)); }
-    // the surahs tested get today as their review date (the surah joins hzRev / hifzLog at 80%, in hzRecord)
-    // Sprint 2 #47/#49: ONE call per finished session (ayat marks + rv + surah-level review/memo)
-    var res = load("hifzScores", {}), sps = {};
-    Object.keys(ts).forEach(function (x) { var e = ts[x], sp = sps[x] = e.w ? Math.round((e.w - e.bad) / e.w * 100) : 0; res[x] = { d: todayStr(), score: sp }; });
-    hzRecord(mk, score, { bad: bad, rev: !!t.end, rvw: hzFrom, memo: function (x) { return ts[x].n >= Q.s[+x - 1][3]; }, sp: sps });
-    save("hifzScores", res); syncAlarms();
-    var sk = Object.keys(t.seen).sort(akCmp);
-    lastTestSave({ k: "m", r: [sk[0], sk[sk.length - 1]], sc: score, ay: seen, miss: Object.keys(t.miss).sort(akCmp), w: rw, bad: rb.length });
-    return { score: score, words: words, wrong: wrong, rw: rw, wrongW: rb };
+    o.score = hzFew(o.words, o.uns, o.ob) ? null : hzWordPct(o.words - o.wrong, o.words);
+    return o;
+  }
+  function hzTestWrite(p) {
+    var o = hzTestSum(p), sk = o.sk, ts = o.ts, score = o.score, rg = [sk[0], sk[sk.length - 1]];
+    if (p.rw) { asrStat("ok", p.aok); asrStat("bad", p.abad); }
+    hzKept = null;
+    if (Object.keys(o.mk).length) {
+      // sc / u / r (5.59): the score, the words not sure of and the range; older entries have none of them. bad = every missed word
+      if (p.rw && score !== null) { var log = load("reciteLog", []); log.unshift({ d: p.d, s: p.s, ay: sk.length, w: o.words, bad: o.wrong, sc: score, u: o.uns, r: rg, wrong: o.wrongW.slice(0, 40) }); save("reciteLog", log.slice(0, 60)); }
+      // the surahs tested get today as their review date (the surah joins hzRev / hifzLog at 80%, in hzRecord)
+      // Sprint 2 #47/#49: ONE call per finished session (ayat marks + rv + surah-level review/memo)
+      var res = load("hifzScores", {}), sps = {};
+      Object.keys(ts).forEach(function (x) { var e = ts[x], sp = sps[x] = hzWordPct(e.w - e.bad, e.w); res[x] = { d: p.d, score: sp }; });
+      hzRecord(o.mk, hzWordPct(o.rw0 - o.rb0, o.rw0), { bad: o.bad, tw: o.tw, rev: p.rev, rvw: p.rvw, memo: function (x) { return ts[x].n >= Q.s[+x - 1][3]; }, sp: sps });
+      save("hifzScores", res);
+      if (score !== null) lastTestSave({ k: "m", r: rg, sc: score, ay: sk.length, miss: Object.keys(o.bad), w: p.rw, bad: o.wrongW.length });
+    }
+    // an ayah whose only sure words were objected to is not recorded; the red mark it got while it was recited goes too
+    sk.forEach(function (k) { var c = o.cls[k], h = c.ob && !c.tw && load("hifzAyat", {})[k]; if (h && h.ok === 0) hifzMark(k, true); });
+    syncAlarms();
+    return o;
+  }
+  // ---------- 5.59: the report over the page after a recitation ----------
+  // HZREP = the open report: p = the pack (hzTestPack), sum, was / now = the stored text of every key its recording wrote, before and after,
+  // ob {word: its class before the objection}, open = the summary card, sel / n = the kind being walked through and the place in it.
+  // The result is recorded at once (so the reminder, the widget and the ward are right even if the app is closed now); an objection puts
+  // the keys back and records the corrected result, once. It stays until the reader leaves the reading screens or a new session starts.
+  var HZREP = null, HZKIND = { x: ["✗", "خطأ", "wrong"], l: ["⋯", "لم تُسمع", "not heard"], r: [ic("eye"), "بتذكير", "reminded"], u: ["؟", "لم يتأكد", "not sure"], q: ["○", "لم تُسمع", "not heard"], f: ["✓", "صُحِّحت", "corrected"] };   // q: talqin only (hzTqPack); f: missed, then right in a repeat (R.p.fx)
+  // early (5.59): the reader ended the test before its end. res = its resume point then («أكمل»). The card opens at once
+  function hzRepOpen(p, early, res) {
+    HZREP = { p: p, early: early, res: res || null, ob: p.ob || {}, open: true, sel: "", n: 0, t: Date.now(), snd: hzRepSnd(p.snd) };
+    hzRepWrite(); hzRepMount();
+  }
+  // objections made before the test was taken up again: those words are «not sure» again
+  function hzCarryOb(p) {
+    Object.keys(p.ob || {}).forEach(function (x) {
+      var i = x.lastIndexOf(":"), c = p.C[x.slice(0, i)], w = +x.slice(i + 1), f = c && c[p.ob[x]], j = f ? f.indexOf(w) : -1; if (j < 0) { delete p.ob[x]; return; }
+      f.splice(j, 1); c.u.push(w); c.u.sort(function (a, b) { return a - b; }); c.bad--; c.tw--; c.ob = (c.ob || 0) + 1; if (p.ob[x] === "x" && p.rw) p.abad--;
+    });
+  }
+  // the report of a word test or a talqin on its own screen; a kept one (R.old) opens on the mushaf like the others
+  function hzRepOwn(R) { return !R.old && (R.p.k === "w" || R.p.k === "t"); }
+  // the levels of the last session come a moment after the report has opened
+  function hzRepSnd(b) { if (b) b.on = function () { if (HZREP && HZREP.snd === b && HZREP.open) hzRepDraw(); }; return b || null; }
+  function hzRepMount() {
+    fsSet(false);
+    var d = document.createElement("section"), top = document.querySelector(".bar"); d.id = "rp"; d.className = "rp"; d.setAttribute("aria-label", hzEn() ? "Recitation report" : "تقرير التسميع");
+    document.body.appendChild(d); HZREP.t0 = Date.now(); hzRepDraw(); hzRepPaint();
+    // the bar grows when full screen ends (the status bar's room comes a moment later): the report stays right under it
+    if (top && window.ResizeObserver) (HZREP.obs = new ResizeObserver(function () { if (document.body.contains(d)) hzRepTop(d); })).observe(top, { box: "border-box" });   // border-box: the room is its padding
+  }
+  function hzRepTop(d) {
+    var top = document.querySelector(".bar"); d.style.top = (top ? top.offsetHeight : 48) + "px";
+    document.body.style.setProperty("--rpt", (top ? top.offsetHeight : 48) + d.offsetHeight + "px"); document.body.style.setProperty("--rph", d.offsetHeight + "px"); top = document.getElementById("tabbar"); document.body.style.setProperty("--rptb", (top ? top.offsetHeight : 0) + "px");
+  }
+  function hzRepEnd() {
+    htAg = null;
+    if (!HZREP) return;
+    if (HZREP.obs) HZREP.obs.disconnect();
+    HZREP = null; var d = document.getElementById("rp"); if (d) d.remove();
+    document.body.classList.remove("has-rp", "rp-open", "rp-walk"); hzRepWipe();
+  }
+  function hzRepWrite() {
+    var R = HZREP, d0 = hzAsOf; if (R.p.k === "w") { htRepSet(htWriteAgain()); return hzRepKeep(R); }
+    saveWas = {};
+    if (R.p.d !== todayStr()) hzAsOf = R.p.d;   // an objection after midnight: the day of the recitation stays
+    try { R.sum = (R.p.k === "t" ? tqWrite : hzTestWrite)(R.p); } finally { R.was = saveWas; saveWas = null; hzAsOf = d0; }
+    hzRepLines(R); R.now = {};
+    Object.keys(R.was).forEach(function (k) { R.now[k] = localStorage.getItem("q." + k); });
+    hzRepKeep(R);
+  }
+  function hzRepLines(R) { R.kept = hzKeptLine(); R.prev = hzRepPrev(R); R.next = hzRepNext(R); }
+  // the keys back as they were before the result; false when one of them has changed since (a new day's ward): then nothing is touched
+  function hzRepBack() {
+    if (HZREP.p.k === "w") return htBack();
+    var R = HZREP, ks = Object.keys(R.was).filter(function (k) { return k !== "asrStats"; }), d0 = hzAsOf;
+    if (ks.some(function (k) { return localStorage.getItem("q." + k) !== R.now[k]; })) return false;
+    ks.forEach(function (k) { try { if (R.was[k] === null) localStorage.removeItem("q." + k); else localStorage.setItem("q." + k, R.was[k]); } catch (e) {} keepNote(k); });
+    keepAyat(Object.keys(R.sum.mk), load("hifzAyat", {}));
+    // the voice counters go on with every word heard (a late last piece, a practice), so only this result's own share is taken off them
+    if (R.p.rw) { hzAsOf = R.p.d; try { asrStat("ok", -R.p.aok); asrStat("bad", -R.p.abad); } finally { hzAsOf = d0; } }
+    return true;
+  }
+  // the words of a kind, in reading order: ["s:a:word"]
+  function hzRepWords(c) {
+    var C = HZREP.p.C, fx = HZREP.p.fx || {}, o = [], all = function (c) { var o = []; Object.keys(C).sort(akCmp).forEach(function (k) { (C[k][c] || []).forEach(function (i) { o.push(k + ":" + i); }); }); return o; };
+    if (c === "f") return all("x").concat(all("l"), all("r")).filter(function (x) { return fx[x]; }).sort(function (a, b) { return akCmp(a, b) || a.split(":")[2] - b.split(":")[2]; });
+    o = all(c); return c === "u" || c === "q" ? o : o.filter(function (x) { return !fx[x]; });   // corrected in a repeat: its own kind
+  }
+  function hzRepKinds() { return Object.keys(HZKIND).filter(function (c) { return hzRepWords(c).length; }); }
+  // one objection for every 50 words, never under 2
+  function hzRepLeft() { return Math.max(2, Math.ceil(HZREP.sum.all * 0.02)) - Object.keys(HZREP.ob).length; }
+  // «قرأت بشكل صحيح» on word x: it becomes «not sure» (out of the score); a second press takes the objection back
+  function hzRepObject(x) {
+    var R = HZREP, i = x.lastIndexOf(":"), k = x.slice(0, i), w = +x.slice(i + 1), c = R.p.C[k], was = R.ob[x], from = was ? "u" : c.x.indexOf(w) >= 0 ? "x" : "l", to = was || "u";
+    if (R.old || R.lock || (!was && (hzRepLeft() < 1 || c[from].indexOf(w) < 0))) return;
+    if (R.p.k === "w" && !htChainOf(k)) return;
+    if (!hzRepBack()) return toast("بدأ يوم جديد وحُفظت النتيجة، فلا يمكن تعديلها.");
+    if (R.p.k === "w") htObject(k, w, !was);
+    else {
+      c[from].splice(c[from].indexOf(w), 1); c[to].push(w); c[to].sort(function (a, b) { return a - b; });
+      var d = was ? 1 : -1; c.bad += d; c.tw += d; if ((was || from) === "x" && R.p.rw) R.p.abad += d;
+      if (was) delete R.ob[x]; else R.ob[x] = from;
+      c.ob = (c.ob || 0) - d;
+    }
+    hzRepWrite();
+    var l = hzRepWords(was || from);   // an undo goes to the word in its own kind again; an objection to the next word of the same kind
+    if (was) { R.sel = was; R.n = l.indexOf(x); } else if (R.sel && l.length) R.n = Math.min(R.n, l.length - 1); else R.sel = "";
+    hzRepDraw(); hzRepPaint(); if (R.sel) hzRepShow();
+  }
+  // the score of the last voice session of the same range (this one is the first entry of the log); entries before 5.59 have no range
+  function hzRepPrev(R) {
+    if (!R.p.rw || R.sum.score === null || R.old || R.p.k === "t") return null;
+    if (R.p.k === "w") return htPrev(R);
+    var L = load("reciteLog", []), me = L[0], o = L.slice(1).filter(function (x) { return x.r && x.sc != null && x.ay === me.ay && x.r.join() === me.r.join(); })[0];
+    return o ? o.sc : null;
+  }
+  // when what was recited comes back, read from the ledger after the recording: [[days from today, [units]]], the nearest first, and whether the
+  // units must be named (different days, or a unit with no date). A unit still in the ward has its own line (hzKeptLine)
+  function hzRepNext(R) {
+    var S = load("hzSched", {}), today = dayNum(new Date()), done = {}, by = {}, blank = false, stay = true;
+    Object.keys(R.sum.mk).sort(akCmp).forEach(function (k) {
+      var q = k.split(":"), id = hzUnitOf(+q[0], +q[1]), e = S[id]; if (done[id]) return; done[id] = 1;
+      if (!e || (e.pt && hzIsDue(e, 0))) { blank = true; return; }
+      var n = hzIsDue(e, 0) ? 0 : (e.iv || 1) - (today - parseDay(e.r)); (by[n] = by[n] || []).push(hzUnit(id)); if (!hzStay[id]) stay = false;
+    });
+    var g = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (n) { return [n, by[n]]; });
+    return { g: g, name: g.length > 1 || (blank && g.length > 0), stay: stay };
+  }
+  function hzRepWhen(n) { return hzEn() ? (n === 0 ? "today" : n === 1 ? "tomorrow" : "in " + n + " days") : n === 0 ? "اليوم" : n === 1 ? "غدًا" : "بعد " + arCount(n, AR_DAY); }
+  function hzRepNextHtml(X) {
+    var en = hzEn(), t = X.stay ? en ? "Review date unchanged:" : "موعد المراجعة لم يتغيّر:" : en ? "Next review" : "المراجعة القادمة"; if (!X.g.length) return "";
+    if (!X.name) return '<p class="rp-next">' + t + " " + hzRepWhen(X.g[0][0]) + "</p>";
+    return '<div class="rp-next"><b>' + t + "</b>" + X.g.map(function (x) {
+      return "<p>" + hzRepWhen(x[0]) + ": " + x[1].map(function (u) { return "<span>" + hzUnitName(u) + "</span>"; }).join(en ? ", " : "، ") + "</p>"; }).join("") + "</div>";
+  }
+  // written praise only: no sound, no vibration, no blame. The simpler set is for the child profile (5.61: q.simpleTxt); there is no switch for it yet
+  function hzRepPraise(sc, miss, uns) {
+    if (sc === null) return "";
+    if (load("simpleTxt", false)) return miss ? "أحسنت! أعِد الكلمات الملوّنة وستحفظها." : "أحسنت! حفظك جميل.";
+    return !miss && !uns ? "ما شاء الله، أحسنت. ثبَّت الله حفظك." : !miss ? "أحسنت، ولم يثبت خطأ في تلاوتك."
+      : sc >= 90 ? miss === 1 ? "أحسنت، ولم يبقَ إلا موضع واحد." : miss === 2 ? "أحسنت، ولم يبقَ إلا موضعان." : "حفظٌ راسخ، ولم تبقَ إلا مواضع يسيرة." : "كلُّ إعادةٍ تُثبّت ما قبلها، فخذها موضعًا موضعًا.";
+  }
+  // «شارك»: two cards. The teacher or guardian gets a text (score, kinds and their ayat, the objections, the «طلابي» code); everyone else a picture
+  // with the surah and its ayat only. The last choice is remembered (q.shareTo: t | p)
+  // what was recited, as unbroken pieces [["s:a", "s:a"]]: two far quarters must not read as everything between them
+  function hzRepPieces(C) {
+    var o = [], last = -9;
+    Object.keys(C).sort(akCmp).forEach(function (k) { var q = k.split(":"), i = gIdx(+q[0], +q[1]); if (i === last + 1) o[o.length - 1][1] = k; else o.push([k, k]); last = i; });
+    return o;
+  }
+  function hzSet(ks) { return ks.reduce(function (o, k) { o[k] = 1; return o; }, {}); }
+  function ltRangeUi(r) { return hzEn() ? ltRangeEn(r) : ltRange(r); }
+  function hzSharePieces(P, name) { return P.slice(0, 6).map(function (r) { return name({ r: r }); }).concat(P.length > 6 ? ["…"] : []); }
+  function hzShareKinds(R) {   // the kinds with their ayat: [kind, words, ["s:a"]]
+    var C = R.p.C; return ["x", "l", "r"].map(function (c) { var ks = Object.keys(C).sort(akCmp).filter(function (k) { return C[k][c].length; }); return [c, ks.reduce(function (n, k) { return n + C[k][c].length; }, 0), ks]; }).filter(function (x) { return x[1]; });
+  }
+  function hzTeacherMsg(R, n) {
+    var V = hzRepState(R), kc = V.done.concat(V.dim).sort(akCmp), sk = kc.length ? kc : R.sum.sk, P = hzRepPieces(hzSet(sk)), one = sk[0].split(":")[0] === sk[sk.length - 1].split(":")[0], ob = Object.keys(R.ob).length;
+    var ay = function (k) { return one ? ar(+k.split(":")[1]) : akName(k); };
+    var r = { n: n, d: R.p.d, k: R.p.k || "m", r: [sk[0], sk[sk.length - 1]], sc: R.sum.score, ay: sk.length, miss: Object.keys(R.sum.bad).slice(0, 300) };
+    return "📖 نتيجة التسميع: " + n + "\n" + hzSharePieces(P, ltRange).join("، ") + "، " + ltDay(r.d) + (r.k === "w" ? "\nاختبار الكلمات، " + htLvAr(R.p.lv) : r.k === "t" ? "\nالتلقين" : "") + "\nالنتيجة: " + ar(r.sc) + "٪ (" + arCount(r.ay, RV_AY) + ")" +
+      (V.rest.length || V.gone.length ? "\n" + (V.gone.length ? "سُمعت " : "حُسبت ") + arCount(V.heard.length, RV_AY) + " من " + ar(V.all) + (V.gone.length ? "، ولم تُسمع وسط القراءة: " + hzSharePieces(hzRepPieces(hzSet(V.gone)), ltRange).join("، ") : "") + (V.rest.length ? "، ولم تُحسب: " + hzSharePieces(hzRepPieces(hzSet(V.rest)), ltRange).join("، ") : "") : "") + (V.F ? "\nهذه نتيجة المحاولة الأولى، ثم صحّح في الإعادة " + arCount(V.F, ["كلمة واحدة", "كلمتين", "كلمات", "كلمة"]) : "") +
+      hzShareKinds(R).map(function (x) { return "\n" + HZKIND[x[0]][1] + " " + ar(x[1]) + " (" + (one ? x[2].length < 2 ? "الآية " : "الآيات " : "") + x[2].slice(0, 40).map(ay).join("، ") + (x[2].length > 40 ? "…" : "") + ")"; }).join("") +
+      (R.sum.uns > V.q ? "\n" + hzUnsTxt(R.sum.uns - V.q) : "") + (V.q ? "\nلم تُسمع " + arCount(V.q, ["كلمة واحدة", "كلمتان", "كلمات", "كلمة"]) : "") + (ob ? "\nاعترض القارئ على " + arCount(ob, ["كلمة واحدة", "كلمتين", "كلمات", "كلمة"]) : "") + "\nالتصحيح آلي وقد يخطئ." +
+      "\n\nللمحفّظ: افتح «طلابي» في تطبيق «لوْح» والصق هذه الرسالة:\n" + teacherCode(r);
+  }
+  // «شارك»: three ways. The teacher or guardian gets a text with the «طلابي» code, or a picture with the score; friends (anyone else) a picture without score or mistakes
+  function hzRepShare() {
+    var R = HZREP, en = hzEn(), to = load("shareTo", "t"), P = hzCardPublic(R), W = [["t", en ? "Message for the teacher or guardian" : "رسالة للمعلم أو وليّ الأمر"], ["i", en ? "Picture for the teacher or guardian" : "صورة للمعلم أو وليّ الأمر"]].concat(P ? [["p", en ? "Picture for friends" : "صورة للأصدقاء"]] : []);
+    if (!P && to === "p") to = "t";
+    var d = el('<div class="dlg-back"><div class="dlg rp-share" role="dialog" aria-modal="true" aria-label="' + (en ? "Share the result" : "شارك النتيجة") + '"><b>' + (en ? "Share the result" : "شارك النتيجة") + "</b>" +
+      W.map(function (w) { return '<button type="button" class="rp-opt' + (to === w[0] ? " on" : "") + '" data-to="' + w[0] + '"' + (to === w[0] ? ' aria-current="true"' : "") + ">" + (w[0] === "t" ? '<span class="rp-card">' + esc(hzTeacherMsg(R, load("myName", "") || (en ? "(your name)" : "(اسمك)")).split("\n\n")[0]).replace(/\n/g, "<br>") + "<small>" + (en ? "with the “My students” code" : "ومعها رمز «طلابي»") + "</small></span>" : '<img alt="">') + "<strong>" + w[1] + "</strong></button>"; }).join("") +
+      '<p class="hint">' + (en ? "The picture for friends does not mention your score or mistakes. Nothing is sent until you choose where." : "صورة الأصدقاء لا تذكر نسبتك ولا أخطاءك، ولا يُرسل شيء حتى تختار التطبيق المستقبِل.") + '</p><button type="button" class="hz-chx">' + (en ? "Cancel" : "إلغاء") + "</button></div></div>").firstChild;
+    d._dismiss = function () { d.remove(); }; d.onclick = function (e) { if (e.target === d) d.remove(); }; d.querySelector(".hz-chx").onclick = d._dismiss;
+    var see = function (k, c) { var m = d.querySelector('[data-to="' + k + '"] img'); if (m && c) lawhCard(c, function (u) { m.src = u; }); };   // the very picture that will be sent
+    see("i", hzCardTeacher(R, load("myName", ""))); see("p", P);
+    d.querySelectorAll("[data-to]").forEach(function (b) { b.onclick = function () {
+      var k = b.dataset.to; save("shareTo", k); d.remove();
+      if (k === "p") return lawhCard(P, lawhCardSend);
+      withMyName(function (n) { if (k === "i") lawhCard(hzCardTeacher(R, n), lawhCardSend); else shareText(hzTeacherMsg(R, n)); });
+    }; });
+    document.body.appendChild(d); d.querySelector(".rp-opt.on").focus();
+  }
+  function lawhCardSend(url) { shareImage(url, "lawh.png"); }
+  // the place of a card: its title (the surah, two surahs, or how many) and the ayat under it
+  function hzCardPlace(ks, gen) {   // gen: after a verb («سمّعتُ الآيتين»)
+    var en = hzEn(), P = hzRepPieces(hzSet(ks)), S = [], N = hzRepNum; ks.forEach(function (k) { var s = +k.split(":")[0]; if (S.indexOf(s) < 0) S.push(s); });
+    var o = { s: S, one: S.length === 1, whole: S.every(function (s) { return ks.filter(function (k) { return +k.split(":")[0] === s; }).length === Q.s[s - 1][3]; }) };
+    o.title = o.one ? (en ? "Surah " : "سورة ") + hzSn(S[0]) : S.length === 2 ? hzSn(S[0]) + (en ? " and " : " و") + hzSn(S[1]) : en ? S.length + " surahs" : arCount(S.length, RV_SR);
+    o.ay = o.one ? hzAyTxt(ks, gen) : hzSharePieces(P.slice(0, 3), ltRangeUi).join(en ? ", " : "، ") + (P.length > 3 ? "…" : "");
+    if (o.one && P.length === 1 && ks.length > 2) { var a = ks[0].split(":")[1], z = ks[ks.length - 1].split(":")[1]; o.ay = en ? "ayat " + a + " to " + z : "الآيات من " + N(+a) + " إلى " + N(+z); }
+    return o;
+  }
+  // For everyone: what was recited, never the score or a mistake. «دون خطأ» only for a whole first try, all right and sure (lv 3)
+  function hzCardPublic(R) {
+    var en = hzEn(), V = hzRepState(R), k = R.p.k, ks = V.done.filter(function (y) { var c = R.p.C[y]; return !c || !c.l || c.l.length < c.n; }); if (!ks.length) return null;   // an ayah jumped over whole was not recited
+    var L = hzCardPlace(ks, true), all = ks.length === V.all && !V.q, t = k === "t", whole = L.whole && ks.length > 1, wh = en ? (L.one ? "the whole surah" : L.s.length === 2 ? "both surahs in full" : "the surahs in full") : L.one ? "السورة كاملة" : L.s.length === 2 ? "السورتين كاملتين" : "السور كاملة", at = whole ? wh : L.ay, f = ks[0].split(":");
+    return { pill: t ? (en ? "Talqin" : "تلقين") : en ? "From memory" : "تسميع من الحفظ", mic: R.p.rw > 0, title: L.title,
+      sub: t ? (en ? "I repeated after the reciter " : "ردّدتُ خلف القارئ ") + at : (en ? "I recited from memory " : "سمّعتُ من حفظي ") + at,
+      ring: V.all ? ks.length / V.all : 1, big: hzRepNum(ks.length), small: V.all === 1 ? (en ? "ayah" : "آية") : hzCardOf(V.all),
+      line: en ? "By Allah's grace, " + (V.lv === 3 && all ? (t ? "all of it without a mistake" : "recited in full without a mistake") : all ? (t ? "I completed it" : "I recited it in full") : "this much is done")
+        : "بفضل الله، " + (V.lv === 3 && all ? (t ? "ردّدتُها كاملة دون خطأ" : "سمّعتُها كاملة دون خطأ") : all ? (t ? "أتممتُ ترديدها" : "أتممتُ تسميعها") : (t ? "ردّدتُ " : "سمّعتُ ") + "هذا القدر"),
+      ayah: Q.t[f[0] - 1][f[1] - 1] };
+  }
+  function hzCardOf(n) { return hzEn() ? "of " + n + (n === 1 ? " ayah" : " ayat") : "من " + arCount(n, ["آية واحدة", "آيتين", "آيات", "آية"]); }
+  // For the teacher or guardian: the same numbers as the text message (hzTeacherMsg)
+  function hzCardTeacher(R, name) {
+    var en = hzEn(), V = hzRepState(R), kc = V.done.concat(V.dim).sort(akCmp), L = hzCardPlace(kc.length ? kc : R.sum.sk), N = hzRepNum, ob = Object.keys(R.ob).length, rows = [], ayt = function (k) { var one = k.every(function (y) { return y.split(":")[0] === k[0].split(":")[0]; }); return (one && !L.one ? hzSn(+k[0].split(":")[0]) + (en ? ", " : "، ") : "") + hzAyTxt(k); };
+    hzShareKinds(R).forEach(function (x) { rows.push([x[0], HZKIND[x[0]][en ? 2 : 1] + ": " + hzWdCt(x[1]) + (en ? ", " : "، ") + ayt(x[2])]); });
+    if (R.sum.uns > V.q) rows.push(["u", hzUnsTxt(R.sum.uns - V.q)]); if (V.q) rows.push(["l", (en ? "not heard: " : "لم تُسمع ") + hzWdCt(V.q)]);
+    if (V.rest.length) rows.push(["l", (en ? "Not counted: " : "لم تُحسب: ") + ayt(V.rest)]);
+    if (V.F) rows.push(["f", en ? "First try, then corrected in a repeat: " + hzWdCt(V.F) : "هذه المحاولة الأولى، ثم صُحِّح في الإعادة " + hzWdCt(V.F, true)]);
+    if (ob) rows.push(["u", en ? "The reader objected to " + hzWdCt(ob) : "اعترض القارئ على " + hzWdCt(ob, true)]);
+    if (!rows.length && R.sum.score === 100) rows.push(["f", en ? "No mistake was found" : "لم يظهر خطأ"]);
+    return { pill: hzRepKindName(R) + (en ? ", " + R.p.d : "، " + ltDay(R.p.d)), mic: R.p.rw > 0, title: name || (en ? "(your name)" : "(اسمك)"), sub: L.title + (L.whole && L.one ? "" : en ? ", " + L.ay : L.one ? "، " + L.ay : ": " + L.ay),
+      ring: R.sum.score === null ? 0 : R.sum.score / 100, big: hzRepPc(R.sum.score), small: V.heard.length === V.all || !V.rest.length && !V.gone.length ? hzAyCt(V.done.length) : en ? V.heard.length + " of " + hzAyCt(V.all) : N(V.heard.length) + " " + hzCardOf(V.all),
+      rows: rows, note: en ? "Marked automatically, and may be wrong" : "التصحيح آلي وقد يخطئ" };
+  }
+  // «طلابي»: one student's results, newest first
+  function tcCard(n, L) {
+    var en = hzEn(), N = hzRepNum, avg = Math.round(L.reduce(function (t, r) { return t + r.sc; }, 0) / L.length), day = function (d) { return en ? d : ltDay(d); };
+    return { pill: en ? "Student report" : "تقرير طالب", title: n, sub: tcCount(L.length) + (L.length > 1 ? (en ? ", average " + avg + "%" : "، المتوسط " + ar(avg) + "٪") : ""),
+      ring: L[0].sc / 100, big: hzRepPc(L[0].sc), small: en ? "last result" : "آخر نتيجة",
+      rows: L.slice(0, 5).map(function (r) { return ["", ltRangeUi(r) + (en ? ", " : "، ") + day(r.d), hzRepPc(r.sc)]; }), note: L.length > 5 ? (en ? "The last 5 of " + L.length : "آخر ٥ من " + arCount(L.length, ["", "", "نتائج", "نتيجة"])) : "" };
+  }
+  function tcCount(n) { return hzEn() ? n + (n === 1 ? " result" : " results") : arCount(n, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة"]); }
+  // The one look of every shared picture (the owner's model): 1080 x 1350, navy and gold, the app's icon, a ring, and the code of the app's page on Google Play.
+  // c = {pill, mic, title, sub, ring 0..1, big, small, line, ayah | rows [[kind, text, number]], note}
+  var LAWH_QR = "1fce7667f,104225a41,174a0a45d,1747a705d,174c4c65d,10502e541,1fd55557f,e4ca00,12d7f09a0,1316110e1,1d46074f5,a9940c5b,13ca1fbc9,e2f8355b,19e2c8ad2,1488efd4a,1c7b1de52,13a919b28,1041c8c07,130449aa0,7c370aa0,2bcd50c7,1e7ccbce9,813c4ecb,15705b9f2,1f4f71b,1fc95c95e,105fffd10,174459dfb,175c55858,17468ca15,104d6d9c0,1fd08291a";   // https://play.google.com/store/apps/details?id=com.lawh.quran (QR version 4, level M, 33 x 33, a row = one hex number)
+  // icons/icon-512.png at 168 px, inside the code: a picture file drawn on the canvas forbids its export when the page is opened from files
+  var LAWH_ICON = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCACoAKgDASIAAhEBAxEB/8QAGwAAAgMBAQEAAAAAAAAAAAAABAUAAwYCAQf/xAA7EAACAQMDAwIFAwEHAwQDAAABAgMEESEABRITMUEiUQYUMmFxQoGRIwcVUmKhsdEkM8ElU3LwkqLx/8QAGgEAAwEBAQEAAAAAAAAAAAAAAQIDAAQFBv/EACwRAAICAQQBAgUEAwEAAAAAAAECABEhAxIxQVEiYQQTMnGxgZHh8EKh0cH/2gAMAwEAAhEDEQA/AKKXcT8JdPb61nqaN2/7drCA3HqRs8lYHI8G/nuyrXUVbVMbIGZTEggjvZStwbG982APudCVtC9Xti0VTH8vNNI0sMSnmYF7j+P/ADof4cElXF0hXTkxcHhb/wBq5INvYGwP7Ytr450XL/v7+89pTcaUwqaSSljq1NPUFE+VnSIMwuCbOrAAqVNz4I/ayZ9qpaOup7zpLcAlYo2QKFkWxW7Ei55DJ/i2mlHSz0s1VIXM4qYiaSZjxW4Hb98AEnNrYvpXu1I/y1HVU71FOszuJkQepA2bdrsVIyBm5NtZWG4hTiAA0N3M1lTDNuVTWQNVpHU08n/TyDmDFGq3ZATjyO2MnvpNT8NqlqJa6pFZV1iqwiiUnGeIJ7kk2xYaDf4wTlG7M0k1OEM39YrDK5HElU8GxPgaL2+Gm+abeZ5pEqZP660wHEIoWxJFrhuObZt299IPmKmxj6fHvBsQvvAz59pVtkO8SykrVPAqLcvJK6KJDjp8TbKjvYED3OrqM7gKlKaqniNIH4yurkTKOJIUFr4Nvq9X2PswhjWo3CnCmo6aRGSNwLKzv9OfcjlYHVG7xz0eydGICpnkqX4wyrdircmK4ObkEYt486TfZo9x6l9ZV7MziGGigplhQlJUSzFCAeYJzksL3vex+40uqqlpNugoEpzatltI0jJxjY/T0wCWI4jJuLE2t50yhpamu2qlqHpKgVVygjA9bjIDMp7Cw7m3ue+lhdlQE0xheQmOOErZkive4IwSbZYfgdhradcTGLdk+Em2KcVSkVjrIelDJZSkX+K5wG7d9G7tNTz1ApiKiVFBMqyvw6zEZUoD6QDfN841E3IpOk9JBUw0zIOota1ld8A2v45XtYWFs6PSqopJJyaVJOlxU1CANE3IXty8kZzaxtj711GcNbZ94i0RYxF5rpNtjkRBROA1o4XwpH082ZfwbNfIHnXpTd6qIyIHpo1iIUxs0Yex9KohyAexYi+TbVrVRqdxp0kPyxpZ42njmjACqzHgc/5btntkY0fWRvWyzySTOQxKlXKqPSDgG+Dm5JOT+w0rHaeIwiKOuqBuSiLqr8wqkf05CImX6h6837niL/nXgiZdwpqiSVKilpyZVSNvSVFs3GSLgenNiNXUaT1sMRNUehxaW6ZMTekrZwfq7j7W1KtZKQiiZJurLP1opKdG6j8zyuMWvckmxxbThyPSO+ftFKg0T1Cdzr5js5qKMFCZHRSLhG+omw8gcf5v+1CUbUsJqpQk9O4UKFjb+oCQVBsbN6s30t3Kt4RU9AJl6UhEaBWVmN7q/Ii9ha4wSTc6bvWVE9bWCFUkiZVihRzZLKLEkdgF/wBbgaUgqMRhmBJuc0lVDKsUsBkdktKLo1v8JtcMB47HWjq6um+EKRNy3BIpqup9NJQRklma+Ga/gYFvz20looKuv3pGrquRoKKIzQQduIPYcvNyD/OsnR11X8Sb/NuG7VFkp3VXRwSeF8IqgYubD8fk6r8pXbHAGf8AkmGYDPMcldy3KKTc6qomqZ5roJbFhBfxHfFh2uL3sbWtfU0037d42mjhedKRIQ8yEovKUDACH73Oe4zjzqa6EV2UMKil1BqWfHe4VNDDQ0u3vCs1WeEcS2bklhmw/Qc3PY/zpZRU7USPR1FR1ed5p54cvO4vdQvYKo/AF/vbVe17bElR83VNJLWP6TJNUgyyMRfAzxUC+Ptq1aOOlaB6p4VRKgMiFrozsCCCbWxa5P21zEgDYJUDuWSbmR05mSeeihLwvCkgaMxLx9IU9iL3sMtY+NFtPGsiVhnmkilu0ZBkVkUgALY4utibm/f7X1RW7VEaqhrJJY+hWuI1KLcl2dSQcX4sA3pOASe19EbtJJTu4EdS8ty00Ab+m68DxKnsCWFrfk6QkGtsNQSukSaeLiWkMciNDDLMnOpN7A4vYXt99Njsk8VcKh+uz8uXSkJcXP8A8Rgd9K9nr6jcZ5HgSNoxSpym4shC3vcXvgm4vj6SbW1fRbvV7XLDTTjr0FTeRJesZnWPtzjawNhdSQVOMg+NB1YCh1MCIdUVyU0Lpu1PLJXyJxihS/oYgKCgW+bggXyAfGh6qau2ynh3L5l5a1nFoMuEJW4NvccL4750dSRjb3pBLXU7dJCqOXDkgi1wfAN1yffvqJthnvE0MtVRtUxLE6qeTkXKILd839ZIB/bWOtahSMD25iLpBWL9n+/pO6OGKp241kTMoMaxloiOLOS0krBVwLEquMAg/fTn5ak+HNjn3LdzUQRMAYIpyvUdyLlVUeL9vtnS/dPifb/hePbdqeno6rd47dezk08DDNuA+twf9T5xrB7vV1nxBOlVvtRVOy8yYVK/1EHZY1GB4uSffGgmgdTLYH94jbqOJo/hH4ppJa6p22pjjpKmeYtTTEqRbxGD4AyBbHcd9OdwoXnSWOVZaaSYNDOXZQSVK8WQjOMNc+T9tfOC9PvLpTTUs8CsokppYeFqSwwCQPoPsc3H5072z4v3z4ZhWDd4BuFEPQkjN6lUjPG+Qfblftp9X4c7t2nz4/5CGvmGGkn3Fp5KpAsxEfLgq87vHwchvFzeyt7Ei+uqrcYqJunPTGppwjoySO148j6iLXIJ/PjTGuqvmJ6bdtsgWqpZAsaGOS/Niljg9ntcEn+e+hIICBNJDJC0ivyklmg4yR2AQAKb3PYXW4N73tpE1KIbxMyBlKnuBbElZRUJLwgxNOZKeOT0t7EkE2F/b86IrKSskdEnnleoYtNA1VUBgD+oXFjYgMLffF9WJIdmVqqoaOq5z9V7n0Rqqnkcf8i5t99L6zr1RmqzVE1FXH1JYx6mkW91uCPHYcT7Y7aItjum4xKjLzqI2d5xI4/pKx/7RPY2B/8AN/tqiV3Sgc0zSTzAkJYnkgJsbHAY59I7m47a623cnq6hUlgpkaGESNI8R6lyRxIHIq5K3I/28a73ONTT0kcFRPG7vwiHAMZH44BvjLBSfuD7aoPSwBgOZ5SF9o22oEdU6JFM0ZQJ6kW9/VfJA437E20i32jqdiqo97pahViqTwnTgSnL/CQRkG3fwTrQ7tDFRVNS81UFhZUiEnMqy383zk5v9m0pqN4M00cNX0pY2ULLESSp7+Pcmw+37abSYk7h3zA3FR1T1dPXKpTgxVl5FrK0fgK64Nxe1tTWPkpBtVVHuNAZDRiyyq4JMecm3fj5GdTVDo3lOIL8zXbZtMm4xmAOrJNKLdNvUxwVAH+K48a6agrqeOSaILWPEt40eQXViPsfYG59h31zQ10DRfJS9WaNJFvFHMV6RvYMAMEfv/Nr6pmqqTcZJoqalmlQS83lmf0g+GH2AOB57dr2jTbiDGxVxrVH/wBMmnqKuqatiWI0sEeUaXuwt35Xt99D1NNVs0dT8yJ7APzZbISPqHGxPvnUgrV214Y4CTEG6fKVleRXZTYqW/FyPtqiGsrIqJqKKtWdo+EasQCoLEeCRZc4zi3nWNkChxFAomzdwWKeeL4dFEtMHavuTYks8l/pv2+kgD9vGm8bywvNzmEFTw4iTiMRtexuexHE37WItoahpZJ6p1rJUhpluvUDklmjZruDbAIJFu54j7a0O0mH+8qeato5aOnmhUw1BAPJVueYBJGQLWOc/wABtxVmUWBkzFlDBScniU0ux7lPI4phDK7qImmgJhFNe15OnkMCBe2LeMX0Bum77jvVa9LRsiQRylIqmnfptKyrawOSQL+oj3AGh97+O9x32Ksp9qZKHb0k4lA3FnB7GVwLt9lFr9vvpRTUtdBTxxwtMBbgjSsFbHhFwACbnFySTfTaekw9WpVwlgcCC0lDFHM9e9THUolxJNUXWnQqbXANmYgkgH3JtoqChCzVElEtTX8pVIqHjtTxt2srGxZRfsB413LX1e3bbFTU8cTVFQTAJEtaIWxxDYJ7n8qB50ft6xLS9N0mqaVSDUyRvZoizksADkjF8dr31ZmNWYtQFNuqKdevT0zElhHPETzaqzfkfHMZIIxbHa2hp6WCmeelVp2eaazUtapDZuTwH7jN/A0w3qt29aiBPh3lK2AA3ZmN1sp78be/toDeqypp5nqaapU9JWPSZQ3TawW3L2JYKB9zp2Qq224um29d1V95XQx1uwlxtO484bBpopjYrb3HYZt6hY2OtTt1c+8Q09fSLZY4+lJAXsYJchlfBuCDa9r27G+s7U1dDLMTBPSdQFQVDAl7X9OfGWx99UTVkexVnWg3X5CSUlXBtxYXwrqcSKO18G1u+oamnvz3KBqxNS9LStToZ6elnC3VIkjJRWvyd/VYcs4AFgMZ76p3JooamB4FvGqKDkq1y17g+MccAY+9tVbfON1pGccIKumDiaGP6JVIJDKc3uQLHP8AGNENUU0s9Rt8yClnliiWmllBYRWA9WDlrAnx3+2oENZvqNiC1dBQwb1uqQqYkp4uRCoSplcDlYDve3jzf31xCh3DcYqarrKekIi6is6tx52PEm2Qx7drgnOupdz3SKvq6Crmpj04TKsESiyMCCGDEZ5A8v8AgjSz5f5visxjIUIiNcn1FrEBh3JPj3vqulSkF8iLqAlSFNGBLEfm0oY7dN+YEpF2BIvxt74I/wBNE05ijpkVIgQ7dMyLY9LwOR8ljgZ13JT0kdRG1HQyrVxcDaexSQgfpt9LexJz2Oh6WelmaKalaQ8p+m/UuGQsMWv9jg2wdULbszAVGG3gzztHJxNOqFHD4HLyWybjtcfbU0Ttk0oE0e17fNVmmgaSrLMLRq4IHK475vYdu/jU0jaOp9VUDFGsllbFiLqGpkip+EECdUK4JI9JbxcD8/76qhqDA5pOtJDI6JGxqAo4uCOS3vYDiAB9iDpj0qTZqZa5naqqoZEWUJ6+F+wv2Y/f3IHjRO4dXcGFYkdFtc7qwgdafnOy8LEOrY+nItkWGsWF8Yj1OodrTgJ0SEBWWV5Y7CRWHYKWFmv2JAuM274FWFHjRKmMSvUyJyHSJLIDzsx84Glku2ytyqYGEvQVCSWtJAwYkMFsASyjz4IsdPqGRaqmmm+WgpXRlaZ4iZGkVkVgQO4JH6R7aD4zdzCH0+2R7nC8TdOmcNxyvGwKg+le3bSDf6h9gM1LJXCauSJoYaeF2kWIHuSAMGx+nNvJ8afUVUdmgE9bEIouRRGL2lUmzFbH9IJx7CwzfHzYyTNWbpVyyyxfMsqvgkgFuWLdybgWHe+qfChvUL9P5zE1FUkMRkf6jujpY0p4aWSGOOcuJUIUyWkICpk2BtZiT9zrYfDEW6SJFt1LDEKmXqETNJxkKX9IJ5E3OQPV2Gsdt8ctQ8jw/WJVcFnVub2DKAR+kKQtsWvf8sJKlagJHHWJT1DJxihiBMrKT9DA3u3IE+LW07ZNHIikGscxzUSXpa3b6s08Ei3h6dvTGTkNnvkgW7gg6TQU1d8PN1ZJY56ZwY57XKKDi7Bhci7d9dbc9GlQKeKvE1QXkaRxKL8TGDzNxxFjYAeLHVcSRFpKWN55JJierkcbEgcSt7+Scdz/AKIVo11HUkDM4pII6OUGCnMVTM54JG45KvG5F2woHk+Md721KKkFPWBp6imkueoyliSr2sAOWLC5OL3NyNVRNMC8y3mkjYUzXYC1rEn2uxt/+I1DtiPA6xrI4bjEl19MXqN2ySXYA2xbTH3M08Ee8fFQ3CioDTQUO2x89z3CosIKcH9IB+psWAvm3gZ1kd0rtnWOTZ/hqlO7VE7dKXdqsciUxYRKcJkHI/HI6v8AifY0MHWpaqpki3CcWobkiSYNxW9sG97i486J2Shk2v4om2Ez0VYtE6s8sKngzgA8c97E29sa6V2qu5YmbzHnw89P8NGH5s1LpJGsVQqizlQcPHf2uAVwbdsE6dVNVue4fL7lUyQVNFTtGkUg9Rm4H03uMZOQc40op6ZPm/k+Q4SM7xJMCAfe2bgK2Rf9u2n/AMJlanbd0ooz6YpoNwjV7Yia3PF85v29tcerqMoJU81ccIrEFhkcTz4heSVlDU4YK3AGNBzAs2B5N7nHnGkDI0cSLERUq0fIcYyE8gKfItn7fnWko0kdLVYH/qUnXSNhfq39Ob/ti2Cp0BFt8FbQUkCRD1h5+kCQoyyqSQMgAGwHct9tQVtuI9QSjkio6KJxM8SRc5Sz+k+Qq2P1ZN/N7DSbbWkmpJ6mVAyNmNEvzLKWNyR73I/21ZV0lNVTwVHJ1RR6lYc+QUdwSffuPOgaur+SXnKsULPJZGjkYAgi4btbj7+x/nXUi+OTFJjaB4mNSKeeeNariZ4+mSXNvJxkX+4xqaa/CFSausV45zJRSxjhye7IcMB7rbi32PjU1DV+IZG2zKinNQCJ4aedppJZIkB9XWcsEJA7r798+w05rZ41apFZXLBNDJG0DiIPclQRbwLi/wCbW76RxwcWlkhKtCELzKUuAoDCxFrqbgZGR76YDoR/KNwBeK6vKkhYdHBU27sB/pZvbTHkNzMRYriGyyCnpjLNTsirFHNLGbciFa5UMbeCbeND06VVDuTRUtfJKJVUmSRryIQGPcXUWFsAmxb+Bq8LJCkS1lPL1nVWaSMseN7mw7FR5ube2nFBNTqlLBLNM0SLxijEQYysGBJsCAhNyfwMZ1NhtWvMbkzO/FUaQ1e3qoURLATxC8l+rN/cdr/jQ4ppoashRZwSyKzBnYcjdrdiSf8Afxpr8Q1r7l8SCGgEcNPTUwpZpEFlQjiXA+/Kyj/bQnyUIqpapwS8hJCkGyFsE2sCvc+ff7a6dNqQBvERhZhSxxRUpdkgYQ25KrBFUObKW797i+M3xpbtdJvfxfKaPZKejWGk5R1FdUSdKlQv3QDPIWJxmwydMd5odzpPhSo3KhQvTR3h4ySEkkKLMqnIGR+bDWVov7QZqOh2fYvh3aZql4eLEOzKZ6hsn0JfqHlc58BBb06p8nUC7lXJ4v8AMmuojkgHjB+8dp/Z/vtcsrQb5sBLKsvF4GijZblVKniQRdT398/ZVX7nvfw8woN0jpiyOsK1NNJck9xyuPULYv7DW2r/AImk+Cdk5fE42+n3SdjLJtVIepLLyUhQT/iBsT+kcR6vGvnpG/8AxlukG87hSyfLUyn5WnC8ummCW7Z7X8AkWGp6LajEnUA2/wB48yrbR9M0KiOqRKxVhgSGAwSWjMYuM5FzfiL5++L6AoqXfPi+L5/a5IaGmpkus0ikdeULZlU5YqBe5OB9zYC34q2+Rdtmg2v+s0sP9SNMlFB9Ln/MQWx3Os9u1dvfxZV7ZtNFt0tBTRJHTUNBSs3KZ1H1uSRc35NfAFyfc6rpqWFr/vqIccwz4TNY/wAZ06bpBK89Ck9cY/8A3WWMmMjwbnjZtdbPKH+M96lCMokq2jVowLJYmw//AF8e2nXwttO+bd8RwRb6sDKlDUhKuncSM4ZkUozL3sb+PfvpP8C23Dfd0MKx/wBWqkkjZlJP1taynzkHP76xYMTXjrjn+ITgR+9G3zbmGlfrLxKSlr3Pmw7A97jV89QKRaHeqZgtTTHiykeiWMkXAHt6r/udd7jt1TBVTU1Z14vQEKD6uQsTcACwbzpVuCSmhlp6emaV/pYiIgrdwwK29rWt99SK2aaZWByJr9xNHtwkrFEkUHTUJEGPAcjgk5KAFiTbvf3N9Itnf5KaS0rl5acN1WkPB0KMoZWPa5bIIFuP30dFXf3nstNuC8hPSoKZk4XAJNmLC98Dz+2lNatLRlauJX6c8pMrJCXxxvYqPquwFie1z4OubTU0VPPEoTm5fHSU1XuNNs01ZBRqy/MVFbLIShYE2RSoviwv3ube2ljUFPKgjlhFUJ5SIXlfphmF8JbORYn86q3409O8kzSyydVh041QqVUAYP2HjQczGWaCdap5XhKrHHc2RL5uOy3P79tdqi0FSJBDEk4mi+H4oqPfKaRIIkMtPJYI5KnBtluwvf8Ak6mvNpaOVv7zjZE6KtALrYhBjmPPYnGpri1LLS61UuMbT0qlV4MkvFTEBk8bkt/lAsO/nJ86Mg3LddtacGkgcSI1L1mVA0Mim3VQW7DI7Zxpc7uYGRZnHLPMwZU2Kkhseoe40a9ZQ09IY46usjronTooYw0fTP1szHLXve3kn8aqFvBiE1C33SuWJJabcqeVzL/UEy8m+pR6RjiBksc/wdMPhb4hq5N/jhNXHXfMz+kSwqz8Lm5Sy2DYAye19ZWaQTQSK0JX9SI7XIYmwyPINsffQm3yGGWKEtKI5uTSkqSHWxCSKTkBiTjtcHS/KBUiG8wzcpK74f3iu2mKVmoZHkqljK9lseQ5DtYX/cD76Y7fO0NHI0u4NPUj9E8ZkQ+ksOTNgMQPHj30J8aNJVUG1bwJLOpkpJ2QfTcem/5HIHQa1MAk69EnUDMpRQCWwLEgH9YFxf2OnX1oCef/AGAijO/iD4ppJ9uuldzjeIzdAYVpe3EAXu1iAO1rH7aBqZ2/s12tpp6MP8UV4ESdRRxhUjMaAZAXAdreokKDYG9W1U8u7fF8arDT0rUUT1gWS5i6oISJmAF7cmU2t4tpfUOKz+0JkqgkB2+FKfi0nUAkVQXIYE8gWJa/kWOugD/D2s/bxEAAyBOtp+F6kzDeN4qnetqP1TRFvV+kDsALXt4FrW1sKDearb6Kmjpacxs/qVBZOaqmS3kk+CLe3bVkMfRE8ldPHIsLfLv1n6RlbBW5buQCByA841S7wdWn3GWeogghoy4Wog4pCwI5AXyTZR3Hnz4kzluYQAIU1RMlMGpWSeNoCxZ0F5FPqL3tl8N/P20v+A5Ko7xvfxHTvCKnbjHQwARA8FlJDsqAEFiLLf8AzMdZXct4rDt8+7wVlPt9As3y9FS9Mk1P+MKbdl5dza5JGLaB2qu3eiroJtiq55N2qyA1GsXULrbBIHpIHue3uM6oui4U7TRmJBw3E+vu6fDW2VNZWuqNBE9U6h+mvpF+PLuRcAAC1znzr5t/Z1ST/wB1tUiKYTSM8jScTYjHnzm+mX9pc9XtXwjR7Du88VTvldKGqBHEyxRgHkxQn0t+kF1NiW9gNcbdt1Ttu2U8SGRYYvVOCxVHYjCC3c2NycdxnXPoafy9Mm8k/j+Y7tuM0NPO00j1dRuSmd+TcpMgKvcn29rW9zriq3r5aOWriAqnhJMYCEpgHm5Bt+n38n86EggBpHjFEscZuGdjcSC/Luc2Bvkm99EVXym17BPC08dMyxGKKKMBuYdCPX+e9+4uTosSzW2SYiIqgKooCebNyi2mo3Ko6Aqa1y7vwuYixuQiWsTYC1vbVm6Vny9YKKCeR5ZHV06UKkBbi3qP6iuc+O9tFUfXGyQKI4olenDKJH482x4/a1/FzrP09qmtNVD055FUqym7uC3e5va44kAW7WOdRQWSxlD7RjVRz1tNWSiqjlqQnG8mViJAPJbWA4jGPTm2k9RThpwImjEcBXjTkAgqbAXt6r5vft76eSGCCClWoV4aSRz8zJEpMinjhbXsFuP99J2g6tLDKUZkhUujXKlFGRfIuMA2PsNX0zQu8RCc1GHw4a16qXbHeJ4HZo0YqvINe2MXIJ8amhdpkmaqFRS1kUM6R87xkOpAJ983BGPa331NR1VYt6aEdeJxW1tTAaeNp3qI6dlshVgSA3q7DHkkHNiLZ0S80VYihVVBFxPMI4Vjbuo+phf7XvbGg6aipqelW3HiVMv0HiACbnkO2bY+51YPlK2neOzBGKyXkuJYlAVuKe3Ite/nAHnV6B/SLdQ19vleKxHytOV6i1Tg8Soyz39hg/8AJOqdvooVDfLU80bhAimZQmbk5HnJAv41TBSxQ0xRGARQYuKz2KoPVxYXtbAx59tNaeUtUPNxZzdA9m7ZsfSbgjN8WIOc6kxoUIw94ZQ0m2/3MaBhZK2CN5YQQVjsGDA37MGAItnN+2sHt7yw1FZt0sjQ8AydQHKMDa4Pvre0brFVssr9KlHJjfGe7N+bY0o+J/hotuL18VNVcasdU9WMjn5Lxt25W7qffW+Hc23j8QPtFAmIPhFTS/E240xkXrfKrxVTw5lZVJT7Xvn7X9tO9/8A7PX3GSDctjY01ZTIsXSnHCCrRR6ekymwwSOBtgC/3ze6tVUe4w7zt3CWqo0UyEA2qYituXvZhyB9iDrb/CP9oO31VRBVUT0sNRABemqZBGbg3BuxIYZI75sO19U1mdSuqvHcy1RWZukoPiei5Qt8GvK/INEyuhCMMsQb4yARbtrun+Hd23hYxvW4QwUcgDpQ0VQstROpNgOQuqA2OSScHB1q62tpijSVVZFBHzesllik6XAZ7G4BPptxGLWH31kfif4/i3hJto+GIWqNwquUU9eES0SXJIjdB62JJPLsPFzpdPXfUPoX9fHvCVVR6jMr8S7vt++b/T0ikwbHQSdNHpoyzQxnsigmx45PuWdibnTKn+PKbbNvqNv+Fvhvph4/XV1DHqkj9TMvqYf5fSue2me3fBkey7OSaYSSxqCwcECQkZjI9rWIPv8AnVO3S0NZKkNNTyRykF5EsFUkDKm2StvfH212bkZa5A/uZLN3A9l+FKyrqRu281bvJHxaOOMDiovcKo7L+BrVVdDFD0nDVEqNxhZ5m5SEE3BAJJ4k4zbuDrxKutWKT5RKeJJ04MjAK3G4uvawvbJHcasFXL/eUFFJBZ4wk3VQggqoLcj7DkLWtjGTfXPqMWzf6TLdm5KOGR9xaWadLQy8XVbkAEcuDDseIOB7k37DQTpHu9ZXV1TE9YsACoLgAsRcg29hYfYL9tM92qWpoU2+iVElqC/J7LxcAAvI34JIFu55E+Bryl2p6OiiijSYw1HrErrxEzWsbewsbZ1IsauUFdyys3aeeaMJCylF6QRgvIg2Kg2uAAov6e9++hKeOemhjljgaRg/RjjV7ch3A5fpPYZ7lRq0yl1iV4njWN1pg1iWSxz7Xx4++pMaZmFMpTpAMSkqXu9+QuBcA/za3fU1wKqGCVu4Usg6col4zE3Bj5dNSQWLH/CCcWJwe9hoLdetHUqlUBDCrH+kZRzZr4b0g5Pt7G330/pdsp94+bi3EkiofpRS2ZWvaxtbsLX797W86ze3fMQKsAMLAR8+sYyBFLcqEB83IN/Y/nVdNh11FYGMNjqIRPLAsDcHhklnkcEXyWOSe3cfYamiqLbEp6ZHrKhY5ZFtMUBYpdTY3XFsZv3vqaViCbzCuBF0G9QoIYRTLFCjuQAxIBL3Az2W1hrmPhSO9NWRq9NNy4SleSrd7g/YeD+NCVUlPJGPl4bFV4kFQWkF7G35t3xf99FmRko+snOIgBmZFA6hAyOP6vwcY1faOu4Ljyk22vgWeaCshVKgojgSAtMvkKpyOxuwtYX1zWzs0b06IY+rEzK6LwYGwx3NzcXv99L9hSSj2uoMlZWxVCoDRxJxKklbkOO9ib2Ob2tq7mj9EUywqFjs1sMjdyMG1r3xg6k+mVIzcyvd4hFJvlPuIaMTSBWiQWawZWIsbKck3BubW/nR+274zzUlHXSVEggJAL4jC9g2TgY7+MdgNZ2krWq6U1ciwxyySiJnRePFVz/JJP8Apo2mlq5qlJ4IZ4mKhUvHxIve5GL47XPc50DahlU0DzmYorEMwyOPaD19INh3Gsoqhlk2uSUvTzRgMIuWbMy3sM/dcnte+kW9fCm3vylZYZVsGvEbd+1relvyD4Ot7T12zUlW1LUThI1ToyQqnpdxgXybfqzbNvAGs3um3rtdeN02MVVRtjAF4kP0lrnjbOLm/wCb6OjrEGjg/n+YWW+JkJ/g/boKVKs0spUE8izBuI43XA7Xzb8a02xw0+1xU8lJBEYuTM5YC4YeD7+B9raq25IasTQQ1E7xTBuUKn+rFGTewPYgHH/Gjv6KwOtPVJXQI1pYjGTIEvmzXBc9/Gc5vrofUJw0QCP9+mozTQVe1ho3EY6gd7CaQ4Kk+cHJHa37aw9dIkG6RzUEzfNyKMRgi0h+nv7jjfx3vpxIlPTIktIsTSTH/uW5AR+4yMNawBN739tAQGpqNz6sEEtVVRSBPQelHDZThlUdgLm9/e+m3BiWAqS00KLtJJ9zNQY4T0Q0c0nMcWPUHfJ8W8k6q3feKPbfloOBmaQljToCFV17AkAdQ8v2v5xrmlqaOgkDTy1MtVJAOaUsRBUWuOK2utySbm2T7DV+3Rtt3LdKulgO4VaFEilNlpYxe3TPmw/Obnzrib08zoAuDUsG5y1c1fuMKRy1MQhip3CkxxXzi2L57ffR46rQ0VJVVck9DELxQyDMbA5Az7gHOr2lpkaKKET9WQqCWUFWP5BySP8A740PVSrMiCVpQ4chiUvgXIt7X7EeSD2sNS+YxvqEqponqKqiteSuUwzPP0C3T/pkRqCASfAvyuD5vfUpo5J2EKrIZGTkjocxHlcEEZH6jj76LqKKZmgpYuo8kyEvGrelG8X9iQPOiZY6Ogqtti3KhklpIj0pehJwLlhftcEjHfHtq+nTMqDF9xNRtilquuhzKY69KCKmqB0pWhJWCEYUOxPrdO97gnOWJGLX0PWdWjRI4BHPP1EaRXWyqxLScbe92LWHj8AaGp6IVe6Xp6N3o1lMkXWuJI7DtjGTbJ7W1bUbaHeNI5OcayKw598sDYHz2wR5toOqq224UYsoap5QisqE3FNvn6sdcCJ1mBZozcXYFs/ptfuNTTnZaiCkr6gMiQiKPmzEmxXtm/nPj21NI3xGqDSjEI015iLdo6Wakh3KhjZonZRzALWucgHsD+f20K1PPKOpkpGci1+a3Bt+Qc315XrW7JRrHTSydAuvCJlUqt7Ag37BhfF7X/N9WVDJudHA9AsiyQSNzSxHDBF2PjP866ACAKOIAblMm4tt1DAEkijlklEgZ8HiPFxm5vbTBqiaB5WCQkzIUYMATJyuDZfIxk/caXbyKuGu6UVPyWQxoEYelTxJz+b/AMdtMHLK0Eb1ifMOCCqjIUi972vYjOO9tKwBAPmNEm31UtLXcqiLoxSoZJPNmBBuR4Iz28W9tMxPPWR09FRVUskkAUSGKQnmnhrjvxBzfz4OiKmlWOnLqryx80LT8ASHvYKAe2SMn/TXdLQyQqGgcRF3BPGwPPyTnwTosyn1QAdTyampFlYxyJK6WAK98exxa3uO2ba5enlLq9BKolgKSNDIt2iHcBWPcHv+/fTvbNoptzqdxdKujgMcLK006cQz8SxUAgWYhe4yb99KaesghoaqeGB6VpCIGdWJB9V2K+T6Qf2/1nRq5twupzV/D0u5PFvG2fL0+4iUssXMBJADbH3v3GO5HjQEldUUdXaooo9pr3kPolF0ZsWJFhg9gcjtfTjY503CnqNphkmYxStLTSvGUJse63NwSDe17e3c6PPyfxFQT7RuVK3L0mGTnydB5P8A8ri9u1jpfmFDTCwPxGIB4iWCnnqIpuqKehvIzVfNWDK5uVRAw43yDyHsbkDVVHT7lNPUUm0J84ikE1fLlGpvdiWsAwB9hY2GSO5I2ndKvcI9n3isE1DSsWWUnj1VsBYn9hcd748DTndVasih27bGp4qQSIQn6n4+4H6c4vbsO+mbWo0vf7RdvmdQbfBtuyPR0ZjqKysBWerZ7yyO72KpjJPquSf+dSeDpFoamC8kgHEIx4hSM2ubtm4JNvYAaCpppnnjreqI1hUmD0qyR8Wsot4a/qv3ubdtG7qlOXWoRxBHXOjmVsgBv1WN/T3viw8Z1AA7q7McmhB6yjNLFHFSU4p5lUHpoeCSrjAIyGse+O+haffI42eGnHKeAhl6zG7XAsSnHxax9/507qp0kaWkNXRbgKQhI6yBSBMPYkHva+ext9sh11VTx0sdSlTQspAjZ4XZjFc97Bb3/wApxa+jRB2OMxQwI3CI9qSuhrpa6opZpjJC1llkUM8nK62C+Bci5Nz9tBVYc7e/KoleGFhJJIi2Ylb2YjxawuDp8tQZGImp1l4eoFTZhGLcQb4J/FvxjSveupuM0iBmd6fMiMglVxbNgCL2P+w/GrIxLWZjLGrWegO4dR4ULq00aG5BIypX7g4I8WPjV1GKmsQxLRdSUSXK9Tjjl6QoGLfe47e2gtlo43DhpyY15shaw6qhbC3t3IwDYnVu8GakoZ6GFv8AqiAZ0Q8jCl7iMt5Ldrd8HsAdHaC20RfeN6jc6UU1bDA0dS0shheUnmsOASFGS7k3I8KCdTQlLt8N1nhaOEwWjjAUBSotcAH6Vv8AnU0FO36ZjnmVVTSVlGxMwMVKxUzWBEqBreBki1sYN8d9LKB9vpt2qEpw8NGFEcjq3MM5JINgfANreeP30ZXVj7fA+2RqBVTqoDhAghX/ABEHPI/pXHufGh6aNaSL5Sj6SniCjwsWJYEH1XABOP8AjVOiPMAEbjbo3q0jq45RMkaMGqVKNIp7Nx82v3P/AJ0oM9Mm3TVUkMKTPN0Uadbnkb5v3UW9rnTKt+JK34qlp6qqliFRTixlU2jVLWIGO573PbAtpdvcShY2hlpKorPdhCeQ5spyT9gL+3/guqh9qEkQaJcoDqCj7S9dxnroVKUDrA/pZBJxDtysMY74tc3/AN9eUh+ZklirOEVWjnlEvpMg7hfz4/51bEUnC1TVkaLFZj1AAEF8E+R47aJq9qFej1lNIjP6VlJS7Iyj08bjkGz2Ngw1I14lLk3CGnqOlVdCKZJo+BIDL0iPAF8kAnLXyM30POsbbTNHChlaH6Ujj5NEvkW8+m97dr51zBu1QH6FQFjgDlJiqciJP0lc8s+b/fRazVEjmGlp5KcBws0pVemqdyrte5YkD0iwF7G+lojnqH7QGgStlSKqetZZ6eotC9hZgq29XkqAONvYfnTmknqkVphTIZYbloobEqC1y9jYt7i2Ld9L6SYpCsPBmjjBPVK5lNieWOwuG7dz++tNBts0tDBUxzA1d/6CxTq0zKxuxZb/AEDFxbuPvpXbzBBJdx22ZoPki1TUSxMrgsLg+CBbCjufH5vrwbYZJJKipY06wofVHIHkl8gAWsABfP8AGh6vcaadq2mWq+a3BSpZxx5EfqVSBnwDr0by1OEgEdPHMwsDHIWIxYKb9mNiRY/bSNZ+kTKK5MC3Gubb5khhjc0skYTpjieRIxc/Zhnz486LqnmqAiTPyWEBI1UhemAMW/10FuHXqKUx1cZjeK6x2jtzawyQc+P215Q1sSyr82KhYWi9aykM8HuBxBLKfGMdr+NNtwCIbh9DX0FVtZEPSmhBPWmUcIw+AWI7+RbOO+RqmqkeSV0gmDwUwVpxKvHqSXsvE2JIXHi3++uNmilngmi2uCmpiUS6gAxrc9j6fqsL3z3zbI1XVs0EXKFKjiZJEd3JLMxN2Jc4JuO+NEJ6yFmuhmAb/uO57VOJVrHl+ZtdYkJiZQbMB3Kn8G3cW1Y0LyPxiclJIy6lT6kcAFSv8kHwdGfEsMSUzoJk5/MJy5uBwuPf37Z++l0NfRU8UFK7TRTiEJyMYPT/AMNze/e+e2nQ2oIEBhW1tTpWxfMVIaoVwG6SFgR/huffHa9raETbqqPea6jqJG5yTyVHIMoYAknmLizKV4jGRnGhaiKspynVkldYnaVEChVDnJJIP8DvrQ9Kj3jbIo1rKqDcml/6aoMY4IOJx3OGGDge50zUp3A4MUWRRgNc9LxWGteqjpTTsaWSksf6wICLITmwzf8A+WpovbuCsdu3eA0tdC3qp3H9OUW+uNvYDNtTVB8SFAXbJHSJYm4NJT0dJCsVOoaSRT1HYszknsSTi5HcDx5vqqOnpetEVeojhSRolqnQmF5QL8Lj/TPbU1NLpruDEnqVdtpAHZnFMGnh+TR44mklAYECz3ubsT3GLW/zffVMdDTF2VkZwfQikACM3N17XFyTckamppbjGErJTSVbQUUckdVRuk0fzNn6hWxIYAWsL98jsNMaibc983SbcKiUS1VRxj6cSMbBft/9x+dTU02pqsqfLBwcyQ0kLjVI9QFXO5YinApTtNNfgrOiDq2Hq43NyBjPbI1AkqNMxaCniiA506BVROWOLE+TcYGdTU1zDJIljiV7RSSxzMiwyiRHMiRj1RoB3VQTgkGwFja1xnRO77qzSrQ7QrB2YpLUI46rLb12J8KDYk4u1hc6mprJ6mJboQk0MQCfYutDTHaw9PNSOCCD6pEP1eo+T3z50wpN1XcUloZoVSqHqpzMLrOt+NyB+oXsR3BH21NTWPqBvqKpzUoZoKStquoyUsccdirs0jK1ibjGAbiw+wvqxq1oKZn+ZNU65QMCXOO+QARg5z7amprBQQCY0Li3AAxS9SZuThBKZQSjEXC8WANyPHb79tCy7aSBFHuRekke5pWjCspNySCTnuT/APzU1NIjFGO01M6K3IgzVK0zyUh+WnTgWWUsCjr28izMDYEg6Xy7LGsUta0EkEZWxEZIDkn6Ljx9h2t41NTVhg4gPE5ptqkiiETh0pYrEyMORN72C5zfFvzrqOnl2qpgo3gqolkj6sJktcx2weIOO97ampqqepWJ6kWYh1Ud3GdPM28qlNWiX1uDDVBeTJIMc1Phb/p/OpqamuR2KmllgZ//2Q==";
+  function lawhCard(c, done) {
+    var img = new Image(), fonts = ["400", "600", "700"].map(function (w) { return document.fonts.load(w + " 40px Cairo", "لوح Lawh"); }).concat(document.fonts.load('48px "Amiri Quran"', c.ayah || "ل"));
+    var icon = new Promise(function (ok) { img.onload = function () { ok(true); }; img.onerror = function () { ok(false); }; img.src = LAWH_ICON; });
+    Promise.all([icon].concat(fonts)).then(function (r) { done(lawhDraw(c, r[0] ? img : null)); }, function () { done(lawhDraw(c, null)); });
+  }
+  function lawhDraw(c, img) {
+    var W = 1080, H = 1350, M = W / 2, en = hzEn(), cv = document.createElement("canvas"), x = cv.getContext("2d"); cv.width = W; cv.height = H;
+    var GOLD = "#f0cd7c", TEAL = "#4fd1cb", PALE = "#c9d3e6", INK = "#fbf4e3", KIND = { x: "#ff9d94", l: "#d9b3ee", r: "#9fd3ea", u: "#f0cd7c", f: "#8fe0b4" };
+    var gold = function (x0, y0, x1, y1) { var g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, "#f6da92"); g.addColorStop(0.5, "#e0b356"); g.addColorStop(1, "#b98a32"); return g; };
+    var box = function (l, t, w, h, r) { x.beginPath(); x.moveTo(l + r, t); x.arcTo(l + w, t, l + w, t + h, r); x.arcTo(l + w, t + h, l, t + h, r); x.arcTo(l, t + h, l, t, r); x.arcTo(l, t, l + w, t, r); x.closePath(); };
+    var dot = function (px, py, r, col) { x.fillStyle = col; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); };
+    // a line of text no wider than max: smaller first, down to min. Returns false when it does not fit even then
+    var put = function (t, size, w, col, y, max, min, at, font) { var f = font || "Cairo, sans-serif"; x.font = w + " " + size + "px " + f; while (x.measureText(t).width > max && size > (min || 20)) x.font = w + " " + (size -= 2) + "px " + f; if (x.measureText(t).width > max) return false; x.fillStyle = col; x.fillText(t, at || M, y); return true; };
+    // a long text over at most n lines; what is left out is shown by «…»
+    var wrap = function (t, size, w, max, n) { x.font = w + " " + size + "px Cairo, sans-serif"; var L = [], cur = ""; t.split(" ").forEach(function (q) { var z = cur ? cur + " " + q : q; if (cur && x.measureText(z).width > max) { L.push(cur); cur = q; } else cur = z; }); L.push(cur); if (L.length > n) { L = L.slice(0, n); L[n - 1] += "…"; } return L; };
+    var bg = x.createRadialGradient(M, 560, 60, M, 640, 900); bg.addColorStop(0, "#173260"); bg.addColorStop(1, "#0b1833"); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.strokeStyle = "rgba(240,205,124,0.075)"; x.lineWidth = 2;
+    for (var i = 0; i < 10; i++) for (var j = 0; j < 12; j++) { x.save(); x.translate(60 + i * 120, 60 + j * 120); x.strokeRect(-19, -19, 38, 38); x.rotate(Math.PI / 4); x.strokeRect(-19, -19, 38, 38); x.restore(); }
+    x.strokeStyle = gold(0, 0, W, H); x.lineWidth = 4; box(36, 36, W - 72, H - 72, 26); x.stroke(); x.lineWidth = 1.5; box(52, 52, W - 104, H - 104, 16); x.stroke();
+    [[52, 52], [W - 52, 52], [52, H - 52], [W - 52, H - 52]].forEach(function (p) { x.save(); x.translate(p[0], p[1]); x.fillStyle = "#0b1833"; x.strokeStyle = "#e0b356"; x.lineWidth = 3; x.fillRect(-13, -13, 26, 26); x.strokeRect(-13, -13, 26, 26); x.rotate(Math.PI / 4); x.fillRect(-13, -13, 26, 26); x.strokeRect(-13, -13, 26, 26); x.restore(); dot(p[0], p[1], 6, TEAL); });
+    x.direction = en ? "ltr" : "rtl"; x.textAlign = "center"; x.textBaseline = "alphabetic";
+    box(M - 78, 76, 156, 156, 38); x.fillStyle = gold(M - 78, 76, M + 78, 232); x.fill();
+    box(M - 72, 82, 144, 144, 33); if (img) { x.save(); x.clip(); x.drawImage(img, M - 72, 82, 144, 144); x.restore(); } else { x.fillStyle = "#0b1833"; x.fill(); put("لوْح", 54, 700, GOLD, 172, 130); }
+    put(en ? "Lawh, to memorise the Holy Quran" : "تطبيق «لوْح» لحفظ القرآن الكريم", 29, 400, GOLD, 277, 800);
+    x.font = "600 27px Cairo, sans-serif"; var pw = Math.min(860, x.measureText(c.pill).width + (c.mic ? 104 : 64)), mx = en ? M - pw / 2 + 40 : M + pw / 2 - 40;
+    box(M - pw / 2, 301, pw, 56, 28); x.fillStyle = "rgba(79,209,203,0.17)"; x.fill(); x.strokeStyle = "rgba(79,209,203,0.55)"; x.lineWidth = 2; x.stroke();
+    put(c.pill, 27, 600, "#86e6e0", 339, pw - (c.mic ? 92 : 50), 18, c.mic ? M + (en ? 20 : -20) : M);
+    if (c.mic) { x.fillStyle = x.strokeStyle = "#86e6e0"; x.lineWidth = 3; box(mx - 6, 313, 12, 20, 6); x.fill(); x.beginPath(); x.arc(mx, 326, 11, 0, Math.PI); x.moveTo(mx, 337); x.lineTo(mx, 343); x.moveTo(mx - 7, 344); x.lineTo(mx + 7, 344); x.stroke(); }
+    put(c.title, 68, 700, INK, 442, 880, 34); put(c.sub, 33, 400, PALE, 496, 900, 21) || wrap(c.sub, 21, 400, 900, 1).forEach(function (t) { put(t, 21, 400, PALE, 496, 940, 16); });
+    var rows = c.rows || null, r = rows ? 104 : 118, cy = rows ? 652 : 688, tk = rows ? 18 : 22, end = -Math.PI / 2 + (en ? 1 : -1) * Math.PI * 2 * Math.min(1, c.ring);
+    dot(M, cy, r + 48, "rgba(255,255,255,0.045)"); for (i = 0; i < 48; i++) { var g = i * Math.PI / 24, big = i % 6 === 0; dot(M + Math.cos(g) * (r + 36), cy + Math.sin(g) * (r + 36), big ? 5 : 2.2, big ? TEAL : "rgba(240,205,124,0.6)"); }
+    x.lineWidth = tk; x.strokeStyle = "rgba(240,205,124,0.18)"; x.beginPath(); x.arc(M, cy, r, 0, 7); x.stroke();
+    if (c.ring > 0) { x.strokeStyle = gold(M - r, cy - r, M + r, cy + r); x.lineCap = "round"; x.beginPath(); if (c.ring >= 1) x.arc(M, cy, r, 0, 7); else x.arc(M, cy, r, -Math.PI / 2, end, !en); x.stroke(); x.lineCap = "butt"; dot(M + Math.cos(end) * r, cy + Math.sin(end) * r, tk * 0.62, "#fff"); dot(M + Math.cos(end) * r, cy + Math.sin(end) * r, tk * 0.5, TEAL); }
+    put(c.big, rows ? 66 : 88, 700, GOLD, cy + (rows ? 14 : 18), r * 1.6, 28); put(c.small, rows ? 25 : 30, 400, PALE, cy + (rows ? 54 : 64), r * 1.6, 15);
+    if (rows) {
+      var num = rows.some(function (q) { return q[2]; }), side = en ? 110 : W - 110, far = en ? W - 110 : 110, sz = num ? 26 : 29, step = num ? 41 : 46, L = [];
+      rows.forEach(function (q) { wrap(q[1], sz, 400, q[2] ? 700 : 830, rows.length > 2 ? 1 : 2).forEach(function (t, n) { L.push([q[0], t, n ? "" : q[2], n]); }); });
+      if (L.length > 4 || (num && L.length > 3)) step = 34, sz = 23; if (L.length > 5) step = 162 / L.length, sz = 26 - L.length; L.forEach(function (q, n) { var ly = (num || L.length > 3 ? 848 : 872) + n * step; if (!num) { x.font = "400 " + sz + "px Cairo, sans-serif"; x.fillStyle = KIND[q[0]] || INK; x.fillText(q[1], M, ly); return; } x.textAlign = "start"; if (!q[3]) dot(side + (en ? 1 : -1) * 6, ly - 8, 6, KIND[q[0]] || TEAL); x.font = "400 " + sz + "px Cairo, sans-serif"; x.fillStyle = INK; x.fillText(q[1], side + (en ? 1 : -1) * 28, ly); if (q[2]) { x.textAlign = "end"; x.font = "700 " + sz + "px Cairo, sans-serif"; x.fillStyle = GOLD; x.fillText(q[2], far, ly); } x.textAlign = "center"; });
+      if (c.note) put(c.note, 20, 400, PALE, 1036, 800);
+    } else {
+      put(c.line, 40, 700, GOLD, 898, 900, 26); lawhAyah(x, c.ayah, M);
+    }
+    // the way to the app: words, and a code big enough to be read from a phone's screen
+    var top = 1050, bh = 236, qs = 5.8, qw = 33 * qs, ql = en ? W - 92 - bh + 22 : 92 + 22; box(92, top, W - 184, bh, 34); x.fillStyle = gold(92, top, W - 92, top + bh); x.fill();
+    box(ql - 8, top + (bh - 208) / 2, 208, 208, 16); x.fillStyle = "#fff"; x.fill();
+    var q0 = ql - 8 + (208 - qw) / 2, q1 = top + (bh - qw) / 2; x.fillStyle = "#0b1833"; LAWH_QR.split(",").forEach(function (h, ry) { var v = parseInt(h, 16).toString(2).padStart(33, "0"); for (var rx = 0; rx < 33; rx++) if (v[rx] === "1") x.fillRect(Math.round(q0 + rx * qs), Math.round(q1 + ry * qs), Math.round(q0 + (rx + 1) * qs) - Math.round(q0 + rx * qs), Math.round(q1 + (ry + 1) * qs) - Math.round(q1 + ry * qs)); });
+    var tx = en ? (92 + ql - 8) / 2 : (ql + 200 + W - 92) / 2, tw = W - 184 - 208 - 80;
+    put(rows ? (en ? "The “Lawh” app" : "تطبيق «لوْح»") : en ? "Try “Lawh” and recite too" : "جرّب «لوْح» وسمِّع حفظك أنت أيضًا", 36, 700, "#14213d", top + 92, tw, 24, tx);
+    put(en ? "Scan the code to install it" : "امسح الرمز لتنزيله", 28, 600, "#14213d", top + 138, tw, 20, tx); put(en ? "Free on Google Play, works offline" : "مجاني على Google Play، ويعمل دون إنترنت", 24, 400, "#2c2a1c", top + 178, tw, 17, tx);
+    return cv.toDataURL("image/png");
+  }
+  // the first ayah, whole, on one line or two; a longer one is left out: an ayah is never cut
+  function lawhAyah(x, t, M) {
+    var F = 'px "Amiri Quran"', w = ("\uFD3F" + t + "\uFD3E").split(" "), size = 42, wide = function (s) { x.font = size + F; return x.measureText(s).width; }; x.direction = "rtl"; x.fillStyle = "#fbf4e3";
+    while (size > 34 && wide(w.join(" ")) > 860) size -= 2; if (wide(w.join(" ")) <= 860) { x.fillText(w.join(" "), M, 992); x.direction = hzEn() ? "ltr" : "rtl"; return; }
+    size = 29; for (var n = 1, best = 0, gap = 1e9; n < w.length; n++) { var g = Math.max(wide(w.slice(0, n).join(" ")), wide(w.slice(n).join(" "))); if (g < gap) { gap = g; best = n; } }
+    if (gap <= 860) { x.fillText(w.slice(0, best).join(" "), M, 957); x.fillText(w.slice(best).join(" "), M, 1026); } x.direction = hzEn() ? "ltr" : "rtl";
+  }
+  // «أعِد الخاطئ فقط»: a practice on the places of the missed words (x, l, r), on the mushaf like any test. T.ag = {R: the report it came from,
+  // W: those words, back: its page} marks it: nothing is recorded (no ayah mark, date, log or resume point), and the report comes back at its end
+  function hzRepMissed() { return hzRepWords("x").concat(hzRepWords("l"), hzRepWords("r")); }
+  // a place around each group of missed ayat, one ayah before and after, only inside what was recited
+  function hzAgainPlaces(R, W, around) {
+    var idx = function (k) { var q = k.split(":"); return gIdx(+q[0], +q[1]); }, hit = {}, runs = [], out = [];
+    W.forEach(function (x) { hit[idx(x)] = 1; });
+    Object.keys(R.p.C).map(idx).sort(function (a, b) { return a - b; }).forEach(function (i) { var r = runs[runs.length - 1]; if (r && r[1] + 1 === i) r[1] = i; else runs.push([i, i]); });
+    runs.forEach(function (r) { var w = []; for (var i = r[0]; i <= r[1]; i++) if (hit[i]) w.push(i); if (around) out = out.concat(hzAround(w, r)); else w.forEach(function (g) { var l = out[out.length - 1]; if (l && l[1] + 1 === g) l[1] = g; else out.push([g, g]); }); });
+    return out;
+  }
+  function hzAgain(one) {
+    var R = HZREP, M = hzRepMissed(), W = typeof one === "string" ? [one] : M; if (!W.length) return; if (R.p.k === "w" && !R.old) return htAgain(R, W);
+    var P = hzAgainPlaces(R, W), b = gAy(P[0][0]), e = gAy(P[0][1]), back = location.hash;
+    hifzTestPages(b[0], b[1], true);
+    Object.assign(hifz.test, { ag: { R: R, W: W, M: M, back: back }, pl: P, pc: P.slice(1), pn: 1, pt: P.length, rv: 1, rw: R.p.jump, end: e[0] + ":" + e[1] });
+    hzAutoMic = R.p.rw > 0;   // recited by voice: the mic opens again by itself
+    if (!hzAutoMic) toast(HZ_AG_TIP);   // with the mic open the bubble says it (reciteCap)
+  }
+  var HZ_AG_TIP = "أعِد الآية المخفية من حفظك، وما تصيبه يُصحَّح في تقريرك.";
+  // the practice is over: the same report again on its page, with how many of the missed words came right this time
+  function hzAgainDone(t) {
+    var A = t.ag, C = hzClasses(t), ok = 0, n = 0, right = function (c, w) { return c.x.indexOf(w) < 0 && c.l.indexOf(w) < 0 && c.r.indexOf(w) < 0; };
+    A.W.forEach(function (x) {
+      var i = x.lastIndexOf(":"), c = C[x.slice(0, i)], w = +x.slice(i + 1); if (!c || c.u.indexOf(w) >= 0) return;
+      n++; if (right(c, w)) ok++;
+    });
+    A.M.forEach(function (x) { var i = x.lastIndexOf(":"), c = C[x.slice(0, i)], w = +x.slice(i + 1); if (c && c.u.indexOf(w) < 0 && right(c, w)) hzRepFix(A.R, x); });   // the ayah was said whole: all its missed words, not only the one pressed
+    history.replaceState(null, "", A.back); if (A.R.p.k === "t" && !A.R.old) tqPgRet = { rep: A.R }; hifzToggle();
+    hzRepAgain(A.R, ok, n);
+  }
+  function hzRepFix(R, x) { (R.p.fx = R.p.fx || {})[x] = 1; }
+  // the report comes back after a repeat: what was said right is corrected, and the first result stays beside the new one
+  function hzRepAgain(R, ok, n) {
+    HZREP = R; R.sel = ""; R.n = 0; R.open = true; R.again = [ok, n]; hzRepKeep(R); hzRepMount();
+  }
+  function hzAgainTxt(a) {   // only when the repeat corrected nothing: else the card's own line says it
+    if (!a[1]) return hzEn() ? "Nothing was heard in the repeat, so the result is as it was." : "لم يُسمع شيء في الإعادة، فالنتيجة كما هي.";
+    return hzEn() ? "Not right yet. Listen to it, then try once more." : "لم تصحّ الإعادة بعد. استمع إليها، ثم أعِدها على مهل.";
+  }
+  function hzRepNum(n) { return hzEn() ? String(n) : ar(n); }
+  function hzRepPc(sc) { return sc === null ? "—" : hzRepNum(sc) + (hzEn() ? "%" : "٪"); }
+  // ---- what the card says, worked out once from the pack and the sum (the kept list and the share text read it too)
+  // all: the ayat the reader chose (or recited, when no end was chosen); un: chosen and not recorded because never finished, half: begun only,
+  // late: heard after a gap (not counted), dim: heard but not clear; done: counted ones; part: something chosen is not in the result; F: words corrected in a repeat
+  function hzRepState(R) {
+    var p = R.p, S = R.sum, C = p.C, all = {}, seen = S.sk, o = { un: [], half: [], late: [], dim: [], done: [] };
+    (p.pl || []).forEach(function (r) { for (var i = r[0]; i <= r[1]; i++) all[gAy(i).join(":")] = 1; });
+    seen.forEach(function (k) { all[k] = 1; }); Object.keys(p.gv || {}).forEach(function (k) { delete all[k]; });
+    Object.keys(all).sort(akCmp).forEach(function (k) {
+      var c = C[k], q = c && c.q ? c.q.length : 0;
+      if (!c || (q && q === c.n)) (p.lt && p.lt[k] ? o.late : p.hf && p.hf[k] ? o.half : o.un).push(k);
+      else if (c.n && !hzClear(c.tw, c.n - c.tw, c.ob)) o.dim.push(k); else o.done.push(k);
+    });
+    // the others after the ayah waited for: one may have been said without being noticed, so they are called «after it», not «not heard»
+    if (o.late.length && !p.jump) { var w0 = o.un.concat(o.half, o.late).sort(akCmp)[0], mid = o.un.filter(function (k) { return akCmp(k, w0) > 0; }); if (mid.length) { o.mid = 1; o.late = o.late.concat(mid).sort(akCmp); o.un = o.un.filter(function (k) { return mid.indexOf(k) < 0; }); } }
+    o.gone = o.done.filter(function (k) { return C[k].n && C[k].l.length === C[k].n; }); o.heard = o.done.filter(function (k) { return o.gone.indexOf(k) < 0; });   // gone: left out while the reader went on
+    o.all = Object.keys(all).length; o.rest = o.un.concat(o.half, o.late, o.dim).sort(akCmp); o.stop = o.un.concat(o.half, o.late).sort(akCmp)[0] || "";
+    o.q = hzRepSum(C, "q"); o.part = o.rest.length > 0 || o.q > 0;
+    o.F = Object.keys(p.fx || {}).filter(function (x) { var i = x.lastIndexOf(":"), c = C[x.slice(0, i)], w = +x.slice(i + 1); return c && (c.x.indexOf(w) >= 0 || c.l.indexOf(w) >= 0 || c.r.indexOf(w) >= 0); }).length;
+    o.ok = S.words - S.wrong; o.sc0 = S.score; o.sc = S.score === null ? null : hzWordPct(o.ok + o.F, S.words); o.left = S.wrong - o.F;
+    // the medallion follows the first try (a corrected result is not a perfect one): 3 all right and sure, 2 from 90, 1 from 80, 0 no more than the ring
+    o.lv = o.part || o.sc === null ? 0 : o.sc0 === 100 && !S.uns ? 3 : o.sc0 >= 90 ? 2 : o.sc0 >= HZ_PASS ? 1 : 0;
+    return o;
+  }
+  function hzRepSum(C, c) { return Object.keys(C).reduce(function (n, k) { return n + (C[k][c] || []).length; }, 0); }
+  function hzAyCt(n, gen) { return hzEn() ? n + (n === 1 ? " ayah" : " ayat") : arCount(n, ["آية واحدة", gen ? "آيتين" : "آيتان", "آيات", "آية"]); }
+  function hzWdCt(n, gen) { return hzEn() ? n + (n === 1 ? " word" : " words") : arCount(n, ["كلمة واحدة", gen ? "كلمتين" : "كلمتان", "كلمات", "كلمة"]); }
+  // ayat in words: «الآية ٣», «الآيتان ٤ و٥», «الآيات ٣–٧ و٩»; over more than one surah each piece carries its name
+  function hzAyTxt(ks, gen) {
+    var en = hzEn(), P = [], last = -9, one = ks.every(function (k) { return k.split(":")[0] === ks[0].split(":")[0]; }), N = hzRepNum, no = function (k) { return +k.split(":")[1]; };
+    if (!one) { var o = {}; ks.forEach(function (k) { o[k] = 1; }); var L = hzRepPieces(o); return hzSharePieces(L, ltRangeUi).join(en ? ", " : "، "); }
+    ks.forEach(function (k) { var a = no(k); if (a === last + 1) P[P.length - 1][1] = a; else P.push([a, a]); last = a; });
+    if (P.length === 1 && P[0][1] === P[0][0] + 1) P = [[P[0][0], P[0][0]], [P[0][1], P[0][1]]];
+    var t = P.slice(0, 5).map(function (x) { return x[0] === x[1] ? N(x[0]) : N(x[0]) + "–" + N(x[1]); });
+    if (P.length > 5) t = [t.join(en ? ", " : "، ") + "…"]; else if (t.length > 1) t = [t.slice(0, -1).join(en ? ", " : "، "), t[t.length - 1]];
+    t = t.join(en ? " and " : " و");
+    return (en ? ks.length === 1 ? "ayah " : "ayat " : ks.length === 1 ? "الآية " : ks.length === 2 ? gen ? "الآيتين " : "الآيتان " : "الآيات ") + t;
+  }
+  function hzRepTitle(R) { var c = {}; (R.p.pl || []).forEach(function (r) { for (var i = r[0]; i <= r[1]; i++) c[gAy(i).join(":")] = 1; }); R.sum.sk.forEach(function (k) { c[k] = 1; }); var P = hzRepPieces(c), q = P[1] && P[1].map(function (k) { return k.split(":"); });
+    // two places of one surah: its name once
+    if (q && q[0][0] === q[1][0] && P[0].every(function (k) { return k.split(":")[0] === q[0][0]; })) return ltRangeUi({ r: P[0] }) + (hzEn() ? (P.length > 2 ? ", " : " and ") : P.length > 2 ? "، " : " و") + hzRepNum(+q[0][1]) + (q[0][1] === q[1][1] ? "" : "–" + hzRepNum(+q[1][1])) + (P.length > 2 ? "…" : "");
+    return hzSharePieces(P.slice(0, 2), ltRangeUi).join(hzEn() ? ", " : "، ") + (P.length > 2 ? "…" : ""); }
+  function hzRepKindName(R) { var en = hzEn(), k = R.p.k; return k === "w" ? (en ? "Word test, " + htLvEn(R.p.lv) : "اختبار الكلمات، " + htLvAr(R.p.lv)) : k === "t" ? (en ? "Talqin" : "التلقين") : R.p.jump ? (en ? "Review" : "المراجعة") : en ? "Test on the mushaf" : "اختبار المصحف"; }
+  // the medallion round the ring, like the ones in the margin of a mushaf: it opens once, without a sound. More of it with a higher result
+  function hzRepMedal(lv) {
+    if (!lv) return "";
+    var h = "", i, a, n = lv === 1 ? 8 : 16, pt = function (r, d) { a = d * Math.PI / 180; return (r * Math.cos(a)).toFixed(1) + " " + (r * Math.sin(a)).toFixed(1); };
+    if (lv > 1) { h = "M" + pt(62, -11.25); for (i = 0; i < 16; i++) h += "Q" + pt(80, i * 22.5) + " " + pt(62, i * 22.5 + 11.25); h = '<path class="rp-pet" d="' + h + 'Z"/><circle class="rp-rim" r="59"/>'; }
+    for (i = 0; i < n; i++) h += '<circle class="rp-dot" style="--i:' + i + '" r="' + (lv === 1 ? 2.4 : i % 2 ? 1.8 : 2.8) + '" transform="rotate(' + i * 360 / n + ') translate(0 ' + (lv === 1 ? -62 : -80) + ')"/>';
+    if (lv === 3) for (i = 0; i < 4; i++) h += '<path class="rp-fin" style="--i:' + i + '" transform="rotate(' + i * 90 + ')" d="M0 -98 L4 -90 L0 -84 L-4 -90 Z"/>';
+    return '<svg class="rp-medal" viewBox="-100 -100 200 200" aria-hidden="true">' + h + "</svg>";
+  }
+  // the ayat of the test in a row: counted, with a mistake, not clear, not heard, heard but not counted
+  function hzRepStrip(R, V) {
+    var C = R.p.C, is = function (l, k) { return l.indexOf(k) >= 0; }, ks = V.done.concat(V.rest).sort(akCmp), wide = ks.length <= 14, runs = [];
+    ks.forEach(function (k) {
+      var c = is(V.late, k) ? "t" : is(V.dim, k) ? "u" : is(V.gone, k) ? "l" : is(V.done, k) ? !C[k].bad ? "o" : C[k].x.length ? "x" : C[k].l.length ? "m" : C[k].r.length ? "r" : "x" : "n", l = runs[runs.length - 1];
+      if (!wide && l && l[0] === c) l[1]++; else runs.push([c, 1, k]);
+    });
+    return '<div class="rp-strip' + (wide ? "" : " many") + '" aria-hidden="true">' + runs.map(function (r) { return '<i class="s-' + r[0] + '" style="flex-grow:' + r[1] + '">' + (wide ? hzRepNum(+r[2].split(":")[1]) : "") + "</i>"; }).join("") + "</div>";
+  }
+  // which ayat were counted, which were not, why, and how to go on
+  function hzRepWhy(R, V) {
+    var en = hzEn(), row = function (c, sym, t, ks) { return ks.length ? '<li class="s-' + c + '"><b aria-hidden="true">' + sym + "</b><span>" + t + "</span><strong>" + hzAyTxt(ks).replace(/[^\s،,]+–[^\s،,]+/g, '<span class="rp-nb">$&</span>') + "</strong></li>" : ""; }, more = V.un.concat(V.half, V.late), t = "", tal = R.p.k === "t";
+    var h = '<ul class="rp-rows">' + row("o", "✓", en ? "Heard and counted" : "سُمعت وحُسبت", V.heard) + row("l", "⋯", en ? "Not heard along the way" : "لم تُسمع وسط القراءة", V.gone) + row("u", en ? "?" : "؟", en ? "Heard, not clear enough" : "سُمعت ولم تتضح", V.dim) + row("n", "…", en ? "Begun, not finished" : "بدأتَها ولم تكتمل", V.half) +
+      row("n", "○", hzRepSum(R.p.C, "l") ? en ? "Not heard, not counted" : "لم تُسمع ولم تُحسب" : en ? "Not heard" : "لم تُسمع", V.un) + row("t", "", V.mid ? en ? "After it, not counted" : "بعدها، ولم تُحسب" : en ? "Heard, not counted" : "سُمعت ولم تُحسب", V.late) + "</ul>";
+    if (V.stop && !R.p.jump && (V.late.length || !tal && more.length > 1)) {
+      var a = hzAyTxt([V.stop]);
+      t = V.late.length ? en ? "Counting stopped at " + a + ", which was not heard" + (V.half.length ? " to its end" : "") + ": " + (tal ? "talqin" : "the test") + " goes ayah by ayah and passes none it has not heard." : "توقّف الحساب عند " + a + (V.half.length ? " لأنها لم تكتمل، " : " لأنها لم تُسمع، ") + (tal ? "فالتلقين يسير" : "فالاختبار يسير") + " آيةً بعد آية ولا يتجاوز آية لم يسمعها."
+        : en ? "Nothing after " + a + " is counted until it is heard: the test goes ayah by ayah." : "لا يُحسب ما بعد " + a + " حتى تُسمع، فالاختبار يسير آيةً بعد آية.";
+      t = '<p class="rp-note">' + t + "<span>" + (R.p.k === "w" ? en ? "Say it again more clearly, or tap the hidden word to show it, then go on." : "أعِدها بصوت أوضح، أو المس الكلمة المخفية لتظهر، ثم أكمل."
+        : en ? "Say it again more clearly, or tap “Remind me” to show the next word, then go on." : "أعِدها بصوت أوضح، أو المس «ذكِّرني» لتظهر الكلمة التالية، ثم أكمل.") + "</span></p>";
+      if (tal) t = t.replace(/<span>.*<\/span>/, "<span>" + (en ? "Say it more clearly next time, or tap the hidden word to show it." : "أعِدها بصوت أوضح في المرة القادمة، أو المس الكلمة المخفية لتظهر.") + "</span>");
+    }
+    return (V.rest.length || V.gone.length ? hzRepStrip(R, V) + h : "") + t;
+  }
+  // the ayah «أكمل» goes on from
+  function hzRepFrom(R) { var r = R.res, m = r && r.state; return !r ? null : r.kind === "m" ? (m.at || m.s + ":" + m.a).split(":").slice(0, 2).join(":") : r.hash.split("/")[2] + ":" + en2n(r.label); }
+  function en2n(t) { return +(/([٠-٩0-9]+)\D*$/.exec(t) || [0, "1"])[1].replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }); }
+  function hzRepBtns(R, V) {
+    var en = hzEn(), S = R.sum, b = [], miss = hzRepMissed().length, B = function (id, i, t) { return [id, ic(i) + " <span>" + t + "</span>"]; }, f = !R.old && hzRepFrom(R);
+    if (R.p.k === "t" && !R.old) return tqRepBtns(R, V, B);
+    if (V.rest.length) b.push(B("rest", f ? "play" : "mic", f ? en ? "Go on from ayah " + (+f.split(":")[1]) : "أكمل من الآية " + ar(+f.split(":")[1]) : V.done.length ? en ? "Recite the rest" : "سمّع الباقي" : en ? "Recite it again" : "سمّعها من جديد"));
+    var weak = S.score !== null && !V.F && !V.part && S.score < HZ_PASS && miss > 5 ? hzRepWeak(R) : null;
+    if (weak) b.push(B("learn", "wave", (en ? "Listen and repeat " : "استمع وردّد ") + hzAyTxt(weak, true)));
+    if (!miss && !V.rest.length && S.score !== null) b.push(B("done", "check", en ? "Done" : "تم"));
+    if (miss) b.push(B("again", "rep", hzAgainLbl(V.F)));
+    if (S.score !== null && V.done.length) b.push(B("share", "share", en ? "Share" : "شارك"));
+    return b;
+  }
+  // the repeat button names what it repeats: with no word wrong or reminded, only what was not heard
+  function hzAgainLbl(F) {
+    var en = hzEn(); if (F) return en ? "Repeat what is left" : "أعِد ما بقي";
+    return hzRepWords("x").length || hzRepWords("r").length ? en ? "Repeat mistakes only" : "أعِد الخاطئ فقط" : en ? "Repeat what was not heard" : "أعِد ما لم يُسمع";
+  }
+  // where a weak result begins: from the first ayah with a mistake, five ayat at most, to be learnt again by talqin
+  function hzRepWeak(R) {
+    var C = R.p.C, ks = Object.keys(C).sort(akCmp).filter(function (k) { return C[k].bad; }), q = ks[0].split(":"), o = [];
+    for (var a = +q[1]; o.length < 5 && C[q[0] + ":" + a]; a++) o.push(q[0] + ":" + a);
+    while (!C[o[o.length - 1]].bad) o.pop(); return o;
+  }
+  function hzRepCard(R, V) {
+    var en = hzEn(), S = R.sum, N = hzRepNum, num = function (c) { return hzRepWords(c).length; }, kinds = hzRepKinds(), few = S.score === null, unitW = V.part && (V.all === 1 || !V.rest.length);
+    var why = micWhy(R.snd, S.words + S.uns, num("x") + num("l") + num("u") + num("q"), num("u") + num("q") + num(R.p.k === "w" ? "x" : "l")) || (R.old ? R.why || "" : ""); if (why) R.why = why;   // in the word test a word not heard is a wrong one
+    var big = !V.part ? "<b class=\"rp-pc\">" + hzRepPc(V.sc) + "</b>" + (V.F ? "<small>" + (en ? "after repeat" : "بعد الإعادة") + "</small>" : "") : unitW ? "<b>" + N(S.words) + "</b><small>" + (en ? "of " : "من ") + hzWdCt(S.all, true) + "</small>" : "<b" + (V.heard.length || en ? ">" + V.heard.length : ' class="rp-zero">صفر').replace(/\d+/, N) + "</b><small>" + (en ? "of " : "من ") + hzAyCt(V.all, true) + "</small>";
+    var p = V.part ? unitW ? S.words * 100 / S.all : V.heard.length * 100 / V.all : V.sc || 0, at = Math.min(0, HZREP.t0 - Date.now());
+    var words = few || !S.words ? "" : en ? V.ok + " of " + hzWdCt(S.words) + " right" + (V.part ? " in what was counted" : V.F ? " the first time" : "") + (V.F || V.part && S.wrong ? " (" + S.score + "%)" : "") + (V.F ? ", then " + V.F + " corrected" : "") : "أصبتَ " + ar(V.ok) + " من " + hzWdCt(S.words, true) + (V.part ? " مما حُسب" : V.F ? " أول مرة" : "") + (V.F || V.part && S.wrong ? " (" + ar(S.score) + "٪)" : "") + (V.F ? "، ثم صحّحتَ " + hzWdCt(V.F, true) : "");
+    var praise = few ? "" : V.part ? "" : V.F ? V.left ? en ? "Well done, " + hzWdCt(V.left) + " left." : "أحسنت، بقيت " + hzWdCt(V.left) + "." : en ? "Well done, every mistake is corrected." : "أحسنت، صحّحتَ كل ما أخطأتَ فيه." : S.wrong && S.score < HZ_PASS && !load("simpleTxt", false) ? hzRepPraise(S.score, S.wrong, S.uns) : hzRepPraise(S.score, S.wrong, S.uns);
+    var h = '<div class="rp-body lv' + V.lv + (Date.now() - HZREP.t0 < 1500 ? " rp-new" : "") + '" style="--at:' + at + 'ms">' +
+      '<p class="rp-sub">' + (R.old ? hzRepDay(R) + (en ? ", " : "، ") : "") + hzRepKindName(R) + "</p>" +
+      '<div class="rp-seal">' + hzRepMedal(V.lv) + '<div class="rp-ring' + (V.part ? " part" : V.F ? " fixed" : V.sc !== null && V.sc < HZ_PASS ? " low" : "") + '" style="--p:' + p + (V.F ? ";--p0:" + V.sc0 : "") + '">' + big + "</div></div>" +
+      (praise ? '<p class="rp-praise">' + praise + "</p>" : "") +
+      (few ? '<p class="rp-ok few">' + (V.late.length && !S.words ? en ? "Nothing was counted: counting stopped at " + hzAyTxt([V.stop]) + "." : "لم يُحسب شيء، فقد توقّف الحساب عند " + hzAyTxt([V.stop]) + "." : S.words ? hzFewTxt(S.words, S.all, R.p.k === "t" && num("q") === S.uns) : num("u") ? en ? "The app was not sure of any word, so no result was recorded." : "لم يتأكد التطبيق من أي كلمة، فلم تُسجَّل نتيجة." : en ? "The app heard no word, so no result was recorded." : "لم يسمع التطبيق أي كلمة، فلم تُسجَّل نتيجة.") + "</p>" : '<p class="rp-ok">' + words + "</p>") +
+      (R.again && !R.again[0] ? '<p class="rp-hint">' + hzAgainTxt(R.again) + "</p>" : "") +
+      (kinds.some(function (c) { return c !== "q" || !V.late.length; }) ? '<div class="rp-chips">' + kinds.filter(function (c) { return c !== "q" || !V.late.length; }).map(function (c) { return '<button type="button" class="rp-chip rp-' + c + '" data-k="' + c + '">' + hzRepSym(c) + "<span>" + hzRepCt(c, num(c)) + "</span></button>"; }).join("") + "</div>" : "") +
+      hzRepWhy(R, V) + (why ? '<p class="rp-hint rp-snd">' + why + "</p>" : "") + ((num("u") || num("l")) && !few ? '<p class="rp-hint">' + (num("l") ? en ? "A word not heard" + (V.un.length ? " along the way" : "") + " counts as missed" + (num("u") ? "; “not sure” does not count at all." : ".") : "الكلمة التي لم تُسمع" + (V.un.length ? " وسط القراءة" : "") + " تُحسب ناقصة" + (num("u") ? "، و«لم يتأكد» لا يدخل في النتيجة." : ".") : en ? "“Not sure” is not a mistake and does not count in the result." : "«لم يتأكد» ليس خطأً، ولا يدخل في النتيجة.") + "</p>" : "") +
+      (V.F && !few ? '<p class="rp-hint">' + (en ? "Your correction is saved. Your " + (R.p.k === "t" && !R.lock ? "map follows" : "review date and map follow") + " your first try." : "حُفظ تصحيحك، أما " + (R.p.k === "t" && !R.lock ? "خريطة الحفظ" : "موعد المراجعة وخريطة الحفظ") + " فبحسب قراءتك الأولى.") + "</p>" : "") +
+      (R.old ? "" : (R.kept ? '<p class="rp-hint hz-kept">' + R.kept + "</p>" : "") + hzRepNextHtml(R.next)) +
+      (R.prev == null || V.F || V.part ? "" : '<p class="rp-next">' + (en ? "Last time " + R.prev + "%, now " + S.score + "%" : "آخر مرة " + ar(R.prev) + "٪، والآن " + ar(S.score) + "٪") + "</p>");
+    var b = hzRepBtns(R, V);
+    h += '<p class="rp-hint rp-foot">' + (en ? "The correction is automatic and may be wrong; it does not replace a teacher." : "التصحيح آلي وقد يخطئ، ولا يغني عن المعلّم.") + "</p>";
+    if (R.inv) h += '<div class="hz-note tq-inv" id="tqInv" role="status"><span class="tq-tx">أتريد أن يتابعك الشيخ كل يوم؟ <button type="button" class="tq-lnk" id="tqInvGo">ابدأ برنامج الحفظ</button></span><button type="button" class="hz-ib tq-x" id="tqInvX" aria-label="إغلاق">' + ic("x") + "</button></div>";
+    return h + (b.length ? '<div class="rp-btns n' + b.length + '">' + b.map(function (x, i) { return '<button type="button"' + (i || x[0] === "share" ? "" : ' class="rp-main"') + ' data-b="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" : "") + "</div>";
+  }
+  // the number with its kind: «خطأ واحد», «٣ أخطاء», «٥ كلمات لم تُسمع» (words: the rows under it count ayat)
+  function hzRepCt(c, n) { return hzEn() ? c === "x" ? n + (n === 1 ? " mistake" : " mistakes") : c === "u" ? hzUnsTxt(n) : hzWdCt(n) + " " + (c === "r" ? "after a reminder" : HZKIND[c][2]) : c === "x" ? arCount(n, ["خطأ واحد", "خطآن", "أخطاء", "خطأ"]) : c === "u" ? hzUnsTxt(n) : n === 2 && c !== "r" ? "كلمتان " + (c === "f" ? "صُحِّحتا" : "لم تُسمعا") : hzWdCt(n) + " " + HZKIND[c][1]; }
+  function hzRepSym(c) { return '<b aria-hidden="true">' + (c === "u" && hzEn() ? "?" : HZKIND[c][0]) + "</b>"; }
+  // one word of a kind: its place, then «استمع», «أعِدها بصوتك» and, for a word said wrong or not heard, the objection
+  function hzRepWalk(R) {
+    var en = hzEn(), l = hzRepWords(R.sel), x = l[R.n], i = x.lastIndexOf(":"), k = x.slice(0, i), left = hzRepLeft(), was = R.ob[x], shut = R.lock || (R.p.k === "w" && !R.old && !htChainOf(k));   // shut: recorded before the app was closed, or added to the review
+    var can = !R.old && (was || R.sel === "x" || R.sel === "l"), miss = "xlr".indexOf(R.sel) >= 0;
+    return '<div class="rp-nav rp-' + R.sel + (l.length < 2 ? " one" : "") + '"><button type="button" class="rp-ib" data-d="-1" aria-label="' + (en ? "Previous place" : "الموضع السابق") + '">' + ic(en ? "left" : "right") + '</button><span class="rp-at" aria-live="polite"><small>' + HZKIND[R.sel][en ? 2 : 1] + " " + (en ? R.n + 1 + " of " + l.length : ar(R.n + 1) + " من " + ar(l.length)) + (en ? ", " : "، ") + hzAyTxt([k]) +
+      '</small><span class="ay-text" lang="ar" dir="rtl">' + rWords(k)[+x.slice(i + 1)] + '</span></span><button type="button" class="rp-ib" data-d="1" aria-label="' + (en ? "Next place" : "الموضع التالي") + '">' + ic(en ? "right" : "left") + "</button>" +
+      '<div class="rp-acts"><button type="button" data-w="hear">' + ic("aplay") + " <span>" + (en ? "Listen" : "استمع") + "</span></button>" + (miss ? '<button type="button" class="rp-main" data-w="say">' + ic("mic") + " <span>" + (en ? "Say it again" : "أعِدها بصوتك") + "</span></button>" : "") + "</div>" +
+      (can ? '<button type="button" class="rp-ob"' + (shut || (!was && left < 1) ? " disabled" : "") + ">" + (shut ? "<span>" + (R.lock ? en ? "Added to your review, so it can no longer be changed" : "أُضيفت إلى مراجعتك، فلا يمكن تعديلها" : en ? "Recorded before you resumed, so it can no longer be changed" : "سُجِّلت قبل الاستئناف، فلا يمكن تعديلها") + "</span>" : was ? "<span>" + (en ? "Take the objection back" : "تراجع عن الاعتراض") + "</span>" : "<span>" + (en ? "I read it correctly" : "قرأتُ بشكل صحيح") + "</span> <small>" + (left < 1 ? en ? "no objections left" : "لم يبقَ لك اعتراض" : en ? left + " left" : "بقي لك " + arCount(left, ["اعتراض واحد", "اعتراضان", "اعتراضات", "اعتراضًا"])) + "</small>") + "</button>" : "") + "</div>";
+  }
+  function hzRepDraw() {
+    var R = HZREP, d = document.getElementById("rp"), en = hzEn(), N = hzRepNum, V = hzRepState(R), kinds = hzRepKinds(), num = function (c) { return hzRepWords(c).length; }, title = hzRepTitle(R);
+    var res = !V.part ? hzRepPc(V.sc) : V.rest.length && V.all > 1 ? (en ? V.heard.length + " of " + hzAyCt(V.all) : ar(V.heard.length) + " من " + hzAyCt(V.all, true)) : en ? R.sum.words + " of " + hzWdCt(R.sum.all) : ar(R.sum.words) + " من " + hzWdCt(R.sum.all, true);
+    var say = (en ? "Result: " : "النتيجة: ") + res + ". " + kinds.map(function (c) { return hzRepCt(c, num(c)); }).join(en ? ", " : "، "), bd = d.querySelector(".rp-body"), y = bd && R.open ? bd.scrollTop : 0;
+    d.innerHTML = '<div class="rp-top">' + (R.sel ? '<button type="button" class="rp-bk" data-d="0">' + ic(en ? "left" : "right") + "<span>" + (en ? "Report" : "التقرير") + '</span></button><div class="rp-seg">' + kinds.map(function (c) { return '<button type="button" class="rp-' + c + '" data-k="' + c + '" aria-pressed="' + (c === R.sel) + '" aria-label="' + hzRepCt(c, num(c)) + '">' + hzRepSym(c) + N(num(c)) + "</button>"; }).join("") + "</div>" :
+      '<button type="button" class="rp-line" aria-expanded="' + R.open + '" aria-label="' + say + '">' + (R.open ? '<b class="rp-ti">' + title + "</b>" : '<b class="rp-pc' + (V.part ? " part" : "") + '">' + res + '</b><span class="rp-ms">' + (kinds.map(function (c) { return '<span class="rp-m rp-' + c + '">' + hzRepSym(c) + N(num(c)) + "</span>"; }).join("") || (R.sum.score === null ? "" : '<span class="rp-m rp-o"><b aria-hidden="true">✓</b><span>' + (en ? "no mistake" : "لم يظهر خطأ") + "</span></span>")) + "</span>") + '<i aria-hidden="true"></i></button><button type="button" class="rp-ib" data-b="end" aria-label="' + (en ? "Close the report" : "إغلاق التقرير") + '">' + ic("x") + "</button>") + "</div>" +
+      (R.open ? hzRepCard(R, V) : "") + (R.sel ? hzRepWalk(R) : "");
+    var on = function (q, f) { var e = d.querySelector(q); if (e) e.onclick = f; }, line = d.querySelector(".rp-line"), x = R.sel && hzRepWords(R.sel)[R.n];
+    if (line) line.onclick = function () { R.open = !R.open; hzRepDraw(); hzRepPaint(); d.querySelector(".rp-line").focus({ preventScroll: true }); };
+    d.querySelectorAll("[data-k]").forEach(function (b) { b.onclick = function () { hzRepPick(b.dataset.k, 0); }; });
+    d.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () {
+      var j = +b.dataset.d, m = hzRepWords(R.sel).length; if (!j) return hzRepShut();
+      hzRepPick(R.sel, (R.n + j + m) % m); var e = d.querySelector('[data-d="' + j + '"]'); if (e) e.focus({ preventScroll: true });
+    }; });
+    on('[data-b="again"]', function () { hzAgain(); }); on('[data-b="share"]', hzRepShare); on('[data-b="rest"]', hzRepRest);
+    on('[data-b="end"]', function () { var old = R.old; hzRepEnd(); if (!old) toast(en ? "Kept in Memorise › Recitation reports" : "التقرير محفوظ في: الحفظ › تقارير التسميع"); });
+    on('[data-b="done"]', function () { d.querySelector('[data-b="end"]').click(); });
+    on('[data-b="learn"]', function () { var k = hzRepWeak(R), a = k[0].split(":"), z = k[k.length - 1].split(":"); hzRepEnd(); save("talqin", { s: +a[0], a: +a[1], b: +z[1], n: load("talqin", { n: 3 }).n || 3 }); location.hash = "#/talqin/" + a[0]; });
+    on('[data-w="hear"]', function () { var q = x.split(":"); player.playRange(+q[0], +q[1], +q[1], 1); }); on('[data-w="say"]', function () { player.stop(); hzAgain(x); });
+    on(".rp-ob", function () { hzRepObject(x); });
+    if (R.p.k === "t" && !R.old) tqRepBind(R, d);
+    if (y) d.querySelector(".rp-body").scrollTop = y;
+    document.body.classList.add("has-rp"); document.body.classList.toggle("rp-open", R.open); document.body.classList.toggle("rp-walk", !!R.sel); hzRepTop(d);
+  }
+  function hzRepPick(c, n) { HZREP.open = false; HZREP.sel = c; HZREP.n = n; hzRepDraw(); hzRepPaint(); hzRepShow(); }
+  // from the words back to the card, from the card to the line; false = nothing was open
+  function hzRepShut() { var R = HZREP; if (!R || !(R.open || R.sel)) return false; R.open = !!R.sel; R.sel = ""; hzRepDraw(); hzRepPaint(); return true; }
+  // «أكمل»: the test goes on where it was ended. Its recording is taken back first (as for an objection), so the next report is of the whole of it; when
+  // that is no longer possible (another day, a kept report), the ayat left are a new test
+  // the ayat left of a word test: of a review they are its places; of the reader's own test they are «من الآية … إلى الآية …» (hzTestBegin drops the end of a test that is not a review)
+  function hzRepWords1(R, P) {
+    var b = gAy(P[0][0]), e = gAy(P[0][1]), lv = R.p.lv || ((R.p.parts || [])[0] || {}).lv || load("hifzTest", {}).lv || 25;   // a kept report has no parts, only the level
+    if (P.length > 1 || e[0] !== b[0] || (!R.old && hzFrom)) return hzTestBegin(P, "w", 0, true, P[0][1] - P[0][0] + 1);
+    hzRepEnd(); hzFrom = false; hzResumeClear(); save("hifzTest", { lv: lv, s: b[0], from: b[1], to2: e[1] });
+    if (location.hash === "#/hifztest/" + b[0]) route(); else location.hash = "#/hifztest/" + b[0];
+  }
+  function hzRepRest() {
+    var R = HZREP, V = hzRepState(R), r = R.old ? null : R.res, P = [], w = R.p.k === "w", last = -9;
+    if (r && w && htGoOn(r)) return;
+    if (r && !w && hzRepBack()) { r.state.ob = R.ob; r.state.fx = R.p.fx; hzRepDrop(R.t); hzAutoMic = R.p.rw > 0; hzResumeSet(r); return hzResumeGo(); }
+    V.rest.forEach(function (k) { var q = k.split(":"), g = gIdx(+q[0], +q[1]); if (g === last + 1) P[P.length - 1][1] = g; else P.push([g, g]); last = g; });
+    hzAskLeave(function () { if (!V.done.length) hzRepDrop(R.t); if (R.p.rw || V.late.length) { if (w) htGoMic = true; else hzAutoMic = true; } if (w) hzRepWords1(R, P); else hzTestBegin(P, "m", R.p.jump, false, P[0][1] - P[0][0] + 1); });
+  }
+  function hzRepWipe() {
+    view.querySelectorAll(".rp-w").forEach(function (x) { x.remove(); });
+    view.querySelectorAll(".rp-t").forEach(function (x) { x.replaceWith(document.createTextNode(x.dataset.w)); });
+  }
+  // the marks: every kind, or only the one being walked through; over the page's word boxes, or round the word itself in the text view
+  function hzRepPaint() {
+    if (!HZREP) return;
+    if (HZREP.p.k === "w" && !HZREP.old) return htRepPaint();
+    hzRepWipe();
+    var R = HZREP, box = function (p) { return view.querySelector('.page-box[data-p="' + p + '"]'); }, text = {}, sym = function (c) { return c === "u" && hzEn() ? "?" : HZKIND[c][0]; };
+    (R.sel ? [R.sel] : hzRepKinds()).forEach(function (c) {
+      hzRepWords(c).forEach(function (x, n) {
+        var q = x.split(":"), k = q[0] + ":" + q[1], cls = "rp-" + c + (R.sel && n === R.n ? " cur" : "");
+        if (/^#\/s\//.test(location.hash)) { if (+q[0] === currentSurah) (text[q[1]] = text[q[1]] || {})[q[2]] = [c, cls]; }
+        else wordBoxes(+q[0], +q[1], rWords(k), +q[2], box, "rp-w " + cls, c);
+      });
+    });
+    view.querySelectorAll(".rp-w").forEach(function (e) { e.innerHTML = "<b>" + sym(e.dataset.k) + "</b>"; });
+    Object.keys(text).forEach(function (a) {
+      var e = view.querySelector('.ayah[data-a="' + a + '"]'); if (!e) return;
+      var no = e.querySelector(".ayah-no"), end = "", ws = rWords(currentSurah + ":" + a), y = no; while (y) { end += y.outerHTML || y.nodeValue; y = y.nextSibling; }
+      e.innerHTML = ws.map(function (w, i) { var m = text[a][i]; return m ? '<span class="rp-t ' + m[1] + '" data-w="' + w + '"><b>' + sym(m[0]) + "</b>" + w + "</span>" : w; }).join(" ") + " " + end;
+    });
+  }
+  // the word being looked at is brought into view, on its own page
+  function hzRepShow() {
+    var R = HZREP, x = R.sel && hzRepWords(R.sel)[R.n]; if (!x) return;
+    var q = x.split(":"), k = q[0] + ":" + q[1], cur = view.querySelector(".rp-w.cur, .rp-t.cur, .ht-rp.cur"), pg = 0;
+    if (!cur && !R.go && !hzRepOwn(R)) {
+      R.go = 1;   // one try: a page without the word must not turn for ever
+      if (/^#\/s\//.test(location.hash)) history.replaceState(null, "", "#/s/" + q[0] + "/" + q[1]);
+      else { wordBoxes(+q[0], +q[1], rWords(k), +q[2], function (p) { pg = pg || p; return null; }, ""); history.replaceState(null, "", "#/p/" + (pg || pageOf(+q[0], +q[1]))); }
+      route(); return;
+    }
+    R.go = 0; if (!cur) return;
+    var r = cur.getBoundingClientRect(), top = document.getElementById("rp").getBoundingClientRect().bottom + 12, low = innerHeight - 100;
+    if (r.top < top || r.bottom > low) window.scrollBy({ top: r.top - Math.max(top, innerHeight * 0.4), behavior: "auto" });
+  }
+  // ---------- 5.59: the same report after the word test ----------
+  // A word test is recorded part by part (10 ayat, or one place), so its result is a list of parts, kept in q.hifzTest.rp (and so in the resume point):
+  // {s, a, b: its ayat, lv, v: a letter per word (htPack), d: its day, rev / rvw (as hzRecord's), last: nothing comes after it, end: the test ends
+  // here, rw: said by voice, ob: ["s:a:w"] the words objected to}. One report for all of them, once the test ends.
+  // htChain = the parts recorded one after the other since the app opened, with the stored text of the keys before the first and after the last:
+  // an objection puts those keys back and records the same parts again, in order
+  var htLate = {}, htSnd = null, htChain = null, htAg = null, HT_OWN = { hifzTest: 1, asrStats: 1 };
+  function htLvAr(lv) { return { 25: "إخفاء ربع الكلمات", 50: "إخفاء نصف الكلمات", 100: "إخفاء كل الكلمات" }[lv] || "أكثر من مستوى إخفاء"; }
+  function htLvEn(lv) { return { 25: "a quarter of the words hidden", 50: "half of the words hidden", 100: "all words hidden" }[lv] || "more than one level"; }
+  // the hidden words of the parts in one class each, as hzClasses: x wrong or left out, r opened by a tap, u not sure. Words shown from the start are not counted
+  function htClasses(parts) {
+    var C = {};
+    parts.forEach(function (pk) {
+      var i = 0;
+      for (var a = pk.a; a <= pk.b; a++) {
+        var n = rWords(pk.s + ":" + a).length; if (/^\.+$/.test(pk.v.slice(i, i + n))) { i += n; continue; }   // left unread when the test was ended with ✕ (htCut)
+        var c = C[pk.s + ":" + a] = { x: [], l: [], r: [], u: [], n: 0 };
+        for (var j = 0; j < n; j++) { var k = { "0": "x", t: "r", "2": "u", v: "-", o: "-", ".": "-" }[pk.v.charAt(i++)]; if (k !== "-") c.n++; if (k && k !== "-") c[k].push(j); }
+        c.bad = c.x.length + c.r.length; c.tw = c.n - c.u.length; c.ob = (pk.ob || []).filter(function (x) { return x.indexOf(pk.s + ":" + a + ":") === 0; }).length;
+      }
+    });
+    return C;
+  }
+  function htRepPack(parts) {
+    var l = parts[parts.length - 1] || { s: +(Object.keys(htLate)[0] || "1").split(":")[0], d: todayStr(), lv: load("hifzTest", {}).lv || 0 };   // none: heard, and nothing of it counted
+    return { k: "w", parts: parts, C: htClasses(parts), s: l.s, d: l.d, lv: parts.every(function (x) { return x.lv === l.lv; }) ? l.lv : 0, rw: parts.some(function (x) { return x.rw; }) ? 1 : 0 };
+  }
+  function hzOr(v, d) { return v == null ? d : v; }   // a test begun before the update has no rh / rx
+  // everything one part leaves in the storage; returns the parts of the test so far. The letters alone decide it, so it can be done again
+  function htPartWrite(pk) {
+    var C = htClasses([pk]), s = pk.s, cnt = Q.s[s - 1][3], mk = {}, bad = {}, tw = {}, h = 0, x = 0, uns = 0, ob = 0, rh = 0, rx = 0, no = 0, T = load("hifzTest", {}), sps = {};   // rh / rx: the words and the wrong ones of the recorded ayat
+    Object.keys(C).forEach(function (k) {
+      var c = C[k]; h += c.tw; x += c.bad; uns += c.u.length; ob += c.ob;
+      if (c.n && !hzClear(c.tw, c.u.length, c.ob)) { no++; return; }   // not clear: not recorded, as in hzTestSum
+      rh += c.tw; rx += c.bad; mk[k] = !c.bad; bad[k] = c.bad; tw[k] = c.tw;   // partial levels hide only some words
+    });
+    if (pk.v.indexOf(".") >= 0) no++;   // ended before its last word: never the whole surah
+    asrStat("ok", h - x); asrStat("bad", x);
+    // ss: the surah's ayat done one after the other in this test; acc: the whole range; rp: the parts (one done again replaces itself and what followed)
+    var q0 = T.ss && T.ss.s === s && T.ss.to === pk.a - 1 ? T.ss : { s: s, a1: pk.a, h: 0, m: 0 }, q1 = T.ss = { s: s, a1: q0.a1, to: pk.b, h: q0.h + h, m: q0.m + x, u: (q0.u || 0) + uns, ob: (q0.ob || 0) + ob, rh: hzOr(q0.rh, q0.h) + rh, rx: hzOr(q0.rx, q0.m) + rx, no: (q0.no || 0) + no };
+    if (pk.rev) { var A = T.acc || { h: 0, m: 0 }; T.acc = { h: A.h + h, m: A.m + x }; }
+    var rp = T.rp || [], at = rp.findIndex(function (y) { return y.s === s && y.a === pk.a; }); rp = T.rp = (at < 0 ? rp : rp.slice(0, at)).concat(pk);
+    save("hifzTest", T);
+    // 5.57: pa = the parts so far, so a unit recited part by part is scheduled
+    var pa = T.pa, sp = sps[s] = q1.rh ? hzWordPct(q1.rh - q1.rx, q1.rh) : q1.no ? 0 : 100;
+    if (!pa || !pa.d || dayNum(new Date()) - parseDay(pa.d) > HZ_STALE_DAYS) pa = {};
+    hzRecord(mk, rh ? hzWordPct(rh - rx, rh) : uns ? 0 : 100, { bad: bad, tw: tw, rev: pk.rev, rvw: pk.rvw, memo: function () { return q1.a1 === 1 && q1.to === cnt && !q1.no; }, sp: sps, parts: pa, last: pk.last });
+    T = load("hifzTest", {}); if (pk.last) { delete T.pa; delete T.rp; } else T.pa = pa; save("hifzTest", T);
+    syncAlarms();
+    if (q1.rh || !q1.no) { var res = load("hifzScores", {}); res[s] = { d: todayStr(), score: sp }; save("hifzScores", res); }   // of the recorded ayat, as sp
+    if ((q1.h || !q1.no) && !hzFew(q1.h, q1.u, q1.ob)) {   // enough was sure (or nothing was hidden)
+      lastTestSave({ k: "w", r: [s + ":" + (q1.a1 || pk.a), s + ":" + q1.to], sc: q1.h ? hzWordPct(q1.h - q1.m, q1.h) : 100, wh: q1.h, wm: q1.m, lv: pk.lv });
+    }
+    if (pk.end) htEndSave(htRepPack(rp));
+    return rp;
+  }
+  // ✕ in the middle of a part: what is left of it, by the rule of hzSettleW (an ayah counts when none of its hidden words is left, or when the reader
+  // opened a word of it). The letters of the other ayat become dots, and the part stops at the last ayah that counts. null: no ayah counts
+  function htCut(pk) {
+    var i = 0, v = "", hi = 0, len = 0;
+    for (var a = pk.a; a <= pk.b; a++) {
+      var n = rWords(pk.s + ":" + a).length, y = pk.v.slice(i, i + n), left = y.indexOf(".") >= 0, on = /[012t]/.test(y) && (!left || y.indexOf("t") >= 0);
+      i += n; v += on ? y : y.replace(/./g, "."); if (on) { hi = a; len = i; }
+    }
+    if (!hi) return null;
+    pk.b = hi; pk.v = v.slice(0, len); return pk;
+  }
+  // ✕ with nothing to count in the part on the screen: the test ends with the part before it, recorded again as the last one (as an objection does)
+  function htEndParts() {
+    var T = load("hifzTest", {}), rp = T.rp || [], l = rp[rp.length - 1], m = htChain && htChain.seq[htChain.seq.length - 1]; if (!l) return null;
+    if (htSame(l, m) && htBack()) { m.end = m.last = true; return htWriteAgain(); }
+    delete T.pa; delete T.rp; save("hifzTest", T);   // recorded before the app was closed: only the end is new
+    if (!l.end) htEndSave(htRepPack(rp));
+    return rp;
+  }
+  // the test ends: «آخر اختبار» holds the number of the report (all its parts), and a test by voice is kept for the next comparison
+  function htEndSave(p) {
+    var o = hzTestSum(p), r = [o.sk[0], o.sk[o.sk.length - 1]]; if (o.score === null) return;
+    lastTestSave({ k: "w", r: r, sc: o.score, ay: o.sk.length, miss: Object.keys(o.bad), wh: o.words, wm: o.wrong, lv: p.lv });
+    if (p.rw && p.lv) save("hzWLog", [{ d: todayStr(), r: r, ay: o.sk.length, lv: p.lv, sc: o.score }].concat(load("hzWLog", [])).slice(0, 60));
+  }
+  // the last word test by voice of the same ayat with the same share of the words hidden
+  function htPrev(R) {
+    var L = load("hzWLog", []), me = L[0]; if (!R.p.lv || !me) return null;
+    var o = L.slice(1).filter(function (x) { return x.lv === me.lv && x.ay === me.ay && x.r.join() === me.r.join(); })[0]; return o ? o.sc : null;
+  }
+  function htSame(x, y) { return !!x && !!y && x.s === y.s && x.a === y.a && x.v === y.v; }
+  function htChainOk() { var c = htChain; return !!c && Object.keys(c.now).every(function (k) { return localStorage.getItem("q." + k) === c.now[k]; }); }
+  function htChainSet(c, was) { Object.keys(was).forEach(function (k) { if (!(k in c.was)) c.was[k] = was[k]; }); c.now = {}; Object.keys(c.was).forEach(function (k) { if (!HT_OWN[k]) c.now[k] = localStorage.getItem("q." + k); }); }
+  // a part is over: recorded at once. It joins the chain when nothing else was recorded since the part before it, else a new chain starts
+  function htRecordPart(pk) {
+    var rp = load("hifzTest", {}).rp || [], c = htChain;
+    if (!htChainOk() || !htSame(rp[rp.length - 1], c.seq[c.seq.length - 1])) c = htChain = { was: {}, now: {}, seq: [] };
+    c.seq.push(pk); saveWas = {};
+    try { return htPartWrite(pk); } finally { var w = saveWas; saveWas = null; htChainSet(c, w); }
+  }
+  // the part of the chain that holds ayah k (null: it was recorded before the app was closed, or before something else was recorded)
+  function htChainOf(k) {
+    var q = k.split(":").map(Number), o = htChain ? htChain.seq.filter(function (x) { return x.s === q[0] && x.a <= q[1] && x.b >= q[1]; }).pop() : null;
+    return o && HZREP.p.parts.some(function (x) { return htSame(x, o); }) ? o : null;
+  }
+  function htBack() {   // as hzRepBack, for the whole chain
+    var c = htChain, d0 = hzAsOf; if (!htChainOk()) return false;
+    c.live = load("hifzTest", {});
+    Object.keys(c.was).forEach(function (k) { if (k === "asrStats") return; try { if (c.was[k] === null) localStorage.removeItem("q." + k); else localStorage.setItem("q." + k, c.was[k]); } catch (e) {} keepNote(k); });
+    var H = load("hifzAyat", {});
+    c.seq.forEach(function (pk) {
+      var C = htClasses([pk]), h = 0, x = 0; Object.keys(C).forEach(function (k) { h += C[k].tw; x += C[k].bad; });
+      hzAsOf = pk.d; try { asrStat("ok", x - h); asrStat("bad", -x); } finally { hzAsOf = d0; }
+      keepAyat(Object.keys(C).filter(function (k) { return H[k]; }), H);
+    });
+    return true;
+  }
+  function htWriteAgain() {
+    var c = htChain, d0 = hzAsOf, rp; saveWas = {};
+    try { c.seq.forEach(function (pk) { hzAsOf = pk.d !== todayStr() ? pk.d : d0; try { rp = htPartWrite(pk); } finally { hzAsOf = d0; } }); }
+    finally { var w = saveWas; saveWas = null; htChainSet(c, w); }
+    // where the reader is in the test stays; only what the parts add up to is new, here and in the resume point of the next part
+    var T = load("hifzTest", {}), put = function (o) { ["ss", "acc", "pa", "rp"].forEach(function (f) { if (T[f]) o[f] = T[f]; else delete o[f]; }); return o; }, r = hzResumeGet();
+    save("hifzTest", put(c.live));
+    if (r && r.kind === "w" && r.state.ht.rp) { put(r.state.ht); hzResumeSet(r); }
+    return rp;
+  }
+  // an objection to word w of ayah k (on), or its undo: its letter in the part
+  function htObject(k, w, on) {
+    var pk = htChainOf(k), q = k.split(":").map(Number), i = w, x = k + ":" + w; for (var a = pk.a; a < q[1]; a++) i += rWords(pk.s + ":" + a).length;
+    pk.v = pk.v.slice(0, i) + (on ? "2" : "0") + pk.v.slice(i + 1); pk.ob = (pk.ob || []).filter(function (y) { return y !== x; }).concat(on ? x : []);
+  }
+  function htRepSet(parts) {
+    var R = HZREP, was = R.p; R.p = htRepPack(parts); R.p.pl = was.pl; R.p.lt = was.lt; R.p.hf = was.hf; R.p.fx = was.fx; R.p.gv = htGiven(parts, R.p.C); R.sum = hzTestSum(R.p); R.ob = {}; parts.forEach(function (pk) { (pk.ob || []).forEach(function (x) { R.ob[x] = "x"; }); }); hzRepLines(R);
+  }
+  // the ayat of the parts with no word to say: their few words are the opening the test shows
+  function htGiven(parts, C) { var o = {}; parts.forEach(function (x) { for (var a = x.a; a <= x.b; a++) if (!(C[x.s + ":" + a] || {}).n) o[x.s + ":" + a] = 1; }); return o; }
+  // pl = what the reader chose (as hzTestPack's), res = the resume point of a test ended with ✕
+  function htRepOpen(parts, early, pl, res, hf) {
+    HZREP = { p: { k: "w", pl: pl || null, lt: htLate, hf: hf }, early: early, res: res || null, ob: {}, open: true, sel: "", n: 0, t: Date.now(), hash: location.hash, at: parts.length - 1, snd: hzRepSnd(parts.some(function (x) { return x.rw; }) && htSnd) };
+    htRepSet(parts); hzRepKeep(HZREP); hzRepMount(); htRepTop();
+  }
+  // the text of the part under the line of the result
+  function htRepTop() {
+    var t = view.querySelector(".ht-text"), d = document.getElementById("rp");
+    if (t && d) window.scrollBy({ top: t.getBoundingClientRect().top - d.getBoundingClientRect().bottom - 14, behavior: "auto" });
+  }
+  // the part with the word looked at (or the last one shown): every word of it, only the marked kinds coloured. Its classes are its own (.ht-rp): hzRepWipe
+  // would put data-w, here a NUMBER, in the place of a word of the Quran
+  function htRepPaint() {
+    var R = HZREP, box = view.querySelector(".ht-text"), x0 = R.sel ? hzRepWords(R.sel)[R.n] : "", q0 = x0 && x0.split(":").map(Number), en = hzEn(); if (!box) return;
+    if (x0) R.at = R.p.parts.findIndex(function (y) { return y.s === q0[0] && y.a <= q0[1] && y.b >= q0[1]; });
+    var pk = R.p.parts[R.at], i = 0, h = "", hint = view.querySelector(".ht-range"); if (!pk) return;
+    for (var a = pk.a; a <= pk.b; a++) {
+      var j = 0;
+      h += Q.t[pk.s - 1][a - 1].split(" ").map(function (w) {
+        if (!/[ء-يٱ]/.test(w)) return w;
+        var l = pk.v.charAt(i++), c = { "0": "x", t: "r", "2": "u" }[l], x = pk.s + ":" + a + ":" + j++; if (c && c !== "u" && (R.p.fx || {})[x]) c = "f";
+        if (l === "v" || l === "o") return '<span class="ht-v' + (l === "o" ? " ht-open" : "") + '">' + w + "</span>";
+        return !c || (R.sel && R.sel !== c) ? w : '<span class="ht-rp rp-' + c + (x === x0 ? " cur" : "") + '"><b aria-hidden="true">' + (c === "u" && en ? "?" : HZKIND[c][0]) + "</b>" + w + "</span>";
+      }).join(" ") + ' <span class="ayah-no">﴿' + ar(a) + "﴾</span> ";
+    }
+    box.innerHTML = h;
+    if (hint) hint.innerHTML = en ? "Surah " + hzSn(pk.s) + ", ayat " + pk.a + "–" + pk.b : "سورة " + Q.s[pk.s - 1][0] + "، الآيات " + ar(pk.a) + "–" + ar(pk.b);
+  }
+  // «أعِد الخاطئ فقط» in the word test: htAg = {R, W: the missed words, P: the places [surah, first, last ayah, letters], i: the place on the screen, n / ok: the
+  // words asked again and those right, mic}. The same words are hidden as in the test, after three words to start from. Nothing is stored
+  function htAgain(R, W) {
+    var P = [], hit = {}; W.forEach(function (x) { hit[x] = 1; });
+    var letters = {}; R.p.parts.forEach(function (pk) { var i = 0; for (var a = pk.a; a <= pk.b; a++) { var n = rWords(pk.s + ":" + a).length; letters[pk.s + ":" + a] = pk.v.slice(i, i + n); i += n; } });
+    hzAgainPlaces(R, W, true).forEach(function (q) {
+      for (var g = q[0]; g <= q[1];) {   // a place over two surahs is two
+        var b = gAy(g), e = Math.min(b[1] + q[1] - g, Q.s[b[0] - 1][3]), v = "", any = false, cue = 3; g += e - b[1] + 1;
+        for (var a = b[1]; a <= e; a++) for (var j = 0, k = b[0] + ":" + a, own = W.some(function (x) { return x.indexOf(k + ":") === 0; }); j < letters[k].length; j++) {
+          var h = hit[k + ":" + j], c = letters[k].charAt(j); if (h) { any = true; cue = 0; }
+          v += cue-- > 0 ? "o" : !own || c === "v" || c === "o" ? "v" : ".";
+        }
+        if (any) P.push([b[0], b[1], e, v]);
+      }
+    });
+    var M = hzRepMissed(); hzRepEnd(); htAg = { R: R, W: W, M: M, P: P, i: 0, n: 0, ok: 0, mic: R.p.rw > 0 };
+    htAgOpen(); toast(HZ_AG_TIP);
+  }
+  function htAgOpen() { var A = htAg, s = A.P[A.i][0]; A.hash = "#/hifztest/" + s; history.replaceState(null, "", A.hash); showHifzTest(s); }
+  // the place on the screen is over (or left): its missed words that were judged this time
+  function htAgCount() {
+    var A = htAg, P = A.P[A.i], i = 0; if (A.done === A.i || !A.look) return; A.done = A.i; var v = A.look();
+    for (var a = P[1]; a <= P[2]; a++) for (var j = 0, n = rWords(P[0] + ":" + a).length; j < n; j++, i++) {
+      var c = v.charAt(i), x = P[0] + ":" + a + ":" + j; if (A.M.indexOf(x) < 0 || !/[01t]/.test(c)) continue;
+      if (c === "1") hzRepFix(A.R, x);
+      if (A.W.indexOf(x) >= 0) { A.n++; if (c === "1") A.ok++; }
+    }
+  }
+  function htAgNext() { htAgCount(); htAg.i++; htAgOpen(); }
+  function htAgEnd() {
+    var A = htAg, R = A.R; htAgCount(); htAg = null; if (htv.on) { htv.on = false; Mic.stop(); }
+    history.replaceState(null, "", R.hash);
+    HZREP = R; showHifzTest(R.p.s, true); hzRepAgain(R, A.ok, A.n); htRepTop();
+  }
+  window.QA_ht = function () { return { ag: htAg && { P: htAg.P, i: htAg.i, n: htAg.n, ok: htAg.ok }, chain: htChain && htChain.seq.length, parts: HZREP && HZREP.p.parts, at: HZREP && HZREP.at }; };
+  // «أكمل» after a word test: the parts are recorded again without the cut one (or without its end), and the test opens at its resume point
+  function htGoOn(r) {
+    var R = HZREP, c = htChain, l = R.p.parts[R.p.parts.length - 1], m = c && c.seq[c.seq.length - 1], ht, T, rp;
+    if (!l) { hzRepDrop(R.t); htGoMic = true; hzResumeSet(r); hzResumeGo(); return true; }   // nothing was counted: the test as it was
+    if (!htSame(l, m) || !htBack()) return false;
+    // a part cut by ✕ is not among the parts of the resume point; without one, the last whole part only loses its «end»
+    if ((r.state.ht.rp || []).some(function (y) { return y.s === m.s && y.a === m.a; })) m.end = m.last = false; else c.seq.pop();
+    ht = r.state.ht; if (c.seq.length) { rp = htWriteAgain(); T = load("hifzTest", {}); ["ss", "acc", "pa"].forEach(function (f) { if (T[f]) ht[f] = T[f]; }); ht.rp = rp; } else htChain = null;
+    hzRepDrop(R.t); if (R.p.rw) htGoMic = true; hzResumeSet(r); hzResumeGo(); return true;
+  }
+  var htGoMic = false;
+  // ---------- 5.59: the kept reports («تقارير التسميع», #/reports) ----------
+  // q.hzReps = [{t: when, d: its day, k: m | w | t, ...}], the newest first, 40 at most. Only what cannot be worked out again is stored: the ayat, and the
+  // words of the ayat that have a mark (a word test and a talqin also keep the words that count). A kept report opens on the mushaf and changes nothing
+  var HZ_REPS = 40;
+  function hzRepKeep(R) {
+    if (R.old && !load("hzReps", []).some(function (x) { return x.t === R.t; })) return;
+    var p = R.p, C = {}, L = load("hzReps", []), at = L.findIndex(function (x) { return x.t === R.t; }), o = { t: R.t, d: p.d, k: p.k || "m", pc: hzRepPieces(p.C) };
+    Object.keys(p.C).forEach(function (k) {
+      var c = p.C[k], e = {}, n = 0; ["x", "l", "r", "u", "q"].forEach(function (y) { if ((c[y] || []).length) { e[y] = c[y]; n++; } });
+      if (c.ob) e.ob = c.ob; if (c.n !== rWords(k).length) { e.n = c.n; n++; } if (c.bad !== c.x.length + c.l.length + c.r.length) { e.bad = c.bad; n++; } if (n) C[k] = e;
+    });
+    o.C = C; if (p.pl) o.pl = p.pl; if (p.jump) o.j = 1; if (p.rw) o.rw = 1; if (p.lv) o.lv = p.lv;
+    [["lt", p.lt], ["hf", p.hf], ["fx", p.fx], ["gv", p.gv], ["ob", R.ob]].forEach(function (x) { if (x[1] && Object.keys(x[1]).length) o[x[0]] = x[1]; }); if (R.why) o.why = R.why;
+    if (at >= 0) L[at] = o; else L.unshift(o);
+    save("hzReps", L.slice(0, HZ_REPS));
+  }
+  function hzRepDrop(t) { save("hzReps", load("hzReps", []).filter(function (x) { return x.t !== t; })); }
+  // the pack and the sum again from a kept one
+  function hzRepLoad(o) {
+    var C = {}; o.pc.forEach(function (r) {
+      var a = r[0].split(":"), b = r[1].split(":"); for (var g = gIdx(+a[0], +a[1]), z = gIdx(+b[0], +b[1]); g <= z; g++) {
+        var k = gAy(g).join(":"), e = o.C[k] || {}, c = C[k] = { x: e.x || [], l: e.l || [], r: e.r || [], u: e.u || [], n: e.n == null ? rWords(k).length : e.n, ob: e.ob || 0 }; if (e.q) c.q = e.q;
+        c.bad = e.bad == null ? c.x.length + c.l.length + c.r.length : e.bad; c.tw = c.n - c.u.length - (c.q || []).length;
+      }
+    });
+    var p = { k: o.k === "m" ? undefined : o.k, C: C, d: o.d, pl: o.pl, jump: o.j, rw: o.rw || 0, lv: o.lv || 0, lt: o.lt, hf: o.hf, fx: o.fx, gv: o.gv };
+    return { p: p, sum: hzTestSum(p), ob: o.ob || {}, t: o.t, why: o.why, old: 1, open: true, sel: "", n: 0, kept: "", prev: null, next: { g: [] }, snd: null };
+  }
+  function hzRepDay(R) {
+    var n = dayNum(new Date()) - parseDay(R.p.d), t = new Date(R.t), en = hzEn(), h = t.getHours(), m = ("0" + t.getMinutes()).slice(-2);
+    return (n === 0 ? en ? "Today" : "اليوم" : n === 1 ? en ? "Yesterday" : "أمس" : en ? R.p.d : ltDay(R.p.d)) + (en ? ", " : "، ") + hzRepNum(h % 12 || 12) + ":" + (en ? m : m.replace(/\d/g, function (x) { return ar(+x); })) + (en ? h < 12 ? " am" : " pm" : h < 12 ? " ص" : " م");
+  }
+  function hzRepOld(t) {
+    var o = load("hzReps", []).filter(function (x) { return x.t === t; })[0]; if (!o) return;
+    var R = hzRepLoad(o), k = (Object.keys(R.p.C)[0] || hzRepState(R).rest[0]).split(":"); if (hifz.on) hifzToggle();
+    location.hash = mode === "pages" ? "#/p/" + pageOf(+k[0], +k[1]) : "#/s/" + k[0] + "/" + k[1];
+    setTimeout(function () { if (!/^#\/(p|s)\//.test(location.hash)) return; hzRepEnd(); HZREP = R; hzRepMount(); }, 60);
+  }
+  function showReports() {
+    var en = hzEn(), L = load("hzReps", []), day = "", h = "", N = hzRepNum, keep = HZREP; titleEl.textContent = en ? "Recitation reports" : "تقارير التسميع"; btnBack.hidden = false;
+    L.forEach(function (o) {
+      var R = hzRepLoad(o), V = hzRepState(R), n = dayNum(new Date()) - parseDay(o.d), g = n === 0 ? en ? "Today" : "اليوم" : n === 1 ? en ? "Yesterday" : "أمس" : en ? o.d : ltDay(o.d); HZREP = R;
+      if (g !== day) { h += (day ? "</div>" : "") + '<h3 class="rl-day">' + g + '</h3><div class="rl-g">'; day = g; }
+      var uw = V.all === 1 || !V.rest.length, n1 = uw ? R.sum.words : V.heard.length, n2 = uw ? R.sum.all : V.all;   // as the card's ring: every ayah counted, some words not
+      var kinds = hzRepKinds().filter(function (c) { return c !== "u" && c !== "q"; });
+      h += '<button type="button" class="rl" data-t="' + o.t + '"><span class="rp-ring' + (V.part ? " part" : V.F ? " fixed" : V.sc !== null && V.sc < HZ_PASS ? " low" : "") + '" style="--p:' + (V.part ? n1 * 100 / n2 : V.sc || 0) + (V.F && !V.part ? ";--p0:" + V.sc0 : "") + '"><b>' + (V.part ? (n1 || en ? N(n1) : "صفر") + "<small>/" + N(n2) + "</small>" : hzRepPc(V.sc)) + '</b></span><span class="rl-t"><b>' + hzRepTitle(R) + "</b><small>" + hzRepKindName(R).split(/[,،] /)[0] + (en ? ", " : "، ") + hzRepDay(R).split(en ? ", " : "، ")[1] + '</small><span class="rl-k">' +
+        (V.F && !V.part ? "<span>" + (en ? "after repeat; first try " + V.sc0 + "%" : "بعد الإعادة، وأول مرة " + ar(V.sc0) + "٪") + "</span>" : "") + (V.part ? "<span>" + (en ? n1 + " of " + (uw ? hzWdCt(n2) : hzAyCt(n2)) + (V.gone.length ? " heard" : " counted") : (V.gone.length ? "سُمعت " : "حُسبت ") + ar(n1) + " من " + (uw ? hzWdCt(n2, true) : hzAyCt(n2, true))) + "</span>" : "") + kinds.map(function (c) { return '<span class="rp-' + c + '">' + hzRepSym(c) + " " + hzRepCt(c, hzRepWords(c).length) + "</span>"; }).join("") +
+        (!kinds.length && !V.part && V.sc !== null ? '<span class="rp-o">' + (en ? "no mistake" : "بلا خطأ") + "</span>" : "") + "</span></span>" + ic(en ? "right" : "left") + "</button>";
+    });
+    HZREP = keep;
+    view.innerHTML = '<div class="rl-w">' + (L.length ? '<p class="hint">' + (en ? "Your last " + HZ_REPS + " reports are kept here, on this phone. Tap one to open it on the mushaf." : "يُحفظ هنا آخر " + ar(HZ_REPS) + " تقريرًا، على هاتفك وحده. المس تقريرًا ليُفتح على المصحف.") + "</p>" + h + "</div>" :
+      '<div class="rl-0"><p><b>' + (en ? "No reports yet" : "لا تقارير بعد") + '</b></p><p class="hint">' + (en ? "Every test or talqin you finish leaves its report here, to come back to at any time." : "كل اختبار أو تلقين تُتمّه يُحفظ تقريره هنا، لتعود إليه متى شئت.") + '</p><a class="continue" href="#/hifztest">' + (en ? "Start a test" : "ابدأ اختبارًا") + "</a></div>") + "</div>";
+    view.querySelectorAll(".rl").forEach(function (b) { b.onclick = function () { hzRepOld(+b.dataset.t); }; });
   }
   // On a mushaf page, once the last ayah is revealed (and so every ayah is), the next page comes after a moment to read it.
   // While reciting into the mic, the page turns once its last ayah is recited, even if the reader started further down.
@@ -2962,14 +3795,24 @@
   // While reciting, the page turns once the last word printed on it is heard, not when its (possibly split) ayah ends,
   // or once 2+ words of the next page's first ayah are heard right (the last word was misheard). True = the page is done.
   function hifzPageEnd(disp, keys, nOwn) {
-    var items = hifz.items, next = hifz.next; if (!recite.on || !next || !items || !items.length || !hifz.pages || hifz.ending === next) return false;
-    var k = items[items.length - 1], i = lastWordOnPages(k, hifz.pages);
+    var items = hifz.items, next = hifz.next, T = hifz.test; if (!recite.on || !next || !items || !items.length || !hifz.pages || hifz.ending === next) return false;
+    var k = items[items.length - 1], hid = function (x) { return !hifz.shown[x]; };
+    // 5.59: a page opened again for an ayah left on it: what was read before it opened does not end it (it turned at the first word)
+    if (items.some(function (x) { return x !== k && hid(x); }) && hzPageRead(hifz.v0 || {}, keys, nOwn)) return false;
+    // the rest of a review: nothing left here and the reader is already in the next ayah left; an ayah that runs on turns as always
+    if (T && T.all && !(hid(k) && lastWordOnPages(k, hifz.pages) < rWords(k).length - 1)) return !items.some(hid) && hzAhead(disp, keys, nOwn);
+    return hzPageRead(disp, keys, nOwn);
+  }
+  // 2+ words of what comes after this page are right: of the next page's first ayah, or of the next ayah left
+  function hzAhead(V, keys, nOwn) { var L = hifz.left; return !!keys && keys.slice(nOwn).filter(function (x) { return V[x] === 1 && (!L || x.indexOf(L + ":") === 0); }).length >= 2; }
+  // the words judged in V reach the end of the page
+  function hzPageRead(disp, keys, nOwn) {
+    var k = hifz.items[hifz.items.length - 1], i = lastWordOnPages(k, hifz.pages);
     if (i >= 0 && disp[k + ":" + i] === 1) return true;
     if (i >= 0 && (k + ":" + i) in disp && disp[k + ":" + i] === 0) return true;
     // 5.26 #27: an ayah that runs onto the next page: a word of it past the page end heard right means the reader is already there
     for (var q = i + 1; i >= 0 && q < rWords(k).length; q++) if (disp[k + ":" + q] === 1) return true;
-    var ahead = 0; for (var j = nOwn; keys && j < keys.length; j++) if (disp[keys[j]] === 1) ahead++;
-    return ahead >= 2;
+    return hzAhead(disp, keys, nOwn);
   }
   // the page is done: turn now («قلب تلقائي»), or end the test there
   // 5.15b item 5 / 5.16d: a test from «المراجعة» always turns the page (hifz.test.rv, the toggle shown faded);
@@ -2981,14 +3824,21 @@
     setTimeout(function () {
       if (!hifz.on || hifz.next !== next || hzPlaceNo() !== pl) return;
       if (hifz.test && hifz.test.fin) return;      // the place / test is over: the next place or the result opens in a moment, no page turn before it
-      if (hzFlipOn()) { next(); setTimeout(capKeep, 700); } else if (hifz.test) hifzTestDone();
+      if (hifz.test && hifz.test.all && hifz.items.every(function (x) { return hifz.shown[x]; })) hzGoUnread(hifz.test);
+      else if (hifz.test && hifz.test.all && hifz.shown[hifz.items[hifz.items.length - 1]]) hifz.ending = null;
+      else if (hzFlipOn()) { next(); setTimeout(capKeep, 700); } else if (hifz.test) hifzTestDone();
     }, 150);
+  }
+  // in the rest of a review: the next ayah left on another page (none while this page's last ayah still runs on to the next)
+  function hzLookLeft() {
+    var T = hifz.test, I = hifz.items, k = I[I.length - 1]; if (!T || !T.all || !hifz.pages || !k || (!hifz.shown[k] && lastWordOnPages(k, hifz.pages) < rWords(k).length - 1)) return null;
+    return hzUnread(T).filter(function (x) { return I.indexOf(x) < 0; })[0] || null;
   }
   // the next page's first ayah (or nothing: the last page, auto flip off, or the page's last ayah runs on there anyway)
   function hifzLook() {
     if (!hifz.next || !hifz.pages || !hifz.items.length || !hzFlipOn()) return null;
     var k = hifz.items[hifz.items.length - 1], sa = k.split(":"), s = +sa[0], a = +sa[1];
-    if (lastWordOnPages(k, hifz.pages) < rWords(k).length - 1) return null;
+    if (lastWordOnPages(k, hifz.pages) < rWords(k).length - 1 && !(hifz.test && hifz.test.rw && !hifz.test.all)) return null;   // it runs on there anyway; in a review it may be jumped over
     if (a < Q.s[s - 1][3]) a++; else if (s < 114) { s++; a = 1; } else return null;
     return hifz.items.indexOf(s + ":" + a) >= 0 ? null : s + ":" + a;
   }
@@ -2998,6 +3848,7 @@
   function hzPlaceNo() { return hifz.test ? hifz.test.pn || 1 : 0; }
   function hifzRevealed(k) {
     var items = hifz.items, next = hifz.next, T9 = hifz.test, pl = hzPlaceNo();
+    if (T9 && T9.all) return hzHopLeft();
     if ((!next && !T9) || !hifz.shown[k] || k !== items[items.length - 1] || (!recite.on && items.some(function (x) { return !hifz.shown[x]; }))) return;
     // Sprint 2 #43: no «خلصت» button: a test with no set end (a range test ends in hifzBar) finishes by itself once the last ayah of its
     // last page (or of the text view) is revealed
@@ -3010,7 +3861,7 @@
       setTimeout(function () { if (!hifz.on || hifz.next !== next || !hifz.shown[k]) return; if (hifz.test) hifzTestDone(); else toast("انتهت الصفحة"); }, 1200);
       return;
     }
-    setTimeout(function () { if (hifz.on && hifz.next === next && hifz.shown[k] && hzPlaceNo() === pl) { next(); setTimeout(capKeep, 700); } }, 1200);
+    setTimeout(function () { if (hifz.on && hifz.next === next && hifz.shown[k] && hzPlaceNo() === pl && !(T9 && T9.all)) { next(); setTimeout(capKeep, 700); } }, 1200);
   }
   // While reciting a test on the pages, the next hidden ayah is kept in view (between the bar and 70% of the screen).
   function hifzFollow() {
@@ -3085,10 +3936,11 @@
     if (T.fin && T.pc && T.pc.length && !T.hz) return;   // between two places: the next one opens in a moment, and ✕ asks there
     if (T.fin) return hzLeftAsk() || hifzTestDone(true);   // over already: its result opens now
     if (recite.on) reciteToggle();
-    var r = hzResumeGet(), any = [T.seen, T.miss, recite.skp || {}].some(function (o) { return Object.keys(o).length; });
+    if (T.ag) return hzTailThen(function () { if (same()) { hzCountSaid(T); hifzTestDone(true); } });   // a practice: straight back to its report
+    var r = hzResumeGet(), any = [T.seen, T.miss, recite.skp || {}, T.lt || {}].some(function (o) { return Object.keys(o).length; });
     var later = function () { hzTailThen(function () { if (!same()) return; hzResumeM(); hifzToggle(); toast("حُفظ موضعك. تجد زر الاستئناف في «المراجعة»."); }); };
-    var end = function () { hzTailThen(function () { if (same()) { hzCountSaid(T); hifzTestDone(true); } else if (hifz.test === T && T.fin) hzLeftAsk(); }); };
-    if (!any) return hzTailThen(function () { if (!same()) return; if (Object.keys(T.seen).length) hzCloseAsk(mic); else if (hzResumeGet()) later(); else hifzToggle(); });
+    var end = function () { hzTailThen(function () { if (same()) { hzCountSaid(T); if (T.snd) T.snd.cut = Object.keys(recite.V).filter(function (x) { return recite.V[x] === 1; }).length; T.early = 1; hifzTestDone(true); } else if (hifz.test === T && T.fin) hzLeftAsk(); }); };
+    if (!any) return hzTailThen(function () { if (!same()) return; if (Object.keys(T.seen).length) hzCloseAsk(mic); else if (hzResumeGet()) later(); else { hifzToggle(); if (micDeaf(T.snd)) toast(MIC_DEAF); } });   // 5.59: recited, and not a word heard: say so, not just close
     if (!r) return end();
     hzChoice("أتُكمل لاحقًا أم تُنهي الآن؟", "<span>" + r.label + "</span>", "«أكمل لاحقًا» يحفظ موضعك، و«أنهِ الآن» يسجّل نتيجة ما أتممتَه.",
       ["أكمل لاحقًا", later], ["أنهِ الآن", end], function () { if (mic && same() && !recite.on) reciteToggle(); });
@@ -3117,14 +3969,14 @@
     for (var g = gIdx(T.s, T.a); g <= hi; g++) { k = gAy(g).join(":"); if (!T.seen[k]) o.push(k); }
     return o;
   }
-  // the place is over with its last ayah; once the reader chose «أكمل الباقي» (T.all), when nothing of it is left
+  // the place is over with its last ayah; once the reader chose «اقرأ ما تركتَه» (T.all), when nothing of it is left
   function hzTestOver(T) { return !!(T.end && T.seen[T.end] && !(T.all && hzUnread(T).length)); }
   function hzTestNext(now) { var T = hifz.test; if (T.pc && T.pc.length) hifzNextPlace(); else hifzTestDone(now); }
   // The last ayah of a review is read and others before it are not: ask before the result is recorded. True = asked. Nothing is recorded until the
-  // reader ends it; Back or a tap outside = «أكمل الباقي». Not for a programme piece (T.hz): its station decides
+  // reader ends it; Back or a tap outside = «اقرأ ما تركتَه». Not for a programme piece (T.hz): its station decides
   function hzLeftAsk() {
     var T = hifz.test, mic = recite.on;
-    if (!T.end || !T.rw || T.hz || T.all || !hzUnread(T).length) return false;
+    if (!T.end || !T.rw || T.hz || T.ag || T.all || !hzUnread(T).length) return false;
     T.all = T.res = 1; T.fin = 0;   // T.res: ayat finished before stay open on every page
     if (mic) reciteToggle();
     var same = function () { return hifz.on && hifz.test === T && !T.fin; };
@@ -3133,25 +3985,32 @@
       hzResumeM();
       var L = hzUnread(T), n = L.length, q = n && L[0].split(":"), more = !!(T.pc && T.pc.length); if (!n) return hifzBar();
       var go = function () { if (same()) { hzAutoMic = mic; hzGoUnread(T); } };
-      var end = function () { if (!same()) return; T.fin = 1; hzAutoMic = mic && more; hzTestNext(true); };
+      var end = function () { if (!same()) return; T.fin = T.early = 1; hzAutoMic = mic && more; hzTestNext(true); };
       hzChoice(hzEn() ? n + (n === 1 ? " ayah is" : " ayat are") + " still unread" : n === 1 ? "بقيت آية لم تقرأها" : n === 2 ? "بقيت آيتان لم تقرأهما" : "بقيت " + arCount(n, ["", "", "آيات", "آية"]) + " لم تقرأها",
-        "<span>" + hzResumeLabel(+q[0], +q[1]) + "</span>", more ? "«أكمل الباقي» يفتح أول آية تركتَها، و«الموضع التالي» ينتقل إلى ما بعدها." : "«أكمل الباقي» يفتح أول آية تركتَها، و«أنهِ الآن» يُظهر نتيجتك.",
-        ["أكمل الباقي", go], [more ? "الموضع التالي" : "أنهِ الآن", end], go);
+        "<span>" + hzResumeLabel(+q[0], +q[1]) + "</span>", more ? hzNextTxt(T) : "«اقرأ ما تركتَه» يفتح أول آية تركتَها، و«أنهِ الآن» يُظهر نتيجتك.",
+        ["اقرأ ما تركتَه", go], [more ? "الموضع التالي" : "أنهِ الآن", end], go);
       document.querySelector(".hz-choice .hz-chx").remove();
     });
     return true;
   }
+  // what the question says when other places wait: the test goes on to the next one by itself, so it is named here (T.pc, the list it really opens)
+  function hzNextTxt(T) {
+    var n = T.pn + 1, r = hzRangeTxt(T.pc[0]);
+    return hzEn() ? "“Read what I left” opens the first ayah you left. Then your test moves on to place " + n + " of " + T.pt + ": " + r + (T.wd ? ", still left in your daily portion." : ".")
+      : "«اقرأ ما تركتَه» يفتح أول آية تركتَها، ثم ينتقل الاختبار إلى الموضع " + ar(n) + " من " + ar(T.pt) + ": " + r + (T.wd ? "، وهو باقٍ من وردك." : ".");
+  }
+  function hzRangeTxt(P) { return ltRangeUi({ r: P.map(function (i) { return gAy(i).join(":"); }) }); }   // P = [first, last] ayah index
   // opens the first ayah left, and the matcher goes on from it
   function hzGoUnread(T) {
     var k = hzUnread(T)[0]; if (!k) return hifzBar();
-    recite.ptr = T.at = k + ":0"; recite.k = null; recite.pos = 0;
+    recite.ptr = T.at = recite.on && recite.heard && (recite.ptr || "").indexOf(k + ":") === 0 ? recite.ptr : k + ":0"; recite.k = null; recite.pos = 0;
     var h = hzAtHash(T.at); if (location.hash === h) route(); else location.hash = h;
   }
-  // after «أكمل الباقي»: this page has nothing left, so the next ayah left opens (a page turn, if there is one, comes first)
+  // after «اقرأ ما تركتَه»: this page has nothing left, so the next ayah left opens (a page turn, if there is one, comes first)
   function hzHopLeft() {
     var T = hifz.test; if (!T || !T.all || T.fin) return;
     clearTimeout(hzHopT); hzHopT = setTimeout(function () {
-      if (recite.on && hifz.on && hifz.test === T && !T.fin && !hifz.items.some(function (k) { return !hifz.shown[k]; })) hzGoUnread(T);
+      if (hifz.on && hifz.test === T && !T.fin && !(recite.on && recite.heard) && !document.querySelector(".dlg-back") && !hifz.items.some(function (k) { return !hifz.shown[k]; })) hzGoUnread(T);
     }, 900);
   }
   var hzHopT = 0;
@@ -3174,7 +4033,7 @@
   }
   // the mushaf test: the same as ✕ in the middle of it (hzFlush + hzSaveTest), without its screens
   function hzSettleM(m) {
-    var t = { s: m.s, a: m.a, end: m.end, seen: m.seen || {}, miss: m.miss || {}, fg: m.fg || {}, bw: m.bw || {} }, T0 = hifz.test;
+    var t = { s: m.s, a: m.a, end: m.end, seen: m.seen || {}, miss: m.miss || {}, fg: m.fg || {}, rm: m.rm || {}, bw: m.bw || {} }, T0 = hifz.test;
     hifz.test = t; hzUnpackV(m.v); recite.disp = null; hzCountSaid(t); hzFlush(t);
     Object.keys(t.seen).forEach(function (k) { if (hzNewer(k)) { delete t.seen[k]; delete t.miss[k]; } });
     if (Object.keys(t.seen).length) hzSaveTest(t);
@@ -3184,26 +4043,28 @@
   // (htPack): an ayah counts when none of its hidden words is left, or when the reader opened a word of it
   function hzSettleW(st) {
     if (!st.w || !st.w.v) return;
-    var q = st.w.k.split(",").map(Number), s = q[0], i = 0, mk = {}, bad = {}, tw = {}, h = 0, x = 0, hi = 0;
+    var q = st.w.k.split(",").map(Number), s = q[0], i = 0, mk = {}, bad = {}, tw = {}, h = 0, x = 0, hi = 0, un = 0, rh = 0, rx = 0;
     for (var a = q[1]; a <= q[2]; a++) {
       var n = Q.t[s - 1][a - 1].split(" ").filter(function (w) { return /[ء-يٱ]/.test(w); }).length, k = s + ":" + a;
-      var v = st.w.v.slice(i, i + n).replace(/[vo]/g, ""), said = v.replace(/\./g, "").length, miss = v.replace(/[^0t]/g, "").length; i += n;
+      var v = st.w.v.slice(i, i + n).replace(/[vo]/g, ""), said = v.replace(/\./g, "").length, miss = v.replace(/[^0t]/g, "").length, uns = v.split("2").length - 1; i += n;
       if (!said || (said < v.length && v.indexOf("t") < 0) || hzNewer(k)) continue;
-      mk[k] = !miss; bad[k] = miss; tw[k] = said; h += said; x += miss; hi = a;
+      un += uns; said -= uns; h += said; x += miss; hi = a;
+      if (hzClear(said, uns)) { mk[k] = !miss; bad[k] = miss; tw[k] = said; rh += said; rx += miss; }   // 5.59, as htPartWrite
     }
     if (!h) return;
-    var ht = st.ht || {}, ss = ht.ss && ht.ss.s === s && ht.ss.to === q[1] - 1 ? ht.ss : { a1: q[1], h: 0, m: 0 }, sps = {}, sp = sps[s] = Math.round((ss.h + h - ss.m - x) * 100 / (ss.h + h));
+    var ht = st.ht || {}, ss = ht.ss && ht.ss.s === s && ht.ss.to === q[1] - 1 ? ht.ss : { a1: q[1], h: 0, m: 0 }, sps = {}, r0 = hzOr(ss.rh, ss.h) + rh, sp = sps[s] = hzWordPct(r0 - hzOr(ss.rx, ss.m) - rx, r0);
     asrStat("ok", h - x); asrStat("bad", x);
-    hzRecord(mk, Math.round((h - x) * 100 / h), { bad: bad, tw: tw, rev: ht.end != null, rvw: !!st.hzFrom, sp: sps, parts: ht.pa || {}, last: true });
-    var res = load("hifzScores", {}); res[s] = { d: todayStr(), score: sp }; save("hifzScores", res); syncAlarms();
-    lastTestSave({ k: "w", r: [s + ":" + ss.a1, s + ":" + hi], sc: sp, wh: ss.h + h, wm: ss.m + x });
+    if (rh) hzRecord(mk, hzWordPct(rh - rx, rh), { bad: bad, tw: tw, rev: ht.end != null, rvw: !!st.hzFrom, sp: sps, parts: ht.pa || {}, last: true });
+    if (rh) { var res = load("hifzScores", {}); res[s] = { d: todayStr(), score: sp }; save("hifzScores", res); }
+    syncAlarms(); if (hzFew(ss.h + h, (ss.u || 0) + un, ss.ob)) return;   // with the parts before it: too little is known for a percent
+    lastTestSave({ k: "w", r: [s + ":" + ss.a1, s + ":" + hi], sc: hzWordPct(ss.h + h - ss.m - x, ss.h + h), wh: ss.h + h, wm: ss.m + x });
   }
   // the same test from its first word: the whole plan of places (pl), or the range the reader chose
   function hzRestart(r) {
     var m = r.state, ht = m.ht || {}, from = !!m.hzFrom;
     if (r.kind === "m") return hzTestBegin(m.pl || [[gIdx(m.s, m.a), m.end ? gIdx.apply(null, m.end.split(":").map(Number)) : gIdx(m.s, Q.s[m.s - 1][3])]].concat(m.pc || []), "m", m.rw, from, 0, m.wd);
     if (ht.pl) return hzTestBegin(ht.pl, "w", 0, from, ht.n);
-    hzFrom = from; save("hifzTest", { lv: ht.lv, s: ht.s, from: ht.ss && ht.ss.s === ht.s ? ht.ss.a1 : ht.from, to2: ht.to2 });
+    hzRepEnd(); hzFrom = from; save("hifzTest", { lv: ht.lv, s: ht.s, from: ht.ss && ht.ss.s === ht.s ? ht.ss.a1 : ht.from, to2: ht.to2 });
     if (location.hash === "#/hifztest/" + ht.s) route(); else location.hash = "#/hifztest/" + ht.s;
   }
   // 5.57 A7-a: every word's state goes into the resume point, so a cut session (call, app killed) keeps its words and mistakes and none is
@@ -3216,7 +4077,7 @@
       var i = x.lastIndexOf(":"), k = x.slice(0, i), n = +x.slice(i + 1), t = o[k] || ""; while (t.length < n) t += ".";
       o[k] = t.slice(0, n) + c + t.slice(n + 1);
     };
-    if (hzPackC.V !== V) { o = {}; for (x in V) put(o, x, V[x]); hzPackC = { V: V, o: o }; }
+    if (hzPackC.V !== V) { o = {}; for (x in V) put(o, x, V[x] === 0 && (recite.no || {})[x] ? "n" : V[x]); hzPackC = { V: V, o: o }; }
     o = Object.assign({}, hzPackC.o);
     for (x in hifz.wsh) if (!(x in V)) put(o, x, "r");
     for (x in recite.skp) if (!(x in V)) put(o, x, "s");
@@ -3225,15 +4086,15 @@
     return o;
   }
   function hzUnpackV(o) {
-    recite.V = {}; recite.skp = {}; hifz.wsh = {};
+    recite.V = {}; recite.skp = {}; recite.no = {}; hifz.wsh = {};
     Object.keys(o || {}).forEach(function (k) { o[k].split("").forEach(function (c, i) {
-      var x = k + ":" + i; if (c === "r") hifz.wsh[x] = 1; else if (c === "s") recite.skp[x] = 1; else if (c !== ".") recite.V[x] = +c;
+      var x = k + ":" + i; if (c === "r") hifz.wsh[x] = 1; else if (c === "s") recite.skp[x] = 1; else if (c === "n") { recite.V[x] = 0; recite.no[x] = 1; } else if (c !== ".") recite.V[x] = +c;
     }); });
     reciteTally(recite.V);
   }
   // the mushaf test: the first ayah not yet revealed, the range's end / places, and the seen / missed ayat so far (for the score)
   function hzResumeM() {
-    var T = hifz.test; if (!hifz.on || !T || T.hz || T.fin) return;
+    var T = hifz.test; if (!hifz.on || !T || T.hz || T.ag || T.fin) return;
     var v = hzPackV(); if (!Object.keys(T.seen).length && !Object.keys(v).length) return;
     var i = gIdx(T.s, T.a), lim = T.end ? gIdx.apply(null, T.end.split(":").map(Number)) : 6235;
     while (i <= lim && T.seen[gAy(i).join(":")]) i++;
@@ -3241,13 +4102,13 @@
     var x = gAy(i), at = T.at = hzResumeAt(T, v, x, lim), q = at.split(":");
     if (T.back) recite.ptr = at;
     hzResumeSet({ kind: "m", d: T.back && T.d, label: hzResumeLabel(+q[0], +q[1]), hash: hzAtHash(at),
-      state: { s: x[0], a: x[1], at: at, pl: T.pl, end: T.end, pc: T.pc, pn: T.pn, pt: T.pt, rv: T.rv, rw: T.rw, wd: T.wd, all: T.all, seen: T.seen, miss: T.miss, fg: T.fg, rm: T.rm, bw: T.bw, v: v, hzFrom: hzFrom } });
+      state: { s: x[0], a: x[1], at: at, pl: T.pl, end: T.end, pc: T.pc, pn: T.pn, pt: T.pt, rv: T.rv, rw: T.rw, wd: T.wd, all: T.all, seen: T.seen, miss: T.miss, fg: T.fg, rm: T.rm, bw: T.bw, lt: T.lt, ob: T.ob, fx: T.fx, v: v, hzFrom: hzFrom } });
   }
   // 5.57 A7-b: the word to go on from ("s:a:w"). In a strict test: the first word not said yet of its first unfinished ayah x. In a review the
   // reader may jump, so it is the word after the last one heard (recite.k / pos; T.at when the mic was reopened since, which clears them)
   function hzResumeAt(T, v, x, lim) {
-    var lo = gIdx(T.s, T.a), st = x[0] + ":" + x[1] + ":0", said = function (k, i) { return ((v[k] || "")[i] || ".") !== "."; };
-    if (hzFreeJump()) {
+    var lo = gIdx(T.s, T.a), st = x[0] + ":" + x[1] + ":0", free = hzFreeJump(), said = function (k, i) { var c = (v[k] || "")[i] || "."; return c !== "." && !(free && c === "s"); };
+    if (free) {
       var inR = function (k) { var p = k.split(":"), g = gIdx(+p[0], +p[1]); return g >= lo && g <= lim; };
       if (recite.k && recite.pos && inR(recite.k) && said(recite.k, recite.pos - 1)) st = recite.k + ":" + recite.pos;
       else if (T.at && inR(T.at.slice(0, T.at.lastIndexOf(":")))) st = T.at;
@@ -3288,13 +4149,14 @@
   }
   function hzResumeGo() {
     var r = hzResumeGet(); if (!r) return;
-    hzFrom = !!r.state.hzFrom;
+    hzRepEnd(); hzFrom = !!r.state.hzFrom;
     if (hifz.on) { hifz.on = false; hifz.test = null; reciteStop(); hifzBar(); }
     if (r.kind === "w") { save("hifzTest", r.state.ht); htWords = r.state.w || null; hzNoBtn = true; }
     else {
       var m = r.state;
-      hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: m.s, a: m.a, seen: m.seen || {}, miss: m.miss || {}, fg: m.fg || {}, rm: m.rm || {}, bw: m.bw || {}, end: m.end, pc: m.pc || [], pn: m.pn, pt: m.pt, rv: m.rv, rw: m.rw, wd: m.wd, all: m.all };
+      hifz.on = true; hifz.shown = {}; hifz.wsh = {}; recite.skp = {}; recite.no = {}; recite.skC = {}; recite.alerted = {}; hifz.test = { s: m.s, a: m.a, seen: m.seen || {}, miss: m.miss || {}, fg: m.fg || {}, rm: m.rm || {}, bw: m.bw || {}, end: m.end, pc: m.pc || [], pn: m.pn, pt: m.pt, rv: m.rv, rw: m.rw, wd: m.wd, all: m.all };
       recite.ok = recite.words = 0; recite.wrong = []; recite.k = null; recite.base = null; recite.V = {}; recite.held = {}; recite.pend = null; recite.disp = null; recite.ptr = null;
+      hifz.test.lt = m.lt; hifz.test.ob = m.ob; hifz.test.fx = m.fx;
       hzUnpackV(m.v);
       hzCountSaid(hifz.test);
       hifz.test.pl = m.pl; hifz.test.d = r.d;   // until a word is said the session keeps the day it was cut on
@@ -3324,6 +4186,7 @@
           // Sprint 2 #42: «فكّرني» reveals ONE word (the next hidden one) and counts its ayah as forgotten
           var nw = hzNextWord(); if (nw) return hzForget(nw[0], nw[1]);
           if (hzPlaceOver() || hifz.test.fin) return;   // the test is over and its result opens in a moment: a further press must not turn the page
+          if (hifz.test.all) return hzGoUnread(hifz.test);
           if (hifz.next) { hifz.next(); return; } toast("كُشفت كل الآيات"); }
         else if (c === "nx") { k = hifz.items.filter(function (x) { return !hifz.shown[x]; })[0]; if (k) { hifz.shown[k] = true; if (hifz.test) { hifz.test.seen[k] = 1; hifz.test.miss[k] = 1; (hifz.test.fg = hifz.test.fg || {})[k] = rWords(k).length; hzRemAdd(hifz.test, k); } } else if (hifz.next) { hifz.next(); return; } else toast("كُشفت كل الآيات"); }
         else if (c === "pv") { var sh = hifz.items.filter(function (x) { return hifz.shown[x]; }); if (sh.length) hifz.shown[sh[sh.length - 1]] = false; }
@@ -3338,14 +4201,18 @@
     var n = hifz.items.filter(function (x) { return hifz.shown[x]; }).length, fl = load("hifzFlip", true);
     hifzFollow();
     var T = hifz.test, tm = T ? Object.keys(T.miss).filter(function (x) { return T.seen[x]; }).length : 0, ts = T ? Object.keys(T.seen).length : 0;   // Sprint 2 #42: an ayah with a word revealed counts as forgotten once it is all shown
-    bar.innerHTML = (T ? '<div class="hz-info"><b>' + (recite.on ? "جارٍ الاستماع…" : "اختبار الحفظ") + '</b><span class="hz-cnt">' + (recite.words ? '<i class="hz-bad">✗ ' + ar(recite.wrong.length) + "</i> · ✓ " + ar(recite.words - recite.wrong.length) : "تذكّرت " + ar(ts - tm) + " · نسيت " + ar(tm)) + "</span></div>" :
+    bar.classList.toggle("hz-wait", !!hzWaitAy());
+    bar.innerHTML = (T ? '<div class="hz-info"><b>' + (recite.on ? "جارٍ الاستماع…" : T.ag ? "إعادة الخاطئ" : "اختبار الحفظ") + '</b><span class="hz-cnt">' + (recite.words && recite.see ? '<i class="hz-bad">✗ ' + ar(recite.see.x) + "</i> <i>✓ " + ar(recite.see.ok) + "</i>" + (recite.see.u ? " <i>؟ " + ar(recite.see.u) + "</i>" : "") : T.ag ? "إعادة الخاطئ" : "تذكّرت " + ar(ts - tm) + " · نسيت " + ar(tm)) + "</span></div>" :
       '<div class="hz-info"><b>وضع الحفظ</b><span>' + ar(n) + " من " + ar(hifz.items.length) + " آية ظاهرة</span></div>") +
       '<div class="hz-btns"><button data-c="nx" class="hz-main">' + ic("eye") + (T ? (T.hz ? hzPgRemLbl() : "ذكِّرني") : "اكشف التالية") + "</button>" + (T ? '<button data-c="mic"' + (recite.on ? ' class="rec"' : "") + ' aria-label="سمّع بصوتك">' + ic("mic") + "</button>" : "") + (T ? "" : '<button data-c="pv" aria-label="أخفِ آخر آية">' + ic("eyeoff") + "</button>") +
       (T ? "" : '<button data-c="all">الكل</button><button data-c="none">إخفاء</button>') + (hifz.pages ? '<button data-c="flip" class="hz-flip' + (fl || (T && T.rv) ? " on" : "") + '" aria-pressed="' + !!(fl || (T && T.rv)) + '"' + (T && T.rv ? " disabled" : "") + ' aria-label="قلب الصفحة تلقائي">' + ic("book") + "<small>قلب تلقائي</small></button>" : "") + (T && T.hz ? "" : '<button data-c="x" aria-label="إنهاء وضع الحفظ">' + ic("x") + "</button>") + "</div>";   // C12b: no ✕ in a programme piece (the top bar has «رجوع» and «انتهيت»)
     if (hzGlowOn) { var gb = bar.querySelector(".hz-main"); if (gb) gb.classList.add("hz-glow"); }   // 5.54 A5: innerHTML was rebuilt
     document.body.style.setProperty("--hzbar", bar.offsetHeight + "px");   // 5.27 #2: the page keeps this much room under it
   }
-  window.QA_hifzBar = hifzBar; window.QA_hifz = hifz; window.QA_nextWord = hzNextWord; window.QA_hifzTest = function () { return hifz.test; };
+  window.QA_repSnd = function () { return HZREP && HZREP.snd; };
+  window.QA_rep = function () { return HZREP && { sum: HZREP.sum, ob: HZREP.ob, left: hzRepLeft(), sel: HZREP.sel, n: HZREP.n, open: HZREP.open, x: hzRepWords("x"), l: hzRepWords("l"), r: hzRepWords("r"), u: hzRepWords("u") }; }; window.QA_repObject = hzRepObject; window.QA_card = function (k, f, a) { var R = k === "s" || !a ? HZREP : Object.assign({}, HZREP, { p: Object.assign({}, HZREP.p, a) }); lawhCard(k === "p" ? hzCardPublic(R) : k === "i" ? hzCardTeacher(R, load("myName", "")) : tcCard(a[0], a[1]), f); }; window.QA_repMsg = function () { return hzTeacherMsg(HZREP, "أحمد"); }; window.hzUAy = hzUAyat; window.hzUOf = hzUnitOf; window.hzUName = function (id) { return hzUnitName(hzUnit(String(id))); }; window.QA_repNext = function () { return HZREP.next; }; window.QA_again = function () { hzAgain(); return hifz.test && hifz.test.pl; }; window.QA_repOpen = hzRepOpen; window.QA_repEnd = hzRepEnd; window.hifzToggleQA = hifzToggle; window.hzGAy = gAy;
+  window.QA_hzWordPct = hzWordPct; window.QA_hzSaveTest = hzSaveTest; window.QA_reciteHistory = reciteHistory;
+  window.QA_hifzBar = hifzBar; window.QA_hifz = hifz; window.QA_nextWord = hzNextWord; window.QA_hzClasses = hzClasses; window.QA_hzPackV = hzPackV; window.QA_hzUnpackV = hzUnpackV; window.QA_hifzTest = function () { return hifz.test; };
 
   // ---------- التسميع بالصوت ----------
   // In the hifz test, the reader recites from memory and the phone's speech recogniser (ReciteBridge) hears it. Each heard
@@ -3368,6 +4235,11 @@
     if (x.charAt(0) === "\uE000" || x.indexOf("\uE001\uE000") >= 0) x = x.replace(/(^|\uE001)\uE000[^\uE001]*\uE001/g, "$1") || x;
     var i = x.indexOf("\uE000"); if (i < 0 || x.charAt(x.length - 1) !== "\uE001" || x.indexOf("\uE000", i + 1) >= 0) return null;
     var n = x.slice(i + 1, -1); return x.slice(0, i) === n.replace(/[اءؤئوي]/g, "") ? n : null;
+  }
+  // heard words as rLocal reads them. «يا» is never a word by itself in the mushaf (يأيها, يموسى, يقوم): it is joined to the word after it; alone at the end it says nothing yet
+  function rHeard(ws) {
+    var o = []; for (var i = 0; i < ws.length; i++) if (ws[i] !== "يا") o.push(rSkelP(ws[i])); else if (++i < ws.length) o.push(rSkelP("يا" + ws[i]));
+    return o;
   }
   // Sprint 5b B: a one-letter swap between these letter pairs (ض/د ص/س ح/ه ق/ك ذ/ز ث/س ظ/ض ط/ت) in a word of 3+ letters is a
   // recitation mistake, not a model slip, so it is NOT the same word (plain rSame >= 0.6 let it through; bench
@@ -3477,12 +4349,12 @@
     var bi = 0, bj = 0, bc = m * TAIL;
     for (i = 1; i <= n; i++) for (j = 1; j <= m; j++) { if (!MN[i][j]) continue; var cc = N[i][j] + (m - j) * TAIL; if (cc < bc || (cc === bc && i > bi)) { bc = cc; bi = i; bj = j; } }
     if (!bi) return null;
-    var v = {}, sw = {}, ps = {}, a = bi; i = bi; j = bj;
+    var v = {}, sw = {}, ps = {}, no = {}, nr = {}, a = bi; i = bi; j = bj, plain = function (x) { return x.replace(R_PM, "").replace("\uE002", ""); };
     // walk back from the end: N steps judge words, D steps over extra heard words, until the start cell
     while (true) {
       b = B[i][j];
-      if (b === "d") { v[i - 1] = 0; i--; } else if (b === "j") { v[i - 1] = 1; i--; j -= 2; } else {
-        v[i - 1] = b === "m" ? 1 : 0;
+      if (b === "d") { v[i - 1] = 0; no[i - 1] = 1; i--; } else if (b === "j") { v[i - 1] = 1; i--; j -= 2; } else {
+        v[i - 1] = b === "m" ? 1 : 0; if (b === "m" && plain(H[j - 1]) !== plain(E[i - 1])) nr[i - 1] = 1;
         if (b === "s") { var sm = rSim(H[j - 1], E[i - 1]); if (sm === 2) sw[i - 1] = 1; else if (sm === 3) { v[i - 1] = 2; ps[i - 1] = 1; } }      // red only because of a pair swap / 5.55 أ1-هـ: a prefix swap is «not sure» (2), not red
         i--; j--;
       }
@@ -3492,13 +4364,42 @@
     }
     // a piece with no right word at all (a model slip, a cough, «نهاية» at a pause) judges nothing
     if (!Object.keys(v).some(function (x) { return v[x] === 1; })) return null;
-    return { v: v, a: a, b: bi, sw: sw, ps: ps };
+    return { v: v, a: a, b: bi, sw: sw, ps: ps, no: no, nr: nr };
+  }
+  // 5.59: rLocal over words with a break after the first n: more filler words than were heard, so only a jump crosses it. Indexes come back as in E
+  function hzLocalApart(H, E, p0, n) {
+    var g = H.length + 5, r = rLocal(H, E.slice(0, n).concat(new Array(g).fill("\uE003")).concat(E.slice(n)), p0 < n ? p0 : p0 + g);
+    var back = function (i) { return i < n ? i : Math.max(n, i - g); }, o = { a: 0, b: 0, v: {}, sw: {}, ps: {}, no: {}, nr: {} }; if (!r) return null;
+    ["v", "sw", "ps", "no", "nr"].forEach(function (f) { Object.keys(r[f]).forEach(function (i) { if (+i < n || +i >= n + g) o[f][back(+i)] = r[f][i]; }); });
+    o.a = back(r.a); o.b = back(r.b - 1) + 1; return o;
   }
   // 5.54 A5+A13: «لا كشف ولا انتقال قبل أول كلمة مخفية». A piece placed by rLocal whose first judged word (r.a) lies after the
   // first word still hidden (fh) is a jump ahead: it is dropped (null = judges, reveals and moves nothing, as rLocal's own
   // null). Not in review (free = true), where the reader may jump. rLocal itself stays unchanged: reading mode and the
   // placement sweep still jump.
   function rNoAhead(r, fh, free) { return r && !free && fh >= 0 && r.a > fh ? null : r; }
+  // 5.59: rLocal goes on from the waited ayah for free, so a later ayah said with a slip could be laid on the waited one by a word or two they share, and be
+  // judged as it. When the words after the waited ayah hold clearly more of the piece (two right words more), the piece belongs there: that placement is
+  // given back, and rNoAhead drops it as any jump ahead. H, E, p0 as in rLocal, r = its answer, fh = the first hidden word
+  // In a review (free) nothing is waited for: the ayah compared is the one the reader would go on with (p0), the piece may also be an earlier ayah, and it is judged where it fits.
+  // There a piece of only three heard words moves too, if all three are right and next to each other (a short ayah, or one whose last word was left out);
+  // and one right word more is enough when the piece is a whole ayah: its length, its first and its last word («وأما من جاءك يسعى» after «أما من استغنى»)
+  function rGap(H, E, p0, r, fh, free, keys) {
+    if (free) fh = p0; if (!r || fh < 0 || fh >= keys.length || r.a > fh || H.length < (free ? 3 : 4)) return r;
+    var ay = function (i) { return keys[i].slice(0, keys[i].lastIndexOf(":")); }, ok = function (x) { return Object.keys(x.v).filter(function (i) { return x.v[i] === 1; }).length; }, k = ay(fh), had = ok(r), n = fh, n0 = fh, best = r, three = free && H.length === 3;
+    if (had === H.length || !free && had * 2 > H.length) return r;
+    while (n < keys.length && ay(n) === k) n++;
+    while (n0 > 0 && ay(n0 - 1) === k) n0--;
+    var whole = function (g, d) {
+      var a = g.a + d, b = g.b + d - 1; return free && g.b - g.a === H.length && g.v[g.a] === 1 && g.v[g.b - 1] === 1 && ay(a) === ay(b) && (!a || ay(a - 1) !== ay(a)) && (b + 1 >= keys.length || ay(b + 1) !== ay(b));
+    };
+    var look = function (from, to) {
+      var g = from < to ? rLocal(H, E.slice(from, to), -1) : null, o, w = g && whole(g, from); if (!g || !(hzNoticed(g.v) || three && ok(g) === 3 && g.b - g.a === 3) || ok(g) < had + (w ? 1 : 2) || !w && had * 2 > H.length || (best !== r && ok(g) <= ok(best))) return;
+      o = { a: g.a + from, b: g.b + from }; ["v", "sw", "ps", "no", "nr"].forEach(function (f) { o[f] = {}; Object.keys(g[f]).forEach(function (i) { o[f][+i + from] = g[f][i]; }); }); best = o;
+    };
+    look(n, E.length); if (free) look(0, n0);
+    return best;
+  }
   // index (in keys) of the first word still hidden among the own page's words (i < nOwn), -1 if none
   function hzFirstHidden(keys, nOwn) {
     var V = recite.V || {};
@@ -3507,7 +4408,8 @@
   }
   // the test is a review (mushaf test from the review page / majlis review): the reader may jump
   function hzFreeJump() { return !!(hifz.test && (hifz.test.rw || (hifz.test.hz && hifz.test.hz.k === "rev"))); }
-  // 5.54 A5: «ذكِّرني» breathes (class hz-glow) after ~3 s of silence at a hidden word while the mic listens in a strict mode.
+  // 5.54 A5: «ذكِّرني» breathes (class hz-glow) after ~3 s of silence at a hidden word while the mic listens in a strict mode,
+  // and since 5.59 (owner) in a review on the mushaf too: at any word the test is waiting for, in the middle of the place or at its end. Not the majlis review.
   // hzGlowArm restarts the count (mic start, any heard text, a press of the button); hzGlowStop ends it (mic stop). The state is
   // checked when the timer fires; hifzBar() re-applies hzGlowOn after each repaint of its buttons.
   var hzGlowT = 0, hzGlowOn = false;
@@ -3517,7 +4419,7 @@
     hzGlowStop();
     hzGlowT = setTimeout(function () {
       hzGlowT = 0;
-      var strictBar = recite.on && hifz.on && hifz.test && !hzFreeJump(), strictHtv = htv.on && !htv.free && htv.btn && document.body.contains(htv.btn);
+      var strictBar = recite.on && hifz.on && hifz.test && !(hifz.test.hz && hzFreeJump()), strictHtv = htv.on && !htv.free && htv.btn && document.body.contains(htv.btn);
       if (!(strictBar && hzNextWord()) && !(strictHtv && htvFirstHidden() >= 0)) return;
       hzGlowOn = true; [].forEach.call(hzGlowBtns(), function (b) { b.classList.add("hz-glow"); });
     }, 3000);
@@ -3638,11 +4540,16 @@
     if (uns) asrStat("unsure", uns);
     return turned;
   }
+  // CTC_NEAR (5.59): a word right only because it is near the heard one (r.nr: سمت / لمت) and that the sound clearly does not hold is another word: from CTC_NEAR not
+  // sure (yellow, in neither side of the score), from CTC_NEARX wrong. r.no2 = the new verdict; it may also change a green of this piece's partials.
+  // Bench plans/diag/near559 (near words of the Quran put in place of the right one). The highest margin of a word said right was 7.4 (نَزَغَ written نزل, at 2x).
+  var CTC_NEAR = 10.0, CTC_NEARX = 13.0;    // 5 / 10 first: right words of real phone recitation reached 12.2, the real mistakes were 17 and more
   function ctcOwn(r, key, nOwn, soft) {
     if (!r || (Mic.cur || Mic.last) !== "nv" || !window.NvBridge || !NvBridge.ctc || window.nvSeq == null || !ctcReady()) return 0;
     var tr = null;    // the trailing candidate: key + unit
     if (nOwn != null && r.b < nOwn && r.v[r.b] == null) { var tp = key(r.b).split(":"), tk = tp[0] + ":" + tp[1]; if (+tp[2] === rWords(tk).length - 1) tr = [tp, tk]; }
-    if (!tr && !Object.keys(r.v).some(function (i) { return r.v[i] === 0; })) return 0;
+    var ask = function (i) { return r.v[i] === 0 || (r.v[i] === 1 && r.nr && r.nr[i]); };
+    if (!tr && !Object.keys(r.v).some(ask)) return 0;
     var us = [], own = {}, prev = null, i, turned = 0, hasTr = false;
     for (i = r.a; i < r.b + (tr ? 1 : 0); i++) {
       var p = i < r.b ? key(i).split(":") : tr[0], k = p[0] + ":" + p[1], u = ctcUnits(k)[+p[2]], id = k + "/" + (u ? u[1] : "x" + i);
@@ -3651,19 +4558,21 @@
       if (id === prev) { own[i] = us.length - 1; continue; }
       us.push(u[0]); own[i] = us.length - 1; prev = id;
     }
-    if (!hasTr && !Object.keys(r.v).some(function (i) { return r.v[i] === 0; })) return 0;
+    if (!hasTr && !Object.keys(r.v).some(ask)) return 0;
     // S6 (5.16d): ctcM gives a skipped word's margin (best path - best path that reads it); a small one = the model
     // nearly read it, so the word shows «مش متأكد» (2, yellow) instead of red and is not counted wrong. Calibrated on the
     // L2 bench (s6_calib.py): m < 1 turns 10% of false reds, 1.9% of caught wrong words become yellow (not green).
     var M = !!NvBridge.ctcM, res, uns = 0;
     try { res = JSON.parse((M ? NvBridge.ctcM : NvBridge.ctc).call(NvBridge, window.nvSeq, JSON.stringify(us)) || "null"); } catch (e) { res = null; }
     if (!res || res.length !== us.length) return 0;
+    if (M) for (i in r.nr) if (r.v[i] === 1 && res[own[i]] >= CTC_NEAR) (r.no2 = r.no2 || {})[i] = res[own[i]] >= CTC_NEARX ? 0 : 2;
     for (i = r.a; i < r.b; i++) if (r.v[i] === 0 && (soft || !(r.sw && r.sw[i]))) {      // a pair-swap red (rSim 2) is a mistake: no rescue, no «unsure» (but in a review: soft) (5.55 أ1-هـ: a prefix swap is already v 2 here, so this loop never sees it)
       var x = res[own[i]];
       if (r.sw && r.sw[i]) { if (M ? x < 0 : x === 1) { r.v[i] = 2; uns++; } }
       else if (M ? x < 0 : x === 1) { r.v[i] = 1; turned++; }
       else if (M && x < CTC_UNSURE) { r.v[i] = 2; uns++; }
     }
+    for (i in r.no2) { r.v[i] = r.no2[i]; if (r.v[i] === 2) uns++; }
     if (hasTr) {      // 5.53 A3-b: the trailing ayah-final word; only a verdict of right / unsure is written, and recite.ptr moves past it (r.b + 1)
       var xt = res[own[r.b]], vt = (M ? xt < 0 : xt === 1) ? 1 : (M && xt < CTC_UNSURE) ? 2 : 0;
       if (vt) { r.v[r.b] = vt; r.b++; if (vt === 1) turned++; else uns++; }
@@ -3751,58 +4660,196 @@
   }
   function recPendSettle(hw) {
     var P = recPendLive(); recite.pend = null; recite.pendT = null; if (!P) return;
-    var hs = hw.slice(P.s).map(rSkelP), r = rLocal(hs.slice(rDropOpening(hs, P.E, P.p0)), P.E, P.p0); if (!r) return;
+    var hs = rHeard(hw.slice(P.s)), r = rLocal(hs.slice(rDropOpening(hs, P.E, P.p0)), P.E, P.p0); if (!r) return;
     ctcJudge(r, function (i) { return P.ks[i]; }, P.n, hzFreeJump());
     P.h.forEach(function (x) {
-      var v = r.v[P.ks.indexOf(x)]; if (recite.V[x] !== 0 || (v !== 1 && v !== 2)) return;
+      var i = P.ks.indexOf(x), v = r.v[i]; if (recite.V[x] === 0 && r.no && r.no[i]) (recite.no = recite.no || {})[x] = 1;
+      if (recite.V[x] !== 0 || (v !== 1 && v !== 2)) return;
       recite.V[x] = v; (recite.pendT = recite.pendT || {})[x.split(":").slice(0, 2).join(":")] = 1;
     });
   }
-  // the word counts of the session (recite.words / ok / wrong) from the judged words V, for the ayat that are done and in the test.
+  // the word counts of the session (recite.words / ok / uns (not sure) / wrong) from the judged words V, for the ayat that are done and in the test.
   // Returns those ayat: { "s:a": [[word, verdict], ...] }
   function reciteTally(V) {
-    var by = {}, out = {}; recite.ok = recite.words = 0; recite.wrong = [];
+    var by = {}, out = {}, rm = {}; recite.ok = recite.words = recite.uns = 0; recite.wrong = [];
+    recite.see = { x: 0, ok: 0, u: 0 }; if (hifz.test) hzRemKeys(hifz.test).forEach(function (x) { rm[x] = 1; });   // see (5.59): the running counts on the bar, as the result will count them: a word the reader was reminded of is not a right one
     Object.keys(V).forEach(function (x) { var sa = x.split(":"), k = sa[0] + ":" + sa[1]; (by[k] = by[k] || []).push([+sa[2], V[x]]); });
     Object.keys(by).forEach(function (k) {
       var ws = rWords(k); if (!((k + ":" + (ws.length - 1)) in V) || !hzInTest(k)) return;
-      var bad = by[k].filter(function (x) { return x[1] === 0; }); out[k] = by[k];
-      recite.words += by[k].length; recite.ok += by[k].length - bad.length;
-      bad.sort(function (x, y) { return x[0] - y[0]; }).forEach(function (x) { recite.wrong.push([k, ws[x[0]]]); });
+      var bad = by[k].filter(function (x) { return x[1] === 0; }), uns = by[k].filter(function (x) { return x[1] === 2; }).length; out[k] = by[k];
+      by[k].forEach(function (x) { if (!rm[k + ":" + x[0]] && !(x[1] === 0 && (recite.no || {})[k + ":" + x[0]])) recite.see[x[1] === 1 ? "ok" : x[1] === 2 ? "u" : "x"]++; });
+      recite.words += by[k].length; recite.ok += by[k].length - bad.length - uns; recite.uns += uns;
+      bad.sort(function (x, y) { return x[0] - y[0]; }).forEach(function (x) { if (!(recite.no || {})[k + ":" + x[0]]) recite.wrong.push([k, ws[x[0]]]); });
     });
     return out;
   }
+  // A piece that matched only AFTER an ayah not heard yet is not counted (rNoAhead). It is noted (T.lt), so the report can say why, and the bar says which
+  // ayah the test waits for (T.wait) until something is counted again. Four words or more, one of them may be wrong: a word or two may be a chance match
+  function hzNoticed(v) { var n = 0, ok = 0; Object.keys(v).forEach(function (i) { if (v[i] === 1) ok++; if (v[i] === 1 || v[i] === 0) n++; }); return n >= 4 && ok >= 3; }
+  function hzLate(r0, r, keys) {
+    var T = hifz.test, by = {}; if (T.hz) return;
+    if (r) { T.wait = ""; return; }
+    if (!r0) return;
+    Object.keys(r0.v).forEach(function (i) { if (r0.v[i] !== 1) return; var k = keys[i].slice(0, keys[i].lastIndexOf(":")); if (hzInTest(k)) by[k] = 1; });
+    if (!hzNoticed(r0.v)) return;
+    var x = hzNextWord(); T.wait = x ? x[0] : ""; if (T.ag) return;
+    T.lt = T.lt || {}; Object.keys(by).forEach(function (k) { if (k !== T.wait) T.lt[k] = 1; });
+  }
+  // In a review: the ayat this piece went past without a word of them heard. Their reds are only the edge of what was heard, so they are taken back: the ayah
+  // stays left. An ayah counts as said (wrong) when all its words were judged and the piece holds enough other words to have been it
+  function hzHeldOnce(r, keys, E, heard) {
+    var h = recite.held || {}, T = hifz.test, ay = function (x) { return x.slice(0, x.lastIndexOf(":")); }, on = {}, said = [], by = {}; if (!r || !T || !T.rw || T.hz) return;
+    Object.keys(r.v).forEach(function (i) { if (r.v[i] === 1) { on[ay(keys[i])] = 1; said.push(E[i]); } });
+    Object.keys(h).forEach(function (x) { if (!on[ay(x)] && !(x in recite.V) && keys.indexOf(x) >= 0) (by[ay(x)] = by[ay(x)] || []).push(x); });
+    var all = said.length >= heard && heard >= (recite.heldN || 0);
+    Object.keys(by).forEach(function (k) { if (all || by[k].every(function (x) { var e = E[keys.indexOf(x)]; return said.some(function (w) { return rSim(w, e) === 1; }); })) by[k].forEach(function (x) { delete h[x]; }); });
+  }
+  function hzLeapt(disp, r, keys, heard) {
+    var T = hifz.test; if (!r || !T || !T.rw || T.hz || T.ag) return;
+    var by = {}, ok = 0, far = -1; Object.keys(r.v).forEach(function (i) { if (r.v[i]) { ok++; far = Math.max(far, +i); } });
+    Object.keys(r.v).forEach(function (i) { if (r.v[i] === 0 && +i < far) { var k = keys[i].slice(0, keys[i].lastIndexOf(":")); (by[k] = by[k] || []).push(keys[i]); } });
+    Object.keys(by).forEach(function (k) {
+      var n = rWords(k).length, W = rWords(k).map(function (w, i) { return k + ":" + i; });
+      if (keys.indexOf(W[n - 1]) > far || W.some(function (x) { return disp[x] || x in recite.V; })) return;
+      if (W.every(function (x) { return x in disp; }) && heard - ok >= n / 2) return;
+      by[k].forEach(function (x) { delete disp[x]; });
+    });
+  }
+  function hzWaitAy() { var T = hifz.test; return T && recite.on && T.wait && !T.seen[T.wait] ? +T.wait.split(":")[1] : 0; }
+  // 5.59: how many words of the open piece do not belong to the page being drawn (recite.skip). After a page read to its end (recite.cmt) they are counted already.
+  // A page drawn for any other reason (turned by hand, drawn again) finds them not judged yet: on the page they were heard on, the count goes back to what it was
+  // (a page turned back and forth lost a word that was read), and so it does when none of them has a place there; on another page they are skipped, and recite.from keeps what was right in them for the end of the piece.
+  function recPageDrawn(items) {
+    var f = recite.from;
+    if (recite.cmt || !f) { if (!recite.cmt) recSkipTo(recite.heard, recite.tail); recite.from = null; }
+    else if (f.id === items.join() || !(f.ok || []).length) recSkipTo(f.skip, f.tail);
+    else recSkipTo(recite.heard, recite.tail);
+    recite.cmt = false;
+  }
+  // tail = the last two words before the count
+  function recSkipTo(n, tail) { recite.skip = n || 0; recite.skTail = tail; }
+  // the words of a piece are heard again with every partial and their number may change («فل عليهما» -> «فلا جناح عليهما»): the count follows its last two words,
+  // so what is left of the last place's words is not judged as the next place's (red words the reader never read)
+  function recSkipFit(text) {
+    var n = recite.skip || 0, t = recite.skTail || [], H; if (!n || t.length < 2) return;
+    H = norm(text || "").split(" ").filter(Boolean);
+    var fits = function (k) { return k >= 2 && k <= H.length && rSame(rSkelP(H[k - 1]), t[1]) && rSame(rSkelP(H[k - 2]), t[0]); };
+    for (var d = 0; d <= 3; d++) { if (fits(n + d)) { recite.skip = n + d; return; } if (fits(n - d)) { recite.skip = n - d; return; } }
+  }
+  // the piece ended on another page than the one it was heard on: what was shown right there counts, its last word too
+  function recFromKeep() {
+    var f = recite.from; recite.from = null; if (!f || !f.ok || f.id === hifz.items.join()) return;
+    f.ok.forEach(function (x) { if (!(x in recite.V)) { recite.V[x] = 1; (recite.pendT = recite.pendT || {})[x.slice(0, x.lastIndexOf(":"))] = 1; } });
+  }
+  // 5.59: a piece that reaches past the page's end in one step (a slow phone hears it whole, not word by word) lost all it held after the next page's first
+  // ayah: ayat recited were «not heard» and the ayah left out turned red. The turn is made at the first word that ends the page, as a fast phone does
+  // (5.11 G7), and the rest of the piece is heard on the page that opens. recite.wait = what came in while it opens
   function reciteHear(text, fin) {
+    if (recite.wait) { recite.wait.push([text, fin, window.nvSeq]); return; }
+    recSkipFit(text);
+    var cut = recSplit(text), at = recite.stopAt; if (cut) {
+      var W = text.trim().split(/\s+/); if (!fin) return reciteHear1(W.slice(0, cut).join(" "), false);   // the rest shows when the piece ends
+      reciteHear(W.slice(0, cut).join(" "), true); if (!recite.on) recite.stopAt = at; return reciteHear(W.slice(cut).join(" "), true);
+    }
+    var next = hifz.next, turn = fin && recTurning(), n = turn ? 0 : recCross(text); if (n) reciteHear1(text.trim().split(/\s+/).slice(0, n).join(" "), false);
+    if (!turn && (!n || !recite.skip || hifz.ending !== next)) return reciteHear1(text, fin);
+    var mine = recite.wait = [[text, fin, window.nvSeq]], t0 = Date.now();
+    (function open() {
+      if (recite.wait !== mine) return;      // a new mic session
+      if (hifz.on && hifz.next === next && Date.now() - t0 < 3000) return void setTimeout(open, 50);
+      recite.wait = null;
+      while (mine.length) { if (recite.wait) { [].push.apply(recite.wait, mine); return; } var x = mine.shift(); window.nvSeq = x[2]; reciteHear(x[0], x[1]); }
+    })();
+  }
+  // 5.59: in a review one piece may hold an ayah, then a later or an earlier one with no pause between them (a slow phone does not cut at the pauses). The matcher
+  // does not cross a long ayah left out, so what came after it was «not heard». Cut there it is as if the reader had paused. How many words come before the cut
+  // (0 = none): three words in a row, all right, open an ayah while the ayah before it was not begun, and they are not simply what comes next
+  function recSplit(text) {
+    var ws = (text || "").trim().split(/\s+/), H = norm(text || "").split(" ").filter(Boolean), sk = recite.skip || 0;
+    if (!hifz.on || !hifz.test || hifz.test.hz || !hzFreeJump() || H.length !== ws.length || H.length - sk < 5) return 0;
+    var K = recKeys(), h = H.map(function (w) { return rSkelP(w); }), op = []; K.keys.forEach(function (x, i) { if (/:0$/.test(x)) op.push(i); });
+    var fits = function (i, s, m) { for (var j = 0; j < m; j++) if (i + j >= K.E.length || !rSame(h[s + j], K.E[i + j])) return false; return true; };
+    if (recStraight(H, sk, K)) return 0;
+    for (var s = sk + 2; s <= H.length - 3; s++) for (var o = 0, r = undefined; o < op.length; o++) {
+      if (!fits(op[o], s, 3)) continue;
+      if (r === undefined) { var p = rHeard(H.slice(sk, s)); r = rLocal(p.slice(rDropOpening(p, K.E, K.p0)), K.E, K.p0); } if (!r || fits(r.b, s, 3)) break;   // the same for every ayah that opens with these words
+      if (op[o] < r.a || (o && r.b <= op[o - 1])) return s;
+    }
+    return 0;
+  }
+  // the piece goes on from the waited word with every word right: the place after its last word, else 0. No layout, so it costs nothing
+  function recStraight(H, sk, K) {
+    var h = rHeard(H.slice(sk)); h = h.slice(rDropOpening(h, K.E, K.p0));
+    return K.p0 >= 0 && h.length && h.every(function (w, i) { return K.p0 + i < K.E.length && rSame(w, K.E[K.p0 + i]); }) ? K.p0 + h.length : 0;
+  }
+  // the page is read and the next one is about to open
+  function recTurning() { var T = hifz.test; return !!(recite.on && hifz.on && hifz.next && hifz.ending === hifz.next && hzFlipOn() && !(T && (T.all || T.fin))); }
+  // how many words of the piece end the page, when more of it comes after them; 0 = none, or the piece does not cross
+  function recCross(text) {
+    var T = hifz.test, ws = (text || "").trim().split(/\s+/), H = norm(text || "").split(" ").filter(Boolean), sk = recite.skip || 0;
+    if (!recite.on || !hifz.on || !hifz.next || hifz.ending === hifz.next || !hzFlipOn() || (T && (T.all || T.fin)) || H.length !== ws.length || H.length - sk < 3) return 0;
+    var K = recKeys(), lay = function (n) {
+      var hs = rHeard(H.slice(sk, n)), hr = hs.slice(rDropOpening(hs, K.E, K.p0)), fh = T ? hzFirstHidden(K.keys, K.nOwn) : -1;
+      return hr.length ? rNoAhead(rGap(hr, K.E, K.p0, rLocal(hr, K.E, K.p0), fh, hzFreeJump(), K.keys), fh, hzFreeJump()) : null;
+    }, k = hifz.items[hifz.items.length - 1], end = K.keys.indexOf(k + ":" + lastWordOnPages(k, hifz.pages)), at = [];
+    // only a word printed at the edge, or one of the first after it, can end the page (hifzPageEnd); the layouts cost most of the time
+    var tail = function (n) { var w = rHeard(H.slice(Math.max(sk, n - 2), n)).pop(); return !!w && [end, end + 1, end + 2, end + 3, K.nOwn, K.nOwn + 1, K.nOwn + 2, K.nOwn + 3].some(function (i) { return i < K.E.length && rSame(w, K.E[i]); }); };
+    if (end >= 0) for (var n = Math.max(sk, recite.heard || 0) + 1; n < H.length; n++) if (tail(n)) at.push(n);
+    var to = at.length ? recStraight(H, sk, K) : 0; if (!at.length || (to && to <= end + 1)) return 0;
+    var all = lay(H.length), few = !all || Object.keys(all.v).filter(function (i) { return all.v[i] === 1; }).length * 2 < H.length - sk;   // most of it is not on this page
+    if (!few && (all.b <= end || (all.b === end + 1 && rSame(rHeard(H.slice(-2)).pop() || "", K.E[end])))) return 0;   // it stops on this page, or with its last word
+    var ends = function (n) {
+      var r = lay(n), d = Object.assign({}, recite.V); if (r) Object.keys(r.v).forEach(function (i) { if (r.v[i] === 1) d[K.keys[i]] = 1; });
+      return !!r && hifzPageEnd(d, K.keys, K.nOwn);
+    };
+    for (var x = 0; x < at.length; x++) if (ends(at[x]) && (!few || ends(at[x] + 1))) return at[x];
+    return 0;
+  }
+  // what a piece is matched against: the words of the page's ayat, then the next page's first ayah, then (rest of a review) the next ayah left
+  function recKeys() {
+    if (!recite.base) recite.base = { shown: JSON.stringify(hifz.shown) };
+    var shownBefore = JSON.parse(recite.base.shown), keys = [], E = [], add = function (k) { rWords(k).forEach(function (w, i) { keys.push(k + ":" + i); E.push(rSkelP(w)); }); };
+    hifz.items.forEach(function (x) { hifz.shown[x] = !!shownBefore[x]; });
+    hifz.items.forEach(add);
+    // 5.11 G7: the matcher also sees the next page's first ayah, so words read there count at once (and show after the
+    // turn), and reading that went on past a misheard last word still turns the page
+    var nOwn = keys.length, look = hifz.look = hifzLook(); if (look) add(look);
+    var nLook = keys.length, left = hifz.left = hzLookLeft(); if (left === look) left = null;
+    if (left) add(left);
+    var p0 = keys.indexOf(recite.ptr); if (p0 < 0) { var nk = rNext(); p0 = nk ? keys.indexOf(nk + ":0") : 0; }
+    return { keys: keys, E: E, nOwn: nOwn, nLook: nLook, left: left, p0: p0 };
+  }
+  function reciteHear1(text, fin) {
+    var whole = fin;
     // NvAsr flushes the piece open when the mic stopped as one last final (just after state:stopped): judge it once
     var tail = fin && !recite.on && recite.stopAt && Date.now() - recite.stopAt < tailMs(); if (tail) recite.stopAt = 0;
     if ((!recite.on && !tail) || !hifz.on) return;
     if (text && text.trim()) hzGlowArm();   // 5.54 A5: speech restarts the 3 s count
-    if (!recite.base) recite.base = { shown: JSON.stringify(hifz.shown) };
-    var shownBefore = JSON.parse(recite.base.shown), keys = [], E = [];
-    hifz.items.forEach(function (x) { hifz.shown[x] = !!shownBefore[x]; });
-    hifz.items.forEach(function (k) { rWords(k).forEach(function (w, i) { keys.push(k + ":" + i); E.push(rSkelP(w)); }); });
-    // 5.11 G7: the matcher also sees the next page's first ayah, so words read there count at once (and show after the
-    // turn), and reading that went on past a misheard last word still turns the page
-    var nOwn = keys.length, look = hifz.look = hifzLook();
-    if (look) rWords(look).forEach(function (w, i) { keys.push(look + ":" + i); E.push(rSkelP(w)); });
-    var p0 = keys.indexOf(recite.ptr); if (p0 < 0) { var nk = rNext(); p0 = nk ? keys.indexOf(nk + ":0") : 0; }
-    var hw = norm(text).split(" ").filter(Boolean); recite.heard = hw.length;
+    var K = recKeys(), keys = K.keys, E = K.E, nOwn = K.nOwn, nLook = K.nLook, left = K.left, p0 = K.p0;
+    var hw = norm(text).split(" ").filter(Boolean), page = hifz.items.join(); recite.heard = hw.length; recite.tail = hw.slice(-2).map(rSkelP);
+    if (!fin && hw.length && !recite.from) recite.from = { id: page, skip: recite.skip || 0, tail: recite.skTail };
+    if (fin) recFromKeep();
     if (fin && recite.pend) recPendSettle(hw);
     var skip0 = recite.skip || 0;
     if (recite.skip) { hw = hw.slice(recite.skip); if (fin) recite.skip = recite.heard = 0; } else if (fin) recite.heard = 0;
-    var hs = hw.map(rSkelP), hr = hs.slice(rDropOpening(hs, E, p0)), r = hr.length ? rNoAhead(rLocal(hr, E, p0), hifz.test ? hzFirstHidden(keys, nOwn) : -1, hzFreeJump()) : null, disp = {}, revealed = [];   // 5.54 A1-a, A5+A13
+    var hs = rHeard(hw), hr = hs.slice(rDropOpening(hs, E, p0)), r0 = !hr.length ? null : left ? hzLocalApart(hr, E, p0, nLook) : rLocal(hr, E, p0), fh = hifz.test ? hzFirstHidden(keys, nOwn) : -1, r = rNoAhead(r0 = rGap(hr, E, p0, r0, fh, hzFreeJump(), keys), fh, hzFreeJump()), disp = {}, revealed = [];   // 5.54 A1-a, A5+A13
+    if (fin && hifz.test) hzLate(r0, r, keys);
     if (fin) ctcJudge(r, function (i) { return keys[i]; }, nOwn, hzFreeJump());   // 5.54 A3-b: also judge the piece's trailing ayah-final word (own page only)
     Object.keys(recite.V).forEach(function (x) { disp[x] = recite.V[x]; });
+    var no2 = {}; if (r) Object.keys(r.no2 || {}).forEach(function (i) { no2[keys[i]] = 1; });
     // 5.53 A3-a: a word already shown green stays green: a partial's greens (not its last word, which may be cut mid-word)
     // are held until the piece is committed, and committed greens (recite.V) are kept too; a later re-judge or the final
     // ASR text may not turn them red/unsure (new reds on words never green are untouched)
     function keepGreen(d) {
       var h = recite.held || {};
-      Object.keys(h).forEach(function (x) { if (d[x] !== 1) d[x] = 1; });
+      Object.keys(h).forEach(function (x) { if (d[x] !== 1 && !no2[x]) d[x] = 1; });
       Object.keys(recite.V).forEach(function (x) { if (recite.V[x] === 1 && d[x] !== 1) d[x] = 1; });
     }
     if (r && !fin) { recite.held = recite.held || {}; Object.keys(r.v).forEach(function (i) { if (r.v[i] === 1 && +i !== r.b - 1) recite.held[keys[i]] = 1; }); }
-    if (r) Object.keys(r.v).forEach(function (i) { if (fin || r.v[i] === 1) disp[keys[i]] = r.v[i]; });
-    keepGreen(disp);
+    if (r) Object.keys(r.v).forEach(function (i) { if (fin || r.v[i] === 1) disp[keys[i]] = r.v[i]; if (fin) { recite.no = recite.no || {}; if (r.v[i] === 0 && r.no && r.no[i]) recite.no[keys[i]] = 1; else delete recite.no[keys[i]]; } });
+    if (r && !fin && recite.from && recite.from.id === page) recite.from.ok = Object.keys(r.v).filter(function (i) { return r.v[i] === 1; }).map(function (i) { return keys[i]; });
+    if (fin) { hzHeldOnce(r, keys, E, hr.length); recite.heldN = 0; } else recite.heldN = Math.max(recite.heldN || 0, hr.length);
+    keepGreen(disp); if (fin) hzLeapt(disp, r, keys, hr.length);
     hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     if (r && hzBackOn()) hifz.test.back = 0;
     if (r) { var last = keys[r.b - 1].split(":"); recite.k = last[0] + ":" + last[1]; recite.pos = +last[2] + 1; }
@@ -3831,10 +4878,11 @@
           hifz.test.seen[k] = 1;
           if (bad.length || fg) { hifz.test.miss[k] = 1; bw[k] = bad.length; } else { delete hifz.test.miss[k]; delete bw[k]; }
         }
+        var un = by[k].filter(function (x) { return x[1] === 2; }).length; if (!hzClear(ws.length - un, un)) return;   // 5.59: not clear: no mark, as in the report (hzTestSum)
         marks[k] = !bad.length && !fg;
         if (!marks[k]) wrongN[k] = Math.min(ws.length, bad.length + (fg ? +hifz.test.fg[k] : 0));
       });
-      if (!(hifz.test && hifz.test.hz)) hifzMarks(marks, wrongN);   // C12b: a programme piece on the page writes only through its station
+      if (!(hifz.test && (hifz.test.hz || hifz.test.ag))) hifzMarks(marks, wrongN);   // C12b: a programme piece on the page writes only through its station; a practice (5.59) writes nothing
     }
     // the end of the page heard while the piece is still going on: what was heard so far counts as final (the rest of
     // the piece is for the next page) and the page turns now, not after the piece ends + 700 ms (5.11 G7)
@@ -3843,33 +4891,36 @@
       // the page's own words get their verdicts; words already in the next page only when right (a partial's last word
       // can be cut in the middle, and the rest of this piece is skipped there)
       Object.keys(r.v).forEach(function (i) { if (+i < nOwn || r.v[i] === 1) disp[keys[i]] = r.v[i]; });
-      keepGreen(disp);
+      keepGreen(disp); hzLeapt(disp, r, keys, hr.length);
       recPendAdd(r, keys, E, p0, nOwn, skip0);
-      fin = true; recite.disp = recPendView(disp); reciteCommit(disp, r, keys); recite.skip = recite.heard; recite.cmt = true;
+      fin = true; recite.disp = recPendView(disp); reciteCommit(disp, r, keys); recSkipTo(recite.heard, recite.tail); recite.cmt = true;
       hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     }
     // 5.16 U4: the last word of a place heard right while the piece goes on: the place is done now (no wait for the
     // pause + final), the rest of this piece is skipped in the next place
     var T4 = hifz.test;
-    if (!fin && r && T4 && T4.end && !T4.fin && T4.pc && T4.pc.length && disp[T4.end + ":" + (rWords(T4.end).length - 1)] === 1) {
+    if (!fin && r && T4 && T4.end && !T4.fin && !T4.all && T4.pc && T4.pc.length && disp[T4.end + ":" + (rWords(T4.end).length - 1)] === 1) {
       Object.keys(r.v).forEach(function (i) { disp[keys[i]] = r.v[i]; });
       keepGreen(disp);
       recPendAdd(r, keys, E, p0, keys.length, skip0);
-      fin = true; recite.disp = recPendView(disp); reciteCommit(disp, r, keys); recite.skip = recite.heard; recite.cmt = true;
+      fin = true; recite.disp = recPendView(disp); reciteCommit(disp, r, keys); recSkipTo(recite.heard, recite.tail); recite.cmt = true;
       hifz.items.forEach(function (k) { if (!hifz.shown[k] && (k + ":" + (rWords(k).length - 1)) in disp) { hifz.shown[k] = true; revealed.push(k); } });
     }
     hifz.paint(); hifzBar(); reciteCap();
     if (fin) revealed.forEach(hifzRevealed);
-    if (fin && r) hzHopLeft();
+    if (fin) hzHopLeft();
     if (pe && recite.on) hifzPageGo();      // no page turn after the mic stopped
+    if (whole && recTurning()) { recite.skip = 0; recite.cmt = true; }   // a whole piece ended the page: what is heard before the next one opens is a new piece, none of it is skipped there (its first word turned red)
   }
   // The words of the ayah being recited, only as far as they were heard (red = wrong), under the corner mic.
   function reciteCap() {
     var b = document.getElementById("rdMic"); if (b) b.classList.toggle("on", recite.on || rd.on);
     var c = document.querySelector(".rd-cap"); if (c && !rd.on) c.remove();
     if (!recite.on || !b || rd.on) return;
-    var k = recite.k, h = '<div class="rd-cap"><small>' + (k ? "سورة " + Q.s[k.split(":")[0] - 1][0] + " · الآية " + ar(+k.split(":")[1]) : recite.live ? "أسمعك… سمّع من حفظك" : "جارٍ فتح الميكروفون…") + "</small>";
-    if (k) h += "<div>" + rWords(k).slice(0, recite.pos).map(function (w, i) { var x = (recite.disp || {})[k + ":" + i]; return x === 0 ? '<span class="rc-bad">' + w + "</span>" : x === 2 ? '<span class="rc-uns">' + w + "</span>" : w; }).join(" ") + "</div>";
+    var wt = hzWaitAy();   // said in the bubble, where the reader looks while reciting
+    if (wt) { b.insertAdjacentHTML("afterend", '<div class="rd-cap rd-wait" role="status"><small>' + (hzEn() ? "The test is waiting for ayah " + wt : "الاختبار ينتظر الآية " + ar(wt)) + "</small><b>" + (hzEn() ? "Nothing after it counts. Recite it, or tap “Remind me”" : "لا يُحسب ما بعدها. أعِدها، أو المس «ذكِّرني»") + "</b></div>"); return; }
+    var k = recite.k, h = '<div class="rd-cap"><small>' + (k ? "سورة " + Q.s[k.split(":")[0] - 1][0] + " · الآية " + ar(+k.split(":")[1]) : recite.live ? hifz.test && hifz.test.ag ? "أسمعك… أعِد الآية المخفية من حفظك" : "أسمعك… سمّع من حفظك" : "جارٍ فتح الميكروفون…") + "</small>";
+    if (k) h += "<div>" + rWords(k).slice(0, recite.pos).map(function (w, i) { var x = (recite.disp || {})[k + ":" + i]; return x === 0 ? '<span class="' + ((recite.no || {})[k + ":" + i] ? "rc-lost" : "rc-bad") + '">' + w + "</span>" : x === 2 ? '<span class="rc-uns">' + w + "</span>" : w; }).join(" ") + "</div>";
     b.insertAdjacentHTML("afterend", h + "</div>");
     capFollow(true); capKeep();
   }
@@ -3966,6 +5017,7 @@
       else if (st === "none") toast("لا تتوفر في الهاتف خدمة التعرّف على الكلام");
       else if (st.indexOf("error") === 0) toast(window.LANG === "en" ? "Recitation stopped (" + st.slice(6) + "), tap the mic again" : "توقّف التسميع (" + st.slice(6) + ")، اضغط على الميكروفون مرة أخرى");
       recite.live = st === "listening"; if (recite.live && Mic.cur === "nv") ctcReady();
+      if (st === "stopped" && recite.on) recite.stopAt = micAwayAt();
       if (st !== "listening") { recite.on = false; recite.base = null; } hifzBar(); reciteCap(); return;
     }
     reciteHear(text, kind === "final");
@@ -3976,9 +5028,18 @@
     if (!micGate(reciteToggle)) return;
     // a new mic session has no open piece: what the last one left when it ended without its final (words to skip, pending reds) would swallow
     // the first piece of this one
-    recite.skip = recite.heard = 0; recite.cmt = false; recite.pend = null;
-    recite.on = true; recite.k = null; recite.pos = 0; recite.base = null; hifzPageTop(); Mic.start(); hifzBar(); reciteCap();
+    recite.skip = recite.heard = 0; recite.cmt = false; recite.pend = recite.wait = recite.from = null;
+    var T = hifz.on && hifz.test, own = T && (!T.hz || (HZPG && HZPG.k === "tp"));   // not in the majlis
+    player.stop(); recite.on = true; recite.k = null; recite.pos = 0; recite.base = null; hifzPageTop(); Mic.start(own ? T.snd = T.snd || micBox() : null); hifzBar(); reciteCap();
     if (hifz.on && /^#\/p\//.test(location.hash) && !document.body.classList.contains("fs")) hifzFsLater(3000);   // Sprint 2 #26: the mic starts, full screen again after 3 s
+  }
+  // 5.59: the reciter starts while a mic that judges is open: the mic closes first (his voice was counted as the reader's), the test stays where it is.
+  // What was said before is still judged, as after the mic button; a mutashabihat question gets no answer from it.
+  function reciterOpens() {
+    if (!recite.on && !htv.on && !mtv.on) return;
+    if (recite.on) reciteToggle();
+    if (htv.on) { if (htv.btn && document.body.contains(htv.btn)) htv.btn.click(); else { htv.on = false; Mic.stop(); } }
+    mtvOff(); toast("توقّف الميكروفون لتسمع القارئ");
   }
   function reciteStop() { if (recite.on) { recite.on = false; recite.stopAt = Date.now(); Mic.stop(); reciteCap(); } }
 
@@ -4210,14 +5271,43 @@
   asrBtn(); micTestRow();
   document.getElementById("micTestBtn").onclick = function () { micTest(document.getElementById("micTestSum"), this); };
   function asrModel() { return null; }   // the whisper models (asr.js) are gone since 5.4; NvAsr or the phone's recogniser
+  // 5.59 (أ17): was the voice too low, or the place noisy? NvAsr sends the levels of a session once, when it ends (onMicInfo "level"); a box keeps those of
+  // one test: {l: [levels], hd: words were heard, on: called when levels arrive}. Mic.start(box) from the mushaf test, the word test and the simple
+  // talqin only. A level alone never speaks: a room with nobody reading looks like a low voice, so words must have been lost too
+  var micCur = null, micLast = null, micGot = false;   // the box of the running session; {b: the box of the session just stopped}, until its levels come; micGot: they came before the page stopped it (Android took the mic)
+  function micBox() { return { l: [], hd: false, on: null, ms: 0, at: 0, cut: null }; }   // ms: how long the mic listened, at: since when it listens now; cut: a test ended early holds its right words here
+  function micShut() { if (micCur && micCur.at) { micCur.ms += Math.max(0, Date.now() - micCur.at); micCur.at = 0; } }
+  function micUsed(b) { return !!b && (b.hd || b.ms >= 8000); }   // recited by voice: words were heard, or the mic listened long enough (a press by mistake is not a recitation)
+  var MIC_DEAF = "لم يلتقط التطبيق تلاوتك. قرّب الهاتف أو ارفع صوتك قليلًا.";
+  function micDeaf(b) { return !!b && !b.hd && !b.told && b.ms >= 8000; }   // the mic listened long enough for a recitation and not one word came; told: already said
+  // what to say under a result: all = words judged, miss = not heard right, hard = those that noise explains (not sure or not heard). Limits: level_live.py, level_vad.py
+  function micWhy(b, all, miss, hard) {
+    var sp = 0, low = 0, n = 0, nz = 0, far; if (!b) return "";
+    b.l.forEach(function (x) { sp += x.s; n += x.n; if (x.sp !== null && x.sp < -50) low += x.s; if (x.n >= 8 && x.p >= -50 && x.p - x.q < 8) nz += x.n; });
+    // ended early: the words after the last one matched are in no count, so the right words are set against the time (a good voice gives 0.53 or more a second, level_rate.py)
+    far = b.cut !== null && n * 0.3 - b.cut >= 4;
+    if (sp >= 2 && low * 2 > sp && (far || miss >= 3 && miss >= all * 0.15)) return "كان صوتك منخفضًا، فربما لم يلتقط التطبيق بعض كلماتك. قرّب الهاتف أو ارفع صوتك قليلًا.";
+    if (n && nz * 2 > n && (far || hard >= 4 && hard >= all * 0.2)) return "كان في المكان ضجيج، فربما لم يلتقط التطبيق بعض كلماتك. اقرأ في مكان أهدأ إن أمكن.";
+    return "";
+  }
+  function micLevel(text) {
+    var P = micLast && Date.now() - micLast.t < 3000 ? micLast : null, b = P ? P.b : micCur, x; if (!P) micGot = true; micLast = null; if (!b) return;   // 3 s: levels that never came must not take the next session's place
+    try { x = JSON.parse(text); } catch (e) { return; }
+    b.l.push(x); if (b.on) b.on();
+    // eight seconds and not one word: said at once, or after the last piece had its time to be decoded
+    if (x.n >= 8 && !b.hd) setTimeout(function () {
+      if (b.hd || Mic.cur || micCur !== b || HZREP || !(hifz.on && hifz.test ? hifz.test.snd === b : document.querySelector("#htMic, #tqMic"))) return;
+      b.told = true; toast(MIC_DEAF);
+    }, x.s > 0.3 ? tailMs() : 0);
+  }
   // The microphone behind every voice feature: NVIDIA's model on the phone (NvAsr.java) when it is chosen and downloaded,
   // else the phone's own recogniser (ReciteBridge). Both answer through window.onRecite.
   var Mic = {
     cur: null,
     nv: function () { return !!window.NvBridge && NvBridge.ready(); },
     last: null,          // the engine of the session just stopped: its flushed final is still judged on that engine (ctcJudge)
-    start: function () { ctcPrev = null; recite.live = rd.live = false; recite.stopAt = htv.stopAt = mtv.stopAt = 0; Mic.last = null; Mic.cur = Mic.nv() ? "nv" : "phone"; hzGlowArm(); if (Mic.cur === "nv") { if (window.NvBridge && NvBridge.setPace) NvBridge.setPace(asrPace); NvBridge.start(); } else ReciteBridge.start(); },
-    stop: function () { var c = Mic.cur; Mic.last = c || Mic.last; Mic.cur = null; hzGlowStop(); try { if (c === "nv") NvBridge.stop(); else if (window.ReciteBridge) ReciteBridge.stop(); } catch (e) {} }
+    start: function (box) { micShut(); micCur = box || null; if (box) { box.cut = null; box.told = false; } micGot = false; ctcPrev = null; recite.live = rd.live = false; recite.stopAt = htv.stopAt = mtv.stopAt = 0; Mic.last = null; Mic.cur = Mic.nv() ? "nv" : "phone"; hzGlowArm(); if (Mic.cur === "nv") { if (window.NvBridge && NvBridge.setPace) NvBridge.setPace(asrPace); NvBridge.start(); } else ReciteBridge.start(); },
+    stop: function () { var c = Mic.cur; micShut(); if (c === "nv" && !micGot) micLast = { b: micCur, t: Date.now() }; Mic.last = c || Mic.last; Mic.cur = null; hzGlowStop(); try { if (c === "nv") NvBridge.stop(); else if (window.ReciteBridge) ReciteBridge.stop(); } catch (e) {} }
   };
   // ---------- 5.34 #39: the recitation mic. Only NvAsr records from a chosen input; the phone's own recogniser (ReciteBridge,
   // Google) takes whatever the system gives it, and the mic test uses the WebView's default mic. ----------
@@ -4256,6 +5346,7 @@
   // NvAsr: "fallback" = the chosen mic is not connected (it records from the phone), "routed" = the input the recorder really got
   window.onMicInfo = function (kind, text) {
     console.log("[mic] " + kind + " " + text);
+    if (kind === "level") return micLevel(text);
     if (kind.indexOf("test") === 0) { if (micTestCb) micTestCb(kind, text); return; }   // read over CDP on a phone: what was asked, how it was routed, what the recorder got
     if (kind === "fallback") toast("الميكروفون المختار غير متصل، سيُستخدم ميكروفون الهاتف");
     else if (kind === "routed") window.micRouted = text;
@@ -4263,6 +5354,7 @@
   function rdStop() { if (!rd.on) return; rd.on = false; capHoldOff(); try { if (window.Asr) Asr.stop(); } catch (e) {} Mic.stop(); rdPaint(); setTimeout(function () { donateSend(); donatePaint(); }, 1000); }
   function rdToggle() {
     if (rd.on) return rdStop();
+    hzRepEnd();   // reading aloud marks the ayat too: the result before it is settled
     if (hifz.on) return reciteToggle();          // ayat hidden: recite from memory, they show as they are said
     if (load("donate", 0) === 1 && load("donateV", 0) === 0) return donateV2Ask(rdToggle);   // E: an older consent, asked once
     var m = Mic.nv() ? null : asrModel();
@@ -4282,6 +5374,7 @@
     rdPaint();
   }
   document.addEventListener("click", function (e) { if (e.target.closest("#rdMic")) rdToggle(); });
+  document.addEventListener("click", function (e) { if (!HZREP || !HZREP.open || !view.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); hzRepShut(); }, true);
   // 5.26 #47: «اختبرني» on a hifz-map range (#/p/N?r=S:A1-A2): the same path as «المراجعة» › range (hifz.test.end = A2), then the mic starts
   var hzAutoMic = false;
   document.addEventListener("click", function (e) {
@@ -4750,7 +5843,7 @@
     var log = load("reciteLog", []), w = 0, b = 0; log.forEach(function (x) { w += x.w; b += x.bad; });
     return '<section class="kh-sec st-hifz"><h3>' + ic("eyeoff") + "الحفظ</h3>" +
       '<div class="st-hz">' + stRing(pct, "كلمات محفوظة") + '<div class="st-nums n2"><div><b>' + ar(n) + "</b><small>آية سُمعت</small></div><div><b>" + ar(rv) + "</b><small>آية للمراجعة</small></div><div><b>" + ar(log.length) +
-      "</b><small>اختبار بالصوت</small></div><div><b>" + (w ? ar(Math.round((w - b) / w * 100)) + "٪" : "—") + "</b><small>دقة التسميع</small></div></div></div>" +
+      "</b><small>اختبار بالصوت</small></div><div><b>" + (w ? ar(hzWordPct(w - b, w)) + "٪" : "—") + "</b><small>دقة التسميع</small></div></div></div>" +
       (log.length ? reciteHistory().replace(/^<div class="rc-hist"><b>[^<]*<\/b><p class="hint">[^<]*<\/p>/, '<div class="rc-hist st-hist"><b>آخر الاختبارات</b>') : "") +
       '<div class="st-go"><a href="#/hifztest">اختبار الحفظ</a><a href="#/hifzmap">خريطة الحفظ</a></div></section>';
   }
@@ -5537,7 +6630,7 @@
     // postpone a whole quarter); its score = right words / tested words. 5.57: a unit already on the ledger keeps the last result of each ayah (pt)
     // and moves to its next date only when all of it is recited and the total reaches the mark; until then only its mastered ayat leave the ward
     var ses = pa ? { m: pa.m, o: { bad: pa.bad, tw: pa.tw } } : { m: marks, o: o }, units = hzTally(ses.m, ses.o), sch = false, wkR = [];
-    hzKept = null;
+    hzKept = null; hzStay = {};
     Object.keys(units).forEach(function (k) {
       var u = hzUnit(k), c = units[k]; if (!u || !c.tested) return;
       var full = hzUnitWords(u), half = c.cover * 2 >= full, base = S[k], was = pa && pa.u[k];
@@ -5557,7 +6650,7 @@
       else {
         var td = hzPartSum(pt.m, function (y) { return (H[y] || {}).t === t; });   // today's words: only they can be a failure of today
         var keep = td.cover < full && (td.cover * 2 < full || pc(td) >= mk);   // a part, not a weak half: the date stays
-        if (!keep) sc0 = pc(td);
+        if (!keep) sc0 = pc(td); else hzStay[k] = 1;
         nx = keep ? JSON.parse(JSON.stringify(base)) : hzNextIv(base, sc0);
         nx.pt = { d: t, m: pt.m };
         if (b0 !== undefined) nx.pt.b = b0;
@@ -5643,6 +6736,7 @@
     return left.length ? { left: left, weak: weak } : null;
   }
   // the line after a session that leaves a due unit in the ward ("" = nothing left): the effort is kept
+  var hzStay = {};   // set by hzRecord: the units whose date stayed as it was, only a part of them was recited
   var hzKept = null;   // set by hzRecord: {ok: some of it was mastered, weak: some of it was recited below the mark}
   function hzKeptLine() {
     return !hzKept ? "" : hzKept.ok && !hzKept.weak ? "جهدك محفوظ: ما أتقنتَه خرج من وردك، وما بقي ينتظرك."
@@ -5736,7 +6830,8 @@
     var G = [];
     W.forEach(function (i) { var g = G[G.length - 1]; if (g && i - g[1] <= 3) g[1] = i; else G.push([i, i]); });
     return G.map(function (g) { var st = Math.max(R[0], g[0] - 1), en = Math.min(R[1], g[1] + 1);
-      while (en - st < 2 && (st > R[0] || en < R[1])) { if (en < R[1]) en++; else st--; } return [st, en]; });
+      while (en - st < 2 && (st > R[0] || en < R[1])) { if (en < R[1]) en++; else st--; } return [st, en]; })
+      .reduce(function (o, g) { var q = o[o.length - 1]; if (q && g[0] <= q[1]) q[1] = Math.max(q[1], g[1]); else o.push(g); return o; }, []);   // 5.59: stretched to 3 ayat, two places could share one: they are one place
   }
   function hzParts(c) {
     var R = hzRange(c), len = R[1] - R[0] + 1;
@@ -5778,9 +6873,9 @@
   // P = the places [[first, last] ayah index]; rw = a review (the reader may jump); from = opened from «المراجعة»; n = ayat per part of the word test
   // wd = it is the daily ward or a row of it
   function hzTestBegin(P, how, rw, from, n, wd) {
-    hzFrom = from; hzResumeClear();   // Sprint 2 #1/#35: a different test replaces the old resume
+    hzRepEnd(); hzFrom = from; hzResumeClear();   // Sprint 2 #1/#35: a different test replaces the old resume
     var b = gAy(P[0][0]), e = gAy(P[0][1]), pc = P.slice(1), tot = P.length;
-    if (how === "m") { hifzTestPages(b[0], b[1]); hifz.test.pl = P; hifz.test.rv = 1; hifz.test.rw = rw ? 1 : 0; hifz.test.wd = wd ? 1 : 0; hifz.test.end = e[0] + ":" + e[1]; hifz.test.pc = pc; hifz.test.pn = 1; hifz.test.pt = tot; if (tot > 1) toast(hzPlace(1, tot)); return; }
+    if (how === "m") { hifzTestPages(b[0], b[1]); hifz.test.pl = P; hifz.test.rv = 1; hifz.test.rw = rw ? 1 : 0; hifz.test.wd = wd ? 1 : 0; hifz.test.end = e[0] + ":" + e[1]; hifz.test.pc = pc; hifz.test.pn = 1; hifz.test.pt = tot; if (tot > 1) hzPlaceSay(1, tot, P[0]); return; }
     var st = load("hifzTest", { lv: 25 });
     save("hifzTest", { lv: st.lv || 25, s: b[0], from: b[1], n: n || 10, end: P[0][1], acc: { h: 0, m: 0 }, pc: pc, pn: 1, pt: tot, pl: P });
     if (location.hash === "#/hifztest/" + b[0]) route(); else location.hash = "#/hifztest/" + b[0];
@@ -5828,6 +6923,7 @@
   }
   window.hzWardTest = hzWardTest; window.hzWardPlan = hzWardPlan;   // QA
   function hzPlace(i, n) { return "الموضع " + ar(i) + " من " + ar(n); }
+  function hzPlaceSay(i, n, P) { toast((hzEn() ? "Place " + i + " of " + n : hzPlace(i, n)) + ": " + hzRangeTxt(P)); }   // where the test has just gone
   // the mushaf test reached the end of a place: the next place opens (its page), the score goes on adding up
   // 5.15b item 3: the phone buzzes when a random test moves to its next place
   function hzPlaceBuzz() {
@@ -5837,10 +6933,10 @@
   function hifzNextPlace() {
     hzPlaceBuzz();
     var T = hifz.test, P = T.pc.shift(), b = gAy(P[0]), e = gAy(P[1]);
-    T.s = b[0]; T.a = b[1]; T.end = e[0] + ":" + e[1]; T.fin = 0; T.all = 0; T.pn++; T.back = 0; T.at = null; hifz.ending = null;
-    toast(hzPlace(T.pn, T.pt));
+    T.s = b[0]; T.a = b[1]; T.end = e[0] + ":" + e[1]; T.fin = 0; T.all = 0; T.pn++; T.back = 0; T.at = null; hifz.ending = null; hifz.next = null;   // the page still on the screen is the last place's: it must not turn any more
+    hzPlaceSay(T.pn, T.pt, P);
     var h = mode === "pages" ? "#/p/" + pageOf(b[0], b[1]) : "#/s/" + b[0] + "/" + b[1];
-    if (location.hash === h) route(); else location.hash = h;
+    if (location.hash === h) route(); else if (T.ag) location.replace(h); else location.hash = h;
   }
   window.hzRange = hzRange;   // QA
   var hzFoldOpen = false, hzMemoOpen = false, htBadOpen = false, hzFrom = false;
@@ -5958,7 +7054,10 @@
   function rvRow(x) {
     var E = hzEn(), nm = Q.s[x.s - 1][0], t = x.kind === "s" ? "سورة " + nm : "الربع " + ar(x.k % 4 + 1) + " من الحزب " + ar(Math.floor(x.k / 4) + 1);
     var tag = x.lf ? (E ? rvN(x.lf.left.length, RV_AY, "ayah").replace("ayahs", "ayat") + " left" : "بقيت " + rvN(x.lf.left.length, RV_AY)) : x.sc != null && x.sc < hzMark() ? (E ? "last score " + x.sc + "%" : "آخر نتيجة " + ar(x.sc) + "٪") : "";
-    return '<button type="button" class="rv-row" data-test="' + x.id + '"><span><b>' + t + "</b>" + (x.kind === "s" ? "" : "<small>" + (E ? "Surah " + hzSn(x.s) + " · from ayah " + x.a : "سورة " + nm + " · من الآية " + ar(x.a)) + "</small>") + "</span>" + (tag ? "<em>" + tag + "</em>" : "") + ic("left") + "</button>";
+    // recited in part: the ayat that are left, not where the quarter begins (its test opens only them)
+    var L = x.lf && x.lf.left, one = !L || L.every(function (k) { return +k.split(":")[0] === x.s; }), su = x.kind === "s" || !one ? "" : (E ? "Surah " + hzSn(x.s) : "سورة " + nm) + " · ";
+    var sub = L ? su + hzAyTxt(L) : su && su + (E ? "from ayah " + x.a : "من الآية " + ar(x.a));
+    return '<button type="button" class="rv-row" data-test="' + x.id + '"><span><b>' + t + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</span>" + (tag ? "<em>" + tag + "</em>" : "") + ic("left") + "</button>";
   }
   function rvLink(id, title, sub) { return '<button type="button" class="rv-row" id="' + id + '"><span><b>' + title + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</span>" + ic("left") + "</button>"; }
   // C14a: with a programme running, the due units inside its scope are reviewed in the session: one line above the list (hidden at 0)
@@ -5986,8 +7085,8 @@
     var L = hzRevData(), HA = load("hifzAyat", {}), today = dayNum(new Date()), LT = load("lastTest", null), W = hzWard(), SC = load("hzSched", {});
     var rows = W.list.slice().sort(function (u, v) { return u.u.st - v.u.st; }).map(function (x) { return rvRow(x) + (hzStuck(SC[x.id]) ? hzStuckAsk(x) : ""); }).join("");
     var html = hzNav("#/hifzlog") + rvCard(W) + hzEnoughNote(W.per) + hzProgLine() + (rows ? '<div class="rv-rows rv-due">' + rows + "</div>" : "") + hzWaitLine(W) +
-      (LT ? '<div class="tc-last"><div><b>' + ltLastLine(LT) + "</b><small>" + ltDay(LT.d) +
-        (LT.miss && LT.miss.length ? " · " + ar(LT.miss.length) + " آية نسيتها" : "") + '</small></div><button class="continue" id="tcSend">' + ic("share") + " أرسل للمحفّظ</button></div>" : "") +
+      (LT ? '<div class="tc-last"><div><b>' + ltLastLine(LT) + "</b><small>" + (hzEn() ? LT.d : ltDay(LT.d)) +
+        (LT.miss && LT.miss.length ? " · " + (hzEn() ? LT.miss.length + (LT.miss.length === 1 ? " ayah" : " ayat") + " forgotten" : arCount(LT.miss.length, ["آية واحدة نسيتها", "آيتان نسيتهما", "آيات نسيتها", "آية نسيتها"])) : "") + '</small></div><button class="continue" id="tcSend">' + ic("share") + " أرسل للمحفّظ</button></div>" : "") +
       '<div class="rv-rows">' + rvLink("rvFree", "اختبار حر", "سورة أو جزء أو آيات تختارها") + rvLink("rvHelp", "كيف يعمل الورد؟") + "</div>" +
       '<section><details class="hl-fold" id="hlFold"' + (hzFoldOpen ? " open" : "") + '><summary class="continue hl-sbtn">' + ic("check") + ' السور المراجعة</summary><ul class="hl-list">';
     for (var s = 1; s <= 114; s++) {
@@ -6645,7 +7744,7 @@
     bar.hidden = !show; document.body.classList.toggle("has-tabs", show);
     bar.querySelectorAll("button").forEach(function (b) {
       var t = b.dataset.h, on = t === "#/" ? cur === "#/" : cur.indexOf(t) === 0 || (t === "#/prayer" && /^#\/(imsakia|qibla)/.test(cur)) ||
-        (t === "#/hifz" && /^#\/(hifztest|hifzmap|hifzlog|mutash|talqin)/.test(cur)) || (t === "#/more" && /^#\/(duas|tasbih|khatma|family|topics|tajweed|qiraat|stats)/.test(cur));
+        (t === "#/hifz" && /^#\/(hifztest|hifzmap|hifzlog|mutash|talqin|reports)/.test(cur)) || (t === "#/more" && /^#\/(duas|tasbih|khatma|family|topics|tajweed|qiraat|stats)/.test(cur));
       b.classList.toggle("on", on);
     });
   }
@@ -6975,12 +8074,15 @@
   function akName(k) { var sa = k.split(":"); return Q.s[sa[0] - 1][0] + " " + ar(+sa[1]); }
   function ltRange(r) {
     var a = r.r[0].split(":"), b = r.r[1].split(":");
-    return a[0] === b[0] ? "سورة " + Q.s[a[0] - 1][0] + (a[1] === "1" && +b[1] === Q.s[b[0] - 1][3] ? "" : " " + ar(+a[1]) + "–" + ar(+b[1])) : akName(r.r[0]) + " – " + akName(r.r[1]);
+    return a[0] === b[0] ? "سورة " + Q.s[a[0] - 1][0] + (a[1] === "1" && +b[1] === Q.s[b[0] - 1][3] ? "" : " " + ar(+a[1]) + (a[1] === b[1] ? "" : "–" + ar(+b[1]))) : akName(r.r[0]) + " – " + akName(r.r[1]);
   }
   function ltLastLine(r) {   // C17: the hifzlog's «آخر اختبار» line; the English one is built here (the Arabic ltRange also feeds the teacher's text)
     if (!hzEn()) return "آخر اختبار: " + ltRange(r) + " · " + ar(r.sc) + "٪";
+    return "Last test: " + ltRangeEn(r) + " · " + r.sc + "%";
+  }
+  function ltRangeEn(r) {
     var a = r.r[0].split(":"), b = r.r[1].split(":"), full = a[1] === "1" && +b[1] === Q.s[b[0] - 1][3], nm = function (k) { return hzSn(+k[0]) + " " + (+k[1]); };
-    return "Last test: " + (a[0] === b[0] ? "Surah " + hzSn(+a[0]) + (full ? "" : " " + (+a[1]) + "–" + (+b[1])) : nm(a) + " – " + nm(b)) + " · " + r.sc + "%";
+    return a[0] === b[0] ? "Surah " + hzSn(+a[0]) + (full ? "" : " " + (+a[1]) + (a[1] === b[1] ? "" : "–" + (+b[1]))) : nm(a) + " – " + nm(b);
   }
   function ltDay(d) { return d.split("-").reverse().map(function (n) { return ar(+n); }).join("/"); }
   function teacherCode(r) { return "QK2:" + btoa(unescape(encodeURIComponent(JSON.stringify(r)))); }
@@ -6992,7 +8094,7 @@
     if (!n || n === "__proto__" || n === "constructor" || n === "prototype") return null;
     if (!Array.isArray(r.r) || r.r.length !== 2 || !akOk(r.r[0]) || !akOk(r.r[1])) return null;
     if (typeof r.d !== "string" || !/^\d{4}-\d{1,2}-\d{1,2}$/.test(r.d)) return null;
-    if (r.k !== "m" && r.k !== "w") return null;
+    if (r.k !== "m" && r.k !== "w" && r.k !== "t") return null;
     if (typeof r.sc !== "number" || !(r.sc >= 0 && r.sc <= 100)) return null;
     var o = { n: n, d: r.d, k: r.k, r: [r.r[0], r.r[1]], sc: r.sc };
     if (typeof r.ay === "number" && r.ay >= 0 && r.ay <= 6236) o.ay = r.ay;
@@ -7006,15 +8108,18 @@
   }
   window.QA_tc = { code: teacherCode, parse: teacherParse };
   function teacherText(r) {
-    return "📖 نتيجة اختبار الحفظ: " + r.n + "\n" + ltRange(r) + " (" + (r.k === "w" ? "بالكلمات" : "على المصحف") + ") · " + ltDay(r.d) + "\nالنتيجة: " + ar(r.sc) + "٪" +
-      (r.ay ? " · " + ar(r.ay) + " آية" : "") + (r.miss && r.miss.length ? "\nنسيت: " + r.miss.map(akName).join("، ") : "") +
+    return "📖 نتيجة اختبار الحفظ: " + r.n + "\n" + ltRange(r) + " (" + (r.k === "w" ? "بالكلمات" + (r.lv != null ? "، " + htLvAr(r.lv) : "") : "على المصحف") + ") · " + ltDay(r.d) + "\nالنتيجة: " + ar(r.sc) + "٪" +
+      (r.ay ? " · " + arCount(r.ay, ["آية واحدة", "آيتان", "آيات", "آية"]) : "") + (r.miss && r.miss.length ? "\nنسيت: " + r.miss.map(akName).join("، ") : "") +
       "\n\nللمحفّظ: افتح «طلابي» في تطبيق «لوْح» والصق هذه الرسالة:\n" + teacherCode(r);
   }
   function teacherSend() {
     var r = load("lastTest", null); if (!r) return;
-    var n = load("myName", "");
-    if (!n) { askText("اسمك (ليعرفك المحفّظ)", "", function (v) { save("myName", v); r.n = v; shareText(teacherText(r)); }, 40); return; }
-    r.n = n; shareText(teacherText(r));
+    withMyName(function (n) { r.n = n; shareText(teacherText(r)); });
+  }
+  // the reader's name for the teacher, asked once
+  function withMyName(then) {
+    var n = load("myName", ""); if (n) return then(n);
+    askText("اسمك (ليعرفك المحفّظ)", "", function (v) { save("myName", v); then(v); }, 40);
   }
   function showStudents() {
     titleEl.textContent = "طلابي";
@@ -7027,11 +8132,11 @@
     if (!names.length) html += '<p class="hint">لا يوجد طلاب بعد.</p>';
     names.forEach(function (n) {
       var L = S[n], last = L[0], avg = Math.round(L.reduce(function (t, r) { return t + r.sc; }, 0) / L.length);
-      html += '<details class="tc-st"><summary><b>' + esc(n) + "</b><small>" + ar(L.length) + " اختبار · آخر نتيجة " + ar(last.sc) + "٪ · المتوسط " + ar(avg) + "٪</small></summary>" +
+      html += '<details class="tc-st"><summary><b>' + esc(n) + "</b><small>" + tcCount(L.length) + (hzEn() ? " · last result " + last.sc + "% · average " + avg + "%" : " · آخر نتيجة " + ar(last.sc) + "٪ · المتوسط " + ar(avg) + "٪") + "</small></summary>" +
         L.map(function (r) {
-          return '<div class="tc-r"><div><b>' + ltRange(r) + '</b><span class="tc-sc' + (r.sc < 70 ? " low" : "") + '">' + ar(r.sc) + "٪</span></div><small>" + ltDay(r.d) + " · " + (r.k === "w" ? "بالكلمات" : "على المصحف") + "</small>" +
+          return '<div class="tc-r"><div><b>' + ltRange(r) + '</b><span class="tc-sc' + (r.sc < 70 ? " low" : "") + '">' + ar(r.sc) + "٪</span></div><small>" + ltDay(r.d) + " · " + (r.k === "w" ? "بالكلمات" : r.k === "t" ? "بالتلقين" : "على المصحف") + "</small>" +
             (r.miss && r.miss.length ? '<div class="tc-miss">' + r.miss.map(function (k) { var sa = k.split(":"); return '<a href="#/a/' + sa[0] + "/" + sa[1] + '">' + akName(k) + "</a>"; }).join("") + "</div>" : "") + "</div>";
-        }).join("") + '<button class="tc-del" data-n="' + esc(n) + '">احذف الطالب</button></details>';
+        }).join("") + '<div class="tc-acts"><button class="continue tc-img" data-n="' + esc(n) + '">' + ic("share") + (hzEn() ? " Share the report" : " شارك التقرير صورةً") + '</button><button class="tc-del" data-n="' + esc(n) + '">احذف الطالب</button></div></details>';
     });
     view.innerHTML = html + "</div>";
     document.getElementById("tcAdd").onclick = function () {
@@ -7043,8 +8148,9 @@
         L.push(r); added++;
       });
       Object.keys(S).forEach(function (n) { S[n].sort(function (a, b) { return parseDay(b.d) - parseDay(a.d); }); S[n] = S[n].slice(0, 100); });
-      save("students", S); showStudents(); toast(added ? "أُضيفت " + ar(added) + " نتيجة" : "هذه النتيجة موجودة سابقًا");
+      save("students", S); showStudents(); toast(added ? hzEn() ? tcCount(added) + " added" : added === 1 ? "أُضيفت نتيجة واحدة" : added === 2 ? "أُضيفت نتيجتان" : "أُضيفت " + tcCount(added) : "هذه النتيجة موجودة سابقًا");
     };
+    view.querySelectorAll(".tc-img").forEach(function (b) { b.onclick = function () { lawhCard(tcCard(b.dataset.n, S[b.dataset.n]), lawhCardSend); }; });
     view.querySelectorAll(".tc-del").forEach(function (b) { b.onclick = function () { askYes(window.LANG === "en" ? "Remove " + b.dataset.n + "?" : "نحذف " + b.dataset.n + "؟", function () { delete S[b.dataset.n]; save("students", S); showStudents(); }, "حذف", true); }; });
   }
 
@@ -7218,12 +8324,12 @@
         "</p>" + hubScene + '<button type="button" class="hz-btn block" data-go="#/talqin/p">' + L("ابدأ", "Start") + "</button>";
     var T = [["#/talqin", "wave", "sun", "التلقين", "Talqin", "اسمع وردّد", "Listen and repeat"], ["#/hifztest", "eyeoff", "tjw", "اختبار الحفظ", "Memorisation test", "اختبر أي موضع", "Test any passage"],
       ["#/mutash", "list", "qra", "المتشابهات", "Similar verses", "فرّق المتشابه", "Tell similar verses apart"], ["#/hifzmap", "grid", "tjw", "خريطة الحفظ", "Memorisation map", "أين وصلت", "Where you are"],
-      ["#/hifzlog", "check", "qib", "سجل المراجعة", "Review log", "كل المواعيد", "All due dates"]];
+      ["#/hifzlog", "check", "qib", "سجل المراجعة", "Review log", "كل المواعيد", "All due dates"], ["#/reports", "chart", "sun", "تقارير التسميع", "Recitation reports", "كل نتائجك", "All your results"]];
     view.innerHTML = (card ? '<div class="hub-card">' + card + "</div>" : "") +
       (out > 0 ? '<div class="hub-card"><div class="hub-row"><div><h3>' + (p ? L("مراجعة اليوم (خارج البرنامج): ", "Today's review (outside the programme): ") : L("مراجعة اليوم: ", "Today's review: ")) + hzCnt(out, "quarter") +
         '</h3></div><button type="button" class="hz-btn sm" data-go="#/hifzlog">' + L("راجع", "Review") + "</button></div></div>" : "") +
       '<section class="more-g"><h3 class="more-h">' + L("أدوات", "Tools") + '</h3><div class="tiles more tools">' + T.map(function (t, i) {
-        return '<button class="tile' + (!i ? " main" : "") + '" data-h="' + t[0] + '"><span class="tile-ic ' + t[2] + '">' + ic(t[1]) + "</span><span>" + L(t[3], t[4]) + "<small>" + L(t[5], t[6]) + "</small></span></button>"; }).join("") + "</div></section>";
+        return '<button class="tile' + (!i && T.length % 2 ? " main" : "") + '" data-h="' + t[0] + '"><span class="tile-ic ' + t[2] + '">' + ic(t[1]) + "</span><span>" + L(t[3], t[4]) + "<small>" + L(t[5], t[6]) + "</small></span></button>"; }).join("") + "</div></section>";
     view.querySelectorAll("[data-go], .tile").forEach(function (b) { b.onclick = function () { location.hash = b.dataset.go || b.dataset.h; }; });
   }
   function showMore() {
@@ -7435,30 +8541,35 @@
     li.querySelector(".hl-chk").textContent = e ? "✓" : "";
     li.querySelector("small").textContent = ar(Q.s[s - 1][3]) + " آية" + (e && e.score != null ? " · " + ar(e.score) + "٪" : "");
   }
-  function showHifzTest(s) {
+  // routed: drawn again by route(). With its report open the words of the last part come back as they were read; htAg = a practice: its place, not q.hifzTest
+  function showHifzTest(s, routed) {
+    var rep = routed && HZREP && HZREP.p.k === "w" && !HZREP.old, ag = htAg, agP = ag && ag.P[ag.i]; if (!rep && !ag) hzRepEnd();
     // a voice test left running on an earlier render stops, unless it goes on into the next ayat (htv.more)
     var carry = htv.on && htv.carry ? { skip: htv.carrySkip || 0 } : null;
     if (htv.on && !carry) { htv.on = false; Mic.stop(); }
     titleEl.textContent = "اختبار الحفظ";
     btnBack.hidden = false;
-    var L = hifzLogData(), due = hifzDue(), st = load("hifzTest", { lv: 25 });
+    var L = hifzLogData(), due = hifzDue(), st = ag ? { lv: ag.R.p.lv || 100, s: agP[0], from: agP[1], to2: agP[2] } : load("hifzTest", { lv: 25 });
+    if (rep) { var last9 = HZREP.p.parts[HZREP.p.parts.length - 1]; htWords = { k: [last9.s, last9.a, last9.b, last9.lv].join(), v: last9.v }; }
+    if (ag) htWords = { k: [agP[0], agP[1], agP[2], st.lv].join(), v: agP[3] };
     if (!s) s = st.s || (due ? due.s : 1);
     var from = st.s === s && st.from ? st.from : 1, cnt = Q.s[s - 1][3], lv = st.lv || 25;
     // a range test (المراجعة › اختبرني): parts of n ayat up to the range's last ayah, across surahs; acc adds up the parts
     var rg = st.s === s && st.end != null && st.end >= gIdx(s, from) ? { end: st.end, n: st.n || 10, acc: st.acc || { h: 0, m: 0 }, pc: st.pc || [], pn: st.pn || 1, pt: st.pt || 1 } : null;
     // 5.16e: a range left over from an earlier «المراجعة» test does not follow into «اختبار الحفظ» (opened from its tab,
     // home or the map): the test here is a plain one, «قلب تلقائي» works
-    if (rg && !hzFrom) { rg = null; ["end", "n", "acc", "pc", "pn", "pt", "pl", "cont"].forEach(function (x) { delete st[x]; }); save("hifzTest", st); }
+    if (rg && !hzFrom) { rg = null; ["end", "n", "acc", "pc", "pn", "pt", "pl", "cont", "rp"].forEach(function (x) { delete st[x]; }); save("hifzTest", st); }
     // Sprint 2 #40: «إلى الآية» (q.hifzTest.to2) stops a plain test at that ayah; the parts of 10 still apply inside it
     var to2 = !rg && st.s === s && st.to2 ? Math.max(from, Math.min(cnt, st.to2)) : cnt;
     var endA = rg ? gAy(rg.end) : null, last = endA && endA[0] === s ? endA[1] : to2;
-    var to = Math.min(cnt, from + (rg ? rg.n : 10) - 1, last);
+    var to = ag ? last : Math.min(cnt, from + (rg ? rg.n : 10) - 1, last);
     var hzFl = load("hifzFlip", true);
     var nx = to < last ? { s: s, from: to + 1 } : rg && endA[0] > s ? { s: s + 1, from: 1 } : null;
     // a random test's next place (5.14): its first ayah, its length and end
     if (!nx && rg && rg.pc.length) { var P1 = rg.pc[0], b1 = gAy(P1[0]); nx = { s: b1[0], from: b1[1], place: P1 }; }
+    if (ag && ag.i + 1 < ag.P.length) nx = { s: ag.P[ag.i + 1][0], from: ag.P[ag.i + 1][1] };
     // the saved test state for the next part (or this part at another level): the range goes along
-    var stNext = function (o) { var c9 = load("hifzTest", {}); if (c9.ss) o.ss = c9.ss; if (c9.pa) o.pa = c9.pa; if (!rg && to2 < cnt) o.to2 = to2; if (rg) { var c0 = load("hifzTest", {}); o.n = rg.n; o.end = rg.end; o.acc = c0.acc || rg.acc; o.pc = rg.pc; o.pn = rg.pn; o.pt = rg.pt; if (c0.pl) o.pl = c0.pl; } return o; };
+    var stNext = function (o) { var c9 = load("hifzTest", {}); if (c9.ss) o.ss = c9.ss; if (c9.pa) o.pa = c9.pa; if (c9.rp) o.rp = c9.rp; if (!rg && to2 < cnt) o.to2 = to2; if (rg) { var c0 = load("hifzTest", {}); o.n = rg.n; o.end = rg.end; o.acc = c0.acc || rg.acc; o.pc = rg.pc; o.pn = rg.pn; o.pt = rg.pt; if (c0.pl) o.pl = c0.pl; } return o; };
     var nxState = function () {
       var o = stNext({ lv: lv, s: nx.s, from: nx.from });
       if (nx.place) { o.n = nx.place[1] - nx.place[0] + 1; o.end = nx.place[1]; o.pc = rg.pc.slice(1); o.pn = rg.pn + 1; }
@@ -7466,6 +8577,7 @@
       return o;
     };
     var goNext = function () {
+      if (ag) { hzPlaceBuzz(); return htAgNext(); }
       var o = nxState();
       if (nx.place) hzPlaceBuzz();
       hzResArm = true; hzNoBtn = true;   // Sprint 2 #1/#35: the next part is a step of the session: saved once it is on screen
@@ -7478,13 +8590,15 @@
     var aopts = ""; for (var i2 = 1; i2 <= cnt; i2++) aopts += '<option value="' + i2 + '"' + (i2 === from ? " selected" : "") + ">من الآية " + ar(i2) + "</option>";
     var aopts2 = ""; for (var i3 = from; i3 <= cnt; i3++) aopts2 += '<option value="' + i3 + '"' + (i3 === to2 ? " selected" : "") + ">إلى الآية " + ar(i3) + "</option>";
     // Hide every n-th word from a random start, so each round hides different words; the level is the share hidden.
-    var html = '<div class="ht">' + hzNav("#/hifztest") + '<div class="ht-top"><div class="ht-pick"><select class="input" id="htS" aria-label="السورة">' + opts + '</select><select class="input" id="htA" aria-label="ابدأ من الآية">' + aopts + '</select><select class="input" id="htA2" aria-label="إلى الآية"' + (rg ? " disabled" : "") + ">" + aopts2 + '</select></div><div class="z-sort ht-lv"><span>إخفاء</span>' +
+    var html = '<div class="ht' + (ag ? " ht-ag" : "") + '">' + (ag ? '<div class="ht-agh"><b>إعادة الخاطئ</b>' + (ag.P.length > 1 ? "<span>" + hzPlace(ag.i + 1, ag.P.length) + "</span>" : "") + '<button type="button" id="htAgX" aria-label="إنهاء الإعادة">' + ic("x") + "</button></div>" : "") + hzNav("#/hifztest") + '<div class="ht-top"><div class="ht-pick"><select class="input" id="htS" aria-label="السورة">' + opts + '</select><select class="input" id="htA" aria-label="ابدأ من الآية">' + aopts + '</select><select class="input" id="htA2" aria-label="إلى الآية"' + (rg ? " disabled" : "") + ">" + aopts2 + '</select></div><div class="z-sort ht-lv"><span>إخفاء</span>' +
       [[25, "ربع الكلمات"], [50, "النص"], [100, "كل الكلمات"]].map(function (x) { return '<button data-l="' + x[0] + '"' + (x[0] === lv ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div></div>" +
       hifzMini() +
-      '<p class="hint">اقرأ من حفظك. إذا نسيت كلمة اضغط عليها لتظهر، وينتهي الاختبار تلقائيًا عندما تظهر كل الكلمات. الآيات ' + ar(from) + "–" + ar(to) + " من " + ar(cnt) + '.' + (rg ? ' <span>الاختبار حتى</span> <b>' + ayName(rg.end) + "</b>" : "") + (rg && rg.pt > 1 ? ' <b class="ht-place">' + hzPlace(rg.pn, rg.pt) + "</b>" : "") + '</p><div class="ht-text">';
+      '<p class="hint ht-range">اقرأ من حفظك. إذا نسيت كلمة اضغط عليها لتظهر، وينتهي الاختبار تلقائيًا عندما تظهر كل الكلمات. الآيات ' + ar(from) + "–" + ar(to) + " من " + ar(cnt) + '.' + (rg ? ' <span>الاختبار حتى</span> <b>' + ayName(rg.end) + "</b>" : "") + (rg && rg.pt > 1 ? ' <b class="ht-place">' + hzPlace(rg.pn, rg.pt) + "</b>" : "") + "</p>" +
+      // 5.59: the place and ✕ stay under the bar while reciting; ✕ shows once there is something to end
+      (ag || rep ? "" : '<div class="ht-agh ht-now"><b>' + (hzEn() ? "Surah " + hzSn(s) + ", ayat " + from + "–" + to : "سورة " + Q.s[s - 1][0] + "، الآيات " + ar(from) + "–" + ar(to)) + '</b><button type="button" id="htX" aria-label="إنهاء الاختبار">' + ic("x") + "</button></div>") + '<div class="ht-text">';
     // 5.57 A7-a: back from «استئناف»: the same hidden words, with what was shown and its verdict (htPack below), not a new random choice
     // own: the unfinished test on record is the one on this screen (or there is none). Another one waits: a word, the mic or the next ayat ask first
-    var r0 = hzResumeGet(), own = !r0 || hzResArm || !!htWords || (r0.kind === "w" && !/[012t]/.test((r0.state.w || {}).v || "") && r0.state.ht && r0.state.ht.s === s && r0.state.ht.from === from);   // the same part, no word of it said yet
+    var r0 = hzResumeGet(), own = !r0 || !!ag || rep || hzResArm || !!htWords || (r0.kind === "w" && !/[012t]/.test((r0.state.w || {}).v || "") && r0.state.ht && r0.state.ht.s === s && r0.state.ht.from === from);   // the same part, no word of it said yet
     var W = htWords && htWords.k === [s, from, to, lv].join() ? htWords.v : "", wi = 0, W_CLS = { "1": " shown ok", "0": " shown miss", "2": " shown uns", t: " shown miss" }; htWords = null;
     var hidden = 0, open0 = lv === 100 && !st.cont ? 3 + Math.floor(Math.random() * 3) : 0;
     for (var a = from; a <= to; a++) {
@@ -7504,7 +8618,6 @@
     Object.keys(HA).forEach(function (k) { var p = k.split(":"); if (+p[0] === s && HA[k] && HA[k].ok === 0) bad.push({ a: +p[1], d: parseDay(HA[k].d) }); });
     bad.sort(function (x, y) { return y.d - x.d || x.a - y.a; });
     html += '</div>' + (window.ReciteBridge ? '<button class="continue ht-mic" id="htMic">' + ic("mic") + " سمّع بالصوت</button>" : "") +
-      '<button class="continue" id="htFix" hidden>' + ic("check") + " قرأت بشكل صحيح</button>" +
       '<div class="ht-ibs"><button class="continue" id="htQari">' + ic("aplay") + "<span>القارئ</span></button>" +
       '<button class="continue" id="htRec">' + ic("mic") + "<span>سجّل</span></button>" +
       '<button class="continue" id="htPeek">' + ic("eye") + "<span>أظهر</span></button>" +
@@ -7521,11 +8634,12 @@
     document.getElementById("hmFold").ontoggle = function () { hzMemoOpen = this.open; };
     var hf = document.getElementById("htFlip"); if (!hf.disabled) hf.onclick = function () { var fo = !load("hifzFlip", true); save("hifzFlip", fo); this.classList.toggle("on", fo); this.setAttribute("aria-pressed", fo); toast(fo ? "ستُفتح الآيات التالية تلقائيًا وأنت تسمّع" : "سينتهي الاختبار في آخر هذه الآيات"); };
     var hb = document.getElementById("htBad"); if (hb) hb.ontoggle = function () { htBadOpen = this.open; };
-    var missed = W.replace(/[^0t]/g, "").length, rec = null;
+    var rec = null, sndOn = false, voice = /[012]/.test(W), agX = document.getElementById("htAgX"), agH = view.querySelector(".ht-agh"), htX = document.getElementById("htX"); if (agX) agX.onclick = htAgEnd; if (htX) htX.onclick = htClose;
+    if (agH) agH.style.top = document.querySelector(".bar").offsetHeight + "px";
     var htAsk = function (go) { hzAskLeave(function () { own = true; go(); }); };
     // the reader changes the test on the screen: what was finished of it is recorded, no question; another unfinished test asks
     var htLeave = function (go, cancel) { if (own) { hzSettle(); go(); } else hzAskLeave(go, cancel); };
-    document.getElementById("htQari").onclick = function () { player.playRange(s, from, to); };
+    document.getElementById("htQari").onclick = function () { var v = HZREP && HZREP.p.parts ? HZREP.p.parts[HZREP.at] : null; if (v) player.playRange(v.s, v.a, v.b); else player.playRange(s, from, to); };
     // 5.28 #13: the same range path as the map's «اختبرني» (app.js hzTestStart): hifz.test.end = the last ayah here, so only these ayat are masked and the mic stops after them
     // 5.54 A8: the chosen range to its end, not the current 10-ayah chunk; a random test's other places follow
     document.getElementById("htPages").onclick = function () {
@@ -7558,7 +8672,7 @@
     view.querySelectorAll(".ht-w").forEach(function (b) { b.onclick = function () {
       if (b.classList.contains("shown")) return;
       if (!own) return htAsk(function () { b.click(); });
-      b.classList.add("shown", "miss"); b.dataset.tap = 1; missed++;
+      b.classList.add("shown", "miss"); b.dataset.tap = 1;
       htResume();
       // the last hidden word tapped: the part ends (a voice session on it stops too)
       if (!finished && !view.querySelector(".ht-w:not(.shown)")) {
@@ -7575,9 +8689,33 @@
     }
     // Sprint 2 #1/#35: the word test's resume point: q.hifzTest as is (the current part) and the first ayah with a hidden word left
     function htResume() {
-      if (finished) return;
+      htXShow(); if (finished || ag) return;
       var f = htNextWord(), a = f ? +f.dataset.a : to, rb = document.getElementById("hzResume"); if (rb) rb.remove();
       hzResumeSet({ kind: "w", label: hzResumeLabel(s, a), hash: "#/hifztest/" + s, state: { ht: load("hifzTest", {}), w: htPack(), hzFrom: hzFrom } });
+    }
+    function htXShow() { if (htX) htX.style.visibility = own && (/[012t]/.test(htPack().v) || (load("hifzTest", {}).rp || []).length) ? "" : "hidden"; }
+    // ✕, as hzCloseAsk on the mushaf: the mic waits, the reader chooses between going on later and ending now, and «إلغاء» opens the mic again
+    function htClose() {
+      if (document.querySelector(".hz-choice")) return;
+      var mic = htv.on, r = hzResumeGet(), here = function () { return document.body.contains(htX) && !HZREP; }; if (mic) htMic.click();
+      // the last words heard only as a partial are judged by their final, which comes after the stop
+      var then = function (fn) { if (!here()) return; if (!htv.on && htv.heard && htv.stopAt && Date.now() - htv.stopAt < tailMs()) return void setTimeout(function () { then(fn); }, 100); fn(); };
+      hzChoice("أتُكمل لاحقًا أم تُنهي الآن؟", "<span>" + (r ? r.label : hzResumeLabel(s, from)) + "</span>", "«أكمل لاحقًا» يحفظ موضعك، و«أنهِ الآن» يسجّل نتيجة ما أتممتَه.",
+        ["أكمل لاحقًا", function () { then(function () { location.hash = "#/hifzlog"; toast("حُفظ موضعك. تجد زر الاستئناف في «المراجعة»."); }); }],
+        ["أنهِ الآن", function () { then(htStop); }], function () { if (mic && here() && !htv.on) htMic.click(); });
+    }
+    // what the reader chose: the places of a test from «المراجعة», or the ayat up to «إلى الآية»; null when no end was chosen
+    function htChosen(parts) { var T = load("hifzTest", {}), i0 = parts[0] ? gIdx(parts[0].s, parts[0].a) : gIdx(s, from); return rg ? T.pl || (rg.pt > 1 ? null : [[i0, rg.end]]) : st.to2 ? [[i0, gIdx(s, to2)]] : hzLateTo(htLate, i0); }
+    // the test ends here: the finished ayat of this part are recorded with the parts before it, and the report opens
+    function htStop() {
+      var pk = finished ? null : { s: s, a: from, b: to, lv: lv, v: htPack().v, d: todayStr(), rev: !!rg, rvw: hzFrom, last: true, end: true, rw: voice ? 1 : 0 };
+      if (htSnd) htSnd.cut = (load("hifzTest", {}).rp || []).concat(pk || []).reduce(function (n, x) { return n + x.v.replace(/[^012t]+$/, "").replace(/[^1ov]/g, "").length; }, 0);   // the words read: right, plain or an opening, up to the last one judged; before htCut takes the unfinished ayah out
+      var hf = {}; view.querySelectorAll(".ht-w.shown").forEach(function (e) { var a = e.dataset.a; if (view.querySelector('.ht-w:not(.shown)[data-a="' + a + '"]')) hf[s + ":" + a] = 1; });
+      if (pk && pk.v.indexOf(".") >= 0) pk = htCut(pk);
+      var parts = pk ? htRecordPart(pk) : htEndParts(); if (!parts && Object.keys(htLate).length) { parts = []; var f0 = htNextWord(); if (f0) from = Math.max(from, +f0.dataset.a); } if (!parts) return toast(micWhy(voice ? htSnd : null, 0, 0, 0) || "أتمم آية واحدة على الأقل لتظهر النتيجة");
+      var res = hzResumeGet(); finished = true; hzPaintChecks(s); hzResumeClear();
+      var n = document.getElementById("htNext"); if (n) n.remove();   // it would jump over the ayat left
+      htRepOpen(parts, 1, htChosen(parts), res, hf);
     }
     // 5.57 A7-b: the word to go on from: the first hidden one; in a review (the reader may jump) the first hidden one after the last word judged
     function htNextWord() {
@@ -7590,13 +8728,15 @@
       all.slice(Math.max(0, i - HZ_PREV_WORDS), i).forEach(function (e) { if (!e.matches(".ht-w:not(.shown)")) e.classList.add("ht-prev"); });
       htBackView();
     }
+    // what covers the top of the screen: the bar, and in a practice its line under it
+    function htTop() { return [document.querySelector(".bar"), document.querySelector(".ht-agh")].reduce(function (n, e) { return n + (e ? e.offsetHeight : 0); }, 0); }
     function htBackView() {
       var e = [].slice.call(view.querySelectorAll(".ht-prev")).pop(); if (!e) return false;
-      var r = e.getBoundingClientRect(), top = (document.querySelector(".bar") || { offsetHeight: 0 }).offsetHeight + 8;
+      var r = e.getBoundingClientRect(), top = htTop() + 8;
       if (r.top < top || r.bottom > innerHeight * 0.7) window.scrollBy({ top: r.top - Math.max(top, innerHeight * 0.3), behavior: "auto" });
       return true;
     }
-    function htHeard() { view.querySelectorAll(".ht-prev").forEach(function (e) { e.classList.remove("ht-prev"); }); htResume(); }
+    function htHeard() { voice = true; view.querySelectorAll(".ht-prev").forEach(function (e) { e.classList.remove("ht-prev"); }); htResume(); }
     // Recite from memory into the mic: each hidden word shows when it is said right, and turns red when it is skipped
     // or said wrong. The heard words are aligned with the test's words ayah by ayah (rAlign), so a misheard extra word
     // does not throw the rest off.
@@ -7606,15 +8746,18 @@
       if (!own) return htAsk(function () { htMic.click(); });
       htvSetup(0);
       if (!micGate(function () { htMic.click(); })) { htv.on = false; return; }
-      reciteStop(); player.stop(); Mic.start(); htMic.classList.add("rec"); htMic.innerHTML = ic("astop") + " إيقاف";
+      if (!ag && !sndOn && !(load("hifzTest", {}).rp || []).length && !/[012t]/.test(htPack().v)) { htSnd = null; htLate = {}; } sndOn = true;   // the first press of a new test
+      reciteStop(); player.stop(); Mic.start(ag ? micBox() : htSnd = htSnd || micBox()); htMic.classList.add("rec"); htMic.innerHTML = ic("astop") + " إيقاف";
       htvTop();
     };
     // the mic opens (or the next ayat open with it on): the text goes under the bar, then follows the reader (5.11 #11)
     function htvTop() {
       if (htBackView()) return;
-      var t = view.querySelector(".ht-text"), bh = (document.querySelector(".bar") || { offsetHeight: 0 }).offsetHeight;
+      var t = view.querySelector(".ht-text"), bh = htTop();
       if (t) window.scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + window.scrollY - bh - 8), behavior: "auto" });
     }
+    // the test ends with this part: nothing after it, or «قلب تلقائي» is off (it always goes on in a range or a practice)
+    function htEnds() { return !nx || (!rg && !ag && !load("hifzFlip", true)); }
     function htvSetup(skip) {
       var ws = [].slice.call(view.querySelectorAll(".ht-w, .ht-v"));
       var nth = {}, hk = ws.map(function (e) { var a = e.dataset.a; nth[a] = (nth[a] || 0); return s + ":" + a + ":" + nth[a]++; });   // "s:a:w", w = place in rWords
@@ -7622,25 +8765,19 @@
         // the next ayat with the mic on (q.hifzFlip): this part is scored and saved, then the same mic goes on
         // 5.54: «قلب تلقائي» is read when the part ends (like hzFlipOn in the mushaf), so a tap while reciting counts
         // 5.55: true when this part is the last one the mic will score (no next part opens): its reds must come from the final, not a partial
-        ends: function () { return !nx || (!rg && !load("hifzFlip", true)); },
-        more: nx ? function () { if (!rg && !load("hifzFlip", true)) return null; htv.carry = true; htFinish(); var t = document.getElementById("htRes").textContent; goNext(); return t; } : null,
+        ends: htEnds,
+        more: nx ? function () { if (htEnds()) return null; htv.carry = true; htFinish(); var t = ag ? hzPlace(ag.i + 2, ag.P.length) : document.getElementById("htRes").textContent; goNext(); return t; } : null,
         // a word's look for a verdict: 1 green, 0 red, null not judged yet (hidden again); words the reader tapped stay
         set: function (i, v) {
           var e = ws[i]; if (!e.classList.contains("ht-w") || e.dataset.tap) return;
-          if (htv.force[i]) v = 1;
-          var miss = e.classList.contains("miss");
-          e.classList.remove("uns");
-          if (v === null) { if (miss) missed--; e.classList.remove("shown", "ok", "miss"); }
-          else if (v === 1) { if (miss) missed--; e.classList.remove("miss"); e.classList.add("shown", "ok"); }
-          else if (v === 2) { if (miss) missed--; e.classList.remove("miss", "ok"); e.classList.add("shown", "uns"); }   // S6
-          else if (!miss) { missed++; e.classList.remove("ok"); e.classList.add("shown", "miss"); }
+          e.classList.remove("ok", "miss", "uns"); if (v === null) return e.classList.remove("shown");
+          e.classList.add("shown", v === 1 ? "ok" : v === 2 ? "uns" : "miss");
         },
-        unmiss: function (e) { if (e.classList.contains("miss")) { e.classList.remove("miss"); e.classList.add("ok"); missed--; } },
-        btn: htMic, keep: htHeard, s: s, fix: document.getElementById("htFix"), done: function () { htFinish(); },
+        btn: htMic, keep: htHeard, s: s, fix: null, done: function () { htFinish(); },
         // the next word to say is kept in view, between the bar and 70% of the screen (5.11 #11)
         follow: function (at) {
           var e = ws[Math.min(ws.length - 1, at)]; if (!e) return;
-          var r = e.getBoundingClientRect(), top = (document.querySelector(".bar") || { offsetHeight: 0 }).offsetHeight + 8;
+          var r = e.getBoundingClientRect(), top = htTop() + 8;
           if (r.top < top || r.bottom > innerHeight * 0.7) window.scrollBy({ top: r.top - Math.max(top, innerHeight * 0.3), behavior: "smooth" });
         } };
       // 5.57 A7-a: the words already judged in this part (the mic was stopped, or the session was cut) stay judged, so going on from the
@@ -7649,7 +8786,6 @@
         var c = e.classList; if (!c.contains("ht-w") || !c.contains("shown") || e.dataset.tap) return;
         htv.V[i] = htv.shownV[i] = c.contains("miss") ? 0 : c.contains("uns") ? 2 : 1; htv.ptr = i + 1;
       });
-      htv.fix.hidden = true;
     }
     document.getElementById("htA").onchange = function () { var e = this, f9 = +e.value; htLeave(function () { save("hifzTest", { lv: lv, s: s, from: f9, to2: st.to2 && st.to2 >= f9 ? st.to2 : undefined }); showHifzTest(s); }, function () { e.value = from; }); };
     document.getElementById("htA2").onchange = function () { var e = this, t9 = +e.value; htLeave(function () { save("hifzTest", { lv: lv, s: s, from: from, to2: t9 }); showHifzTest(s); }, function () { e.value = to2; }); };
@@ -7657,66 +8793,38 @@
     view.querySelectorAll(".ht-lv button").forEach(function (b) { b.onclick = function () { if (own && hzResumeGet()) hzResArm = true; save("hifzTest", stNext({ lv: +b.dataset.l, s: s, from: from })); showHifzTest(s); }; });
     view.querySelectorAll(".ht-bad button").forEach(function (b) { b.onclick = function () { htLeave(function () { save("hifzTest", { lv: lv, s: s, from: +b.dataset.a }); showHifzTest(s); window.scrollTo(0, 0); }); }; });
     if (document.getElementById("htNext")) document.getElementById("htNext").onclick = function () { if (!own) return htAsk(function () { goNext(); window.scrollTo(0, 0); }); goNext(); window.scrollTo(0, 0); };
-    // the last hidden word shown (tapped, or recited by voice: htv.done / htv.more): the score, every ayah on the hifz map (hifzMark: right
-    // if none of its hidden words was missed) and, once the surah's last part is done, the surah itself.
-    var finished = false;
+    // the last hidden word shown (tapped, or recited by voice: htv.done / htv.more): the part is recorded (htPartWrite), and the report opens if
+    // the test ends with it; else one line says how this part went
+    var finished = !!rep;
     function htFinish() {
-      var mk = null, badW = {}, testedW = {};   // Sprint 2 #47/#49: this part's ayat marks, recorded once with its score by hzRecord
+      if (finished) return; finished = true;
       view.querySelectorAll(".ht-w:not(.shown)").forEach(function (b) { b.classList.add("shown", "ok"); });
-      if (!finished) {
-        finished = true;
-        mk = {}; for (var a = from; a <= to; a++) {
-          var key = s + ":" + a, wrongW = view.querySelectorAll('.ht-w.miss[data-a="' + a + '"]').length;
-          mk[key] = !wrongW; badW[key] = wrongW;
-          testedW[key] = view.querySelectorAll('.ht-w[data-a="' + a + '"]').length;   // partial levels hide only some words
-        }
-        asrStat("ok", hidden - missed); asrStat("bad", missed);
-        var c1 = load("hifzTest", {}), q0 = c1.ss && c1.ss.s === s && c1.ss.to === from - 1 ? c1.ss : { s: s, a1: from, h: 0, m: 0 };
-        c1.ss = { s: s, a1: q0.a1, to: to, h: q0.h + hidden, m: q0.m + missed };
-        if (rg) c1.acc = { h: rg.acc.h + hidden, m: rg.acc.m + missed };
-        save("hifzTest", c1);
-      }
-      var score = hidden ? Math.round((hidden - missed) / hidden * 100) : 100;
-      document.getElementById("htRes").innerHTML = "<b>" + ar(score) + "٪</b> تذكّرت " + ar(hidden - missed) + " من " + ar(hidden) + " كلمة" + "<span>" + (score >= 90 ? "، ما شاء الله" : score >= 60 ? "، تحتاج إلى مراجعة بسيطة" : "، راجعها مرة أخرى") + "</span>";   // C17b: the tail is its own node so the English line translates (the two fragments are separate i18n keys)
-      // the range's last part: the result of the whole test
-      if (rg && !nx) {
-        var A = load("hifzTest", {}).acc || { h: hidden, m: missed }, tot = A.h ? Math.round((A.h - A.m) / A.h * 100) : 100;
-        document.getElementById("htRes").innerHTML += '<span class="ht-tot" id="htTot">نتيجة الاختبار كله: <b>' + ar(tot) + "٪</b> (تذكّرت " + ar(A.h - A.m) + " من " + ar(A.h) + " كلمة)</span>";
-      }
-      // The last part of the surah done: the surah joins the hifz map by itself.
-      // the surah joins the map as memorised only once every one of its ayat has been tested (q.hifzAyat), not when
-      // just its last part was
-      // 5.15b item 8: the surah's score so far in this test; from «المراجعة» it marks the surah, from «اختبار الحفظ» only once
-      // the whole surah was tested
-      var q1 = load("hifzTest", {}).ss || { h: hidden, m: missed, a1: from, to: to }, sp = q1.h ? Math.round((q1.h - q1.m) / q1.h * 100) : 100;
-      var sps = {}; sps[s] = sp;
-      // 5.57: the parts so far (q.hifzTest.pa), so a unit recited part by part is scheduled; kept before hzResumeSet below copies q.hifzTest
-      if (mk) {
-        var pa = load("hifzTest", {}).pa;
-        if (!pa || !pa.d || dayNum(new Date()) - parseDay(pa.d) > HZ_STALE_DAYS) pa = {};
-        hzRecord(mk, score, { bad: badW, tw: testedW, rev: !!rg, rvw: hzFrom, memo: function () { return q1.a1 === 1 && q1.to === cnt; }, sp: sps, parts: pa, last: !nx });
-        if (!nx && hzKeptLine()) document.getElementById("htRes").insertAdjacentHTML("beforeend", '<p class="hint hz-kept">' + hzKeptLine() + "</p>");
-        var c2 = load("hifzTest", {}); if (nx) c2.pa = pa; else delete c2.pa; save("hifzTest", c2);
-      }
-      if (rg || (q1.a1 === 1 && q1.to === cnt)) hzPaintChecks(s);
-      syncAlarms();
-      var res = load("hifzScores", {}); res[s] = { d: todayStr(), score: sp }; save("hifzScores", res);
-      lastTestSave({ k: "w", r: [s + ":" + (q1.a1 || from), s + ":" + (q1.to || to)], sc: sp, wh: q1.h, wm: q1.m });
+      if (ag) { if (!htv.carry) setTimeout(function () { if (htAg !== ag || ag.P[ag.i] !== agP) return; if (nx) goNext(); else htAgEnd(); }, 900); return; }
+      var pk = { s: s, a: from, b: to, lv: lv, v: htPack().v, d: todayStr(), rev: !!rg, rvw: hzFrom, last: !nx, end: htEnds(), rw: voice ? 1 : 0 }, parts = htRecordPart(pk);
+      var o = hzTestSum(htRepPack([pk])), ss = load("hifzTest", {}).ss;
+      if (rg || (ss.a1 === 1 && ss.to === cnt)) hzPaintChecks(s);
       // Sprint 2 #1/#35: more parts to go: the resume point is the next part; the last part ends the session
-      if (nx && mk) hzResumeSet({ kind: "w", label: hzResumeLabel(nx.s, nx.from), hash: "#/hifztest/" + nx.s, state: { ht: nxState(), hzFrom: hzFrom } });
-      else if (!nx) hzResumeClear();
+      if (nx) hzResumeSet({ kind: "w", label: hzResumeLabel(nx.s, nx.from), hash: "#/hifztest/" + nx.s, state: { ht: nxState(), hzFrom: hzFrom } });
+      else hzResumeClear();
+      htXShow();
+      if (pk.end && parts.some(function (x) { return /[^vo]/.test(x.v); })) return htRepOpen(parts, 0, nx ? null : htChosen(parts));   // «قلب تلقائي» off: it ends here by the reader's own setting
+      var score = o.all ? o.score : 100, ok = o.words - o.wrong;
+      document.getElementById("htRes").innerHTML = score === null ? o.words ? (hzFewTxt(o.words, o.all) + " " + hzRecTxt(o.sk.length - o.left, o.sk.length)).trim() : "لم يتأكد التطبيق من أي كلمة، فلم تُسجَّل نتيجة." : "<b>" + ar(score) + "٪</b> تذكّرت " + ar(ok) + " من " + ar(o.words) + " كلمة" + (o.uns ? "<span> · " + hzUnsTxt(o.uns) + "</span>" : "") + "<span>" + (o.left ? ". " + hzRecTxt(o.sk.length - o.left, o.sk.length) : score >= 90 ? "، ما شاء الله" : score >= 60 ? "، تحتاج إلى مراجعة بسيطة" : "، راجعها مرة أخرى") + "</span>";   // C17b: the tail is its own node so the English line translates (the two fragments are separate i18n keys)
     }
+    if (ag) ag.look = function () { return htPack().v; };
     // Sprint 2 #46: a part with no hidden word (a quarter of a one-word ayah, say) is finished at once, not left waiting for the voice
     // (or cut after its last word showed and before its score was saved, 5.57)
     if (own && !view.querySelector(".ht-w:not(.shown)")) setTimeout(function () { if (!finished && document.getElementById("htRes") && !view.querySelector(".ht-w:not(.shown)")) htFinish(); }, 0);
     window.__htFinish = htFinish;   // QA: ends the part like the last hidden word shown (the old «خلصت» button's job)
-    if (hzResArm) { hzResArm = false; htResume(); }
+    htXShow(); if (hzResArm) { hzResArm = false; htResume(); }
     hzNoBtn = false; hzResumeBind();
-    if (W) setTimeout(htBackShow, 60);
+    if (W && !ag && !rep) setTimeout(htBackShow, 60);
     if (carry) {
       if (!htMic) { htv.on = false; Mic.stop(); return; }
       htvSetup(carry.skip); htMic.classList.add("rec"); htMic.innerHTML = ic("astop") + " إيقاف"; htvTop();
-    }
+    } else if (ag && ag.mic && htMic) htMic.click();   // recited by voice: the mic opens again by itself
+    else if (ag) window.scrollTo(0, 0);
+    else if (htGoMic) { htGoMic = false; if (htMic) htMic.click(); }   // «أكمل من الآية …»: recited by voice, so it goes on by voice
   }
 
   // Every button of the hifz test (page and bar) flashes green when pressed, so the reader sees it took the tap.
@@ -7749,7 +8857,7 @@
       var st = kind.slice(6);
       if (st === "busy") toast("جارٍ فتح الميكروفون…");
       else if (st === "listening") { toast("سمّع من حفظك"); if (Mic.cur === "nv") ctcReady(); }
-      else { if (st === "noperm") toast("يلزم إذن الميكروفون"); else if (st.indexOf("error") === 0) toast(window.LANG === "en" ? "The mic stopped (" + st.slice(6) + "), tap it again" : "توقّف الميكروفون (" + st.slice(6) + ")، اضغط عليه مرة أخرى"); htv.on = false; htv.btn.classList.remove("rec"); htv.btn.innerHTML = ic("mic") + " سمّع بالصوت"; }
+      else { if (st === "noperm") toast("يلزم إذن الميكروفون"); else if (st.indexOf("error") === 0) toast(window.LANG === "en" ? "The mic stopped (" + st.slice(6) + "), tap it again" : "توقّف الميكروفون (" + st.slice(6) + ")، اضغط عليه مرة أخرى"); else if (st === "stopped") htv.stopAt = micAwayAt(); htv.on = false; htv.btn.classList.remove("rec"); htv.btn.innerHTML = ic("mic") + " سمّع بالصوت"; }
       return;
     }
     // Each piece of speech is placed anywhere in the test's words (rLocal): on from where the last one ended, or where
@@ -7758,8 +8866,10 @@
     var fin = kind === "final", hyp = (text || "").split("\n")[0], n = htv.sk.length;
     // the words of this piece heard before the next ayat opened (htv.more) belong to the last part: skipped
     var hw = norm(hyp).split(/\s+/).filter(Boolean), sk = htv.skip || 0, hn = hw.length;
+    htv.heard = fin ? 0 : hn;   // words still waiting for their final (htClose)
     if (fin) htv.skip = 0;
-    var r = sk >= hw.length ? null : rNoAhead(rLocal(hw.slice(sk).map(rSkelP), htv.sk, htv.ptr), htvFirstHidden(), htv.free), disp = {};   // 5.54 A5+A13
+    var hh = rHeard(hw.slice(sk)), fh = htvFirstHidden(), r0 = sk >= hw.length ? null : rGap(hh, htv.sk, htv.ptr, rLocal(hh, htv.sk, htv.ptr), fh, htv.free, htv.keys), r = rNoAhead(r0, fh, htv.free), disp = {};
+    if (fin && r0 && !r && (htv.keep || htv.late)) htLateSet(r0);   // 5.54 A5+A13
     if (hn) hzGlowArm();
     if (fin && !sk) ctcJudge(r, function (i) { return htv.keys[i]; }, null, htv.free);
     // the last word heard right while the piece is still going on: this part is done now, not at the pause (5.11 #12/#16)
@@ -7774,7 +8884,7 @@
     htv.follow(far);
     if (endNow) { htv.V = disp; htv.ptr = r.b; }
     if (fin) {
-      htv.fix.hidden = true;
+      if (htv.fix) htv.fix.hidden = true;
       if (r && sk) { htv.V = disp; htv.ptr = r.b; }
       else if (r) {
         htv.V = disp; htv.ptr = r.b;
@@ -7784,7 +8894,7 @@
         var piece = { a: r.a, b: r.b, seq: window.nvSeq, hyp: hyp }, clean = true;
         for (var k = piece.a; k < piece.b; k++) if ((r.v[k] === 0 || r.v[k] === 2) && !htv.force[k]) clean = false;   // «مش متأكد» is not auto-donated
         if (clean) htvDonate(piece, "auto");
-        else if (htv.ws.slice(piece.a, piece.b).some(function (e) { return e.classList.contains("miss"); })) {
+        else if (htv.fix && htv.ws.slice(piece.a, piece.b).some(function (e) { return e.classList.contains("miss"); })) {
           htv.fix.hidden = false;
           htv.fix.onclick = function () {
             htv.fix.hidden = true;
@@ -7798,7 +8908,10 @@
     // the end reached (the very last word may be misheard or cut by the mic): the test finishes by itself
     // Sprint 2 #43: ... or every hidden word of the range is shown, even if the last words are plain (not hidden)
     var allSh = htv.ws.every(function (e) { return !e.classList.contains("ht-w") || e.classList.contains("shown"); });
-    if (!tail && (fin || endNow) && r && (htv.ptr >= n - 1 || allSh)) {
+    // 5.59: in a review the reader may jump. The words jumped over were not heard, so they stay hidden and the part does not end (they were counted as right)
+    var left = htv.keep ? htv.ws.findIndex(function (e, i) { return i < n - 1 && e.classList.contains("ht-w") && !e.classList.contains("shown"); }) : -1;
+    if (left >= 0 && fin && !tail && r && r.b >= n - 1) { toast("بقيت كلمات لم تُسمع. اقرأها، أو المس الكلمة لتظهر."); htv.follow(left); }
+    if (!tail && (fin || endNow) && r && left < 0 && (htv.ptr >= n - 1 || allSh)) {
       setTimeout(donateSend, 1000);
       // «قلب تلقائي» on and more ayat in the surah: score this part and open the next ones with the mic still on
       htv.carrySkip = fin ? 0 : hn;   // read by the next part's setup inside more()
@@ -7806,10 +8919,16 @@
       if (mt != null) { toast(mt.split("،")[0] + " · أكمل"); return; }
       htv.carrySkip = 0;
       htv.on = false; Mic.stop(); htv.btn.classList.remove("rec"); htv.btn.innerHTML = ic("mic") + " سمّع بالصوت";
-      htv.done(); var rs = document.getElementById("htRes"); if (rs) rs.scrollIntoView({ block: "center", behavior: "smooth" });
+      htv.done(); var rs = document.getElementById("htRes"); if (rs && !HZREP && !htAg) rs.scrollIntoView({ block: "center", behavior: "smooth" });
     }
   };
 
+  // the word test: as hzLate (the ayat heard after one that was not, not counted)
+  function htLateSet(r0) {
+    var ks = Object.keys(r0.v).filter(function (i) { return r0.v[i] === 1; }), f = htv.ws[htvFirstHidden()]; if (!hzNoticed(r0.v) || !f) return;
+    if (!htAg) ks.forEach(function (i) { var a = htv.ws[i].dataset.a; if (a !== f.dataset.a) htLate[htv.s + ":" + a] = 1; });
+    toast(hzEn() ? "Waiting for ayah " + f.dataset.a + ": recite it, or tap its next word" : "بانتظار الآية " + ar(+f.dataset.a) + ": أعِدها، أو المس كلمتها التالية لتظهر");
+  }
   // window.nvSeq names the model's piece of speech this final belongs to (NvAsr), so the clip is exactly its audio.
   function htvDonate(p, kind) {
     if (Mic.cur !== "nv" || load("donate", 0) !== 1 || !window.NvBridge || !NvBridge.donate2 || p.seq == null) return;
@@ -7826,50 +8945,73 @@
   var mtq = { n: 0, ok: 0, q: null }, mtv = { on: false };
   function mutKey(w) { var n = norm(w); return n.length > 3 ? n.replace(/^[وف]/, "") : n; }
   // letter for letter (no vowels): «وما» and «فما», «يعملون» and «تعملون» are different words here
-  function mutX(w) { return norm(w); }
+  // A difference in the mushaf spelling alone is not a different word: nobody who recites can hear or remember it. So the small alif counts as
+  // an alif (ٱلۡأَمۡثَٰلَ 25:9 / ٱلۡأَمۡثَالَ 17:48; not after ى or و, where it only names the vowel), and بِهَٰدِ 30:53 is بِهَٰدِي 27:81 (one sound before ٱلۡعُمۡيِ).
+  // Such ayat are then word-for-word repeats, and the question asks for the ayah after them.
+  function mutX(w) { var n = norm(w.replace(/([ىو])\u0670/g, "$1").replace(/\u0670/g, "ا")); return n === "بهاد" ? "بهادي" : n; }
+  // Where to stop the ayah p (words T) so that every choice really follows the words shown: a look-alike is cut after the same words, wherever they stand in it
+  // (27:73 «… على الناس ولكنّ» + «أكثرهم» / «أكثر الناس» 2:243), never after so many words. Two words in common before the difference, or all the
+  // words from the start of both ayat. Best first: more choices, then more words in common; an opening over 20 words only when there is no other.
+  function mutCuts(p, T, TX, cs) {
+    var cuts = [];
+    for (var i = 1; i < T.length; i++) {
+      var L = [];
+      cs.forEach(function (c) {
+        var best = 0, at = 0;
+        for (var j = 1; j < c.W.length; j++) if (c.X[j] !== TX[i]) {
+          var r = 0; while (r < i && r < j && c.X[j - 1 - r] === TX[i - 1 - r]) r++;
+          if ((r === i && r === j ? !c.twin : r > 1) && r > best) { best = r; at = j; }
+        }
+        if (best) L.push({ v: c.v, W: c.W.slice(at), ok: 0, run: best, r: c.r });
+      });
+      if (L.length) { L.sort(function (x, y) { return y.run - x.run || x.r - y.r; }); cuts.push({ pre: i, n: Math.min(L.length, 2), run: L[0].run, list: [{ v: p, W: T.slice(i), ok: 1 }].concat(L) }); }
+    }
+    cuts.sort(function (x, y) { return (x.pre > 20) - (y.pre > 20) || y.n - x.n || y.run - x.run; });
+    // they differ from the first word (فَنَجَّيۡنَٰهُ 26:170 / إِذۡ نَجَّيۡنَٰهُ 37:134): the ayah before is shown, and the question is how this one begins
+    var F = cs.filter(function (c) { return !c.twin && c.X[0] !== TX[0]; }).sort(function (x, y) { return y.ov - x.ov || x.r - y.r; });
+    if (p[1] > 1 && F.length) cuts.push({ pre: 0, list: [{ v: p, W: T, ok: 1 }].concat(F.map(function (c) { return { v: c.v, W: c.W, ok: 0 }; })) });
+    return cuts;
+  }
   function mutBuild(k, inS) {
     var p = k.split(":").map(Number), T = Q.t[p[0] - 1][p[1] - 1].split(" "), TX = T.map(mutX), TK = T.map(mutKey), seen = {};
     var mine = {}; TK.forEach(function (w) { mine[w] = 1; });
     var nextOf = function (v) { return v[1] < Q.s[v[0] - 1][3] ? [v[0], v[1] + 1] : null; };
     var cs = (MUTASH[k] || []).map(function (ps) { return ps[0]; }).filter(function (v) { var x = v[0] + ":" + v[1]; if (x === k || seen[x]) return false; seen[x] = 1; return true; }).map(function (v) {
-      var W = Q.t[v[0] - 1][v[1] - 1].split(" "), WX = W.map(mutX), WK = W.map(mutKey), l = 0;
-      while (l < W.length && l < T.length && WX[l] === TX[l]) l++;
+      var W = Q.t[v[0] - 1][v[1] - 1].split(" "), WX = W.map(mutX), WK = W.map(mutKey);
       // wording shared with the ayah (its words found in this one): the test is about verbal look-alikes
       var ov = WK.filter(function (w) { return mine[w]; }).length / Math.max(WK.length, TK.length);
-      return { v: v, W: W, l: l, ov: ov, same: WX.join(" ") === TX.join(" "), r: Math.random() };
+      return { v: v, W: W, X: WX, ov: ov, same: WX.join(" ") === TX.join(" "), r: Math.random() };
     });
     // 5.17b: look-alikes in the same surah (الأعراف ٦١ «ضلالة» / ٦٧ «سفاهة») are told apart by the ayah before, shown
     // above the question, so one whose ayah before is the same as this one's is left out; an ayah 1 has none, so all
     // of its same-surah look-alikes are. Only close wording counts (40% of the words or more).
     var ctxK = function (s, a) { return a > 1 ? Q.t[s - 1][a - 2].split(" ").map(mutX).join(" ") : ""; }, myCtx = ctxK(p[0], p[1]);
     cs = cs.filter(function (c) { return c.ov >= 0.4 && (c.v[0] !== p[0] || (p[1] > 1 && ctxK(c.v[0], c.v[1]) !== myCtx)); });
+    cs.forEach(function (c) { c.twin = ctxK(c.v[0], c.v[1]) === myCtx; });   // the ayah before is the same in both places
+    cs = cs.filter(function (c) { return !(c.same && c.twin); });   // 59:1 = 61:1, each the first of its surah: nothing on the screen tells which one it is
     if (!cs.length) return null;
-    var list, pre, after = false;
+    if (!cs.length) return null;
+    var cuts, after = false;
     if (cs.some(function (c) { return c.same; })) {
       // an ayah repeated word for word (فبأي آلاء ربكما تكذبان): only what comes after tells them apart, so the question
       // is the whole ayah and the choices are the ayah after it in each place
       var nT = nextOf(p); if (!nT || (inS && !inS(nT[0], nT[1]))) return null;   // the correct choice (the ayah after) must be in scope too
-      after = true; pre = T.length;
-      list = [{ v: nT, W: Q.t[nT[0] - 1][nT[1] - 1].split(" "), ok: 1 }];
+      after = true;
+      var list = [{ v: nT, W: Q.t[nT[0] - 1][nT[1] - 1].split(" "), ok: 1 }];
       cs.filter(function (c) { return c.same; }).sort(function (x, y) { return x.r - y.r; }).forEach(function (c) { var nv = nextOf(c.v); if (nv) list.push({ v: nv, W: Q.t[nv[0] - 1][nv[1] - 1].split(" "), ok: 0 }); });
-    } else {
-      cs.sort(function (x, y) { return y.l - x.l || y.ov - x.ov || x.r - y.r; });
-      // the opening stops before the first word (even one letter) that differs from the closest look-alike
-      pre = Math.min(Math.max(cs[0].l, 2), T.length - 1);
-      if (pre < 1) return null;
-      list = [{ v: p, W: T.slice(pre), ok: 1 }];
-      cs.forEach(function (c) { if (c.W.length > pre) list.push({ v: c.v, W: c.W.slice(pre), ok: 0 }); });
-    }
+      cuts = [{ pre: T.length, list: list }];
+    } else cuts = mutCuts(p, T, TX, cs);
     var full = function (W) { return W.map(mutX).join(" "); };
-    var opts = [], have = {};
+    var opts, have, pre;
     // 5.47: every two choices must differ by a letter or a word inside what is shown; a choice that is only the start of another (الشعراء ٩٠ / ق ٣١,
     // told apart by where it ends) is left out, so the question never rests on «…» alone
     var wordsStart = function (a, b) { if (a.length > b.length) return false; for (var i = 0; i < a.length; i++) if (mutX(a[i]) !== mutX(b[i])) return false; return true; };
-    list.forEach(function (o) {
+    // the best place whose choices can be told apart
+    cuts.some(function (c) { pre = c.pre; opts = []; have = {}; c.list.forEach(function (o) {
       if (opts.length >= 3 || !o.W.length) return; var f = full(o.W); if (have[f]) return;
       if (opts.some(function (k) { return wordsStart(o.W, k.W) || wordsStart(k.W, o.W); })) return;
-      have[f] = 1; opts.push(o); });
-    if (opts.length < 2 || !opts[0].ok) return null;
+      have[f] = 1; opts.push(o); }); return opts.length > 1 && opts[0].ok; });
+    if (!opts || opts.length < 2 || !opts[0].ok) return null;
     // each choice is cut to the fewest words (4 or more) that still tell them apart
     var mx = Math.max.apply(null, opts.map(function (o) { return o.W.length; })), n = Math.min(4, mx);
     for (; n < mx; n++) { var t = {}, dup = false; opts.forEach(function (o) { var f = full(o.W.slice(0, n)); if (t[f]) dup = true; t[f] = 1; }); if (!dup) break; }
@@ -7880,7 +9022,7 @@
       o.marked = o.W.slice(0, n).map(function (w, i) { var d = opts.some(function (x) { return x !== o && (!x.W[i] || i >= n || mutX(x.W[i]) !== mutX(w)); }); return d ? "<mark>" + esc(w) + "</mark>" : esc(w); }).join(" ") + (o.W.length > n ? " …" : "");
     });
     for (var i = opts.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = opts[i]; opts[i] = opts[j]; opts[j] = x; }
-    return { k: k, s: p[0], a: p[1], pre: T.slice(0, pre).join(" "), after: after, opts: opts, ctx: p[1] > 1 ? Q.t[p[0] - 1][p[1] - 2] : "" };
+    return { k: k, s: p[0], a: p[1], pre: pre ? T.slice(0, pre).join(" ") : Q.t[p[0] - 1][p[1] - 2], after: after, first: !pre, opts: opts, ctx: pre && p[1] > 1 ? Q.t[p[0] - 1][p[1] - 2] : "" };   // first: the opening shown is the ayah before
   }
   if (window.QA_NOFS) window.QA_mut = mutBuild;   // the UI checks (tools/qa/ui.js) build every question
   // 5.43: the scope q.mutScope = {m: "mine" | "all" | "custom", by: "s" | "j", rg: 1 range | 0 scattered, f, t (range ends), sel: [numbers]}.
@@ -7910,16 +9052,34 @@
     return Object.keys(MUTASH).filter(function (k) { if (!inS) return true; var p = k.split(":"); return inS(+p[0], +p[1]); });
   }
   // 5.47: one renderer for every mutashabihat question (the test page, the majlis station, the diagnostic and periodic tests).
+  function mutPre(q) { return q.pre.split(" ").map(rSkel).filter(Boolean); }
+  function mutStarts(a, b) { return b.length <= a.length && b.every(function (w, i) { return w === a[i]; }); }   // a begins with b
+  // Two choices the voice matcher cannot tell apart: rSkel drops ا و ي and the hamzas («ما أنت» 26:154 / «وما أنت» 26:186, «قرنًا» / «قرونًا»). It must
+  // drop them: the recogniser loses an opening و in about 3 of 100 recitations, so judging by it would mark a right answer wrong. Or one choice
+  // is the opening and another choice together (26:134 «وجنات …» + «وعيون» / 26:147 «جنات وعيون»).
+  // Looks at all the choices, never at which one is right (a missing mic must not give the answer away).
+  function mutAlike(q) {
+    var pre = mutPre(q), C = q.opts.map(function (o) { return o.cmp.filter(Boolean); });
+    return C.some(function (a, i) { return C.some(function (b, j) { return i !== j && ((a.length === b.length && mutStarts(a, b)) || mutStarts(b, pre.concat(a))); }); });
+  }
+  function mutVoice(q) { return !!window.ReciteBridge && !mutAlike(q); }
+  function mutAskHtml(q) { if (q.after || q.first) return mutVoice(q) ? "اختر الآية التالية، أو سمّعها بالصوت." : "اختر الآية التالية."; return mutVoice(q) ? "أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت." : "أكمل هذه الآية: اختر التكملة."; }
+  function mutWrongTxt(q, o) { return (q.after || q.first ? "هذه الآية من سورة " : "هذه تكملة سورة ") + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1]); }
+  // the mic button, or why this question has none
+  function mutMicHtml(q, id) {
+    if (mutVoice(q)) return '<button type="button" class="continue ht-mic" id="' + id + '">' + ic("mic") + " سمّع التكملة</button>";
+    return window.ReciteBridge ? '<p class="hint mt-tap">يصعب التمييز بالصوت بين اختيارين هنا، فأجب باللمس.</p>' : "";
+  }
   // Nothing names a surah before the answer (the reference and each choice's source are hidden); mutReveal shows them after it,
   // with the telling words coloured (this replaces the 5.43 «no highlighting»).
   function mutQHtml(q) {
     return '<div class="mt-q"><span class="mut-ref" hidden>سورة ' + Q.s[q.s - 1][0] + " · الآية " + ar(q.a) + "</span>" +
       (q.ctx ? '<div class="ay-text mt-ctx" lang="ar">' + esc(q.ctx) + ' <span class="ayah-no">﴿' + ar(q.a - 1) + "﴾</span></div>" : "") + '<div class="ay-text mt-pre" lang="ar">' + esc(q.pre) +
-      (q.after ? ' <span class="ayah-no">﴿' + ar(q.a) + '﴾</span></div><p class="hint mt-aft">هذه الآية مكررة بنصها، فما الآية التالية هنا؟</p></div>' : " …</div></div>") + '<div class="mt-opts">' +
+      (q.after ? ' <span class="ayah-no">﴿' + ar(q.a) + '﴾</span></div><p class="hint mt-aft">هذه الآية مكررة بنصها، فما الآية التالية هنا؟</p></div>' : q.first ? ' <span class="ayah-no">﴿' + ar(q.a - 1) + '﴾</span></div><p class="hint mt-first">ما الآية التالية؟</p></div>' : " …</div></div>") + '<div class="mt-opts">' +
       q.opts.map(function (o, i) { return '<button type="button" class="mt-ch" data-i="' + i + '"><span class="ay-text" lang="ar">' + esc(o.txt) + '</span><small class="mt-src" hidden>سورة ' + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1]) + "</small></button>"; }).join("") + "</div>";
   }
   function mutReveal(root, q, picked) {
-    var rf = root.querySelector(".mut-ref"); if (rf) rf.hidden = false;
+    var rf = root.querySelector(".mut-ref"), tap = root.querySelector(".mt-tap"); if (rf) rf.hidden = false; if (tap) tap.hidden = true;
     root.querySelectorAll(".mt-ch").forEach(function (b, j) {
       b.disabled = true; b.querySelector(".mt-src").hidden = false; b.querySelector(".ay-text").innerHTML = q.opts[j].marked;
       if (q.opts[j].ok) b.classList.add("ok"); else if (j === picked) b.classList.add("miss");
@@ -7931,19 +9091,59 @@
     for (var t = 0; t < 60; t++) { var L = bad.length && Math.random() < 0.4 ? bad : keys, q = mutBuild(L[Math.floor(Math.random() * L.length)], inS); if (q) return q; }
     return null;
   }
-  if (window.QA_NOFS) window.QA_mutNext = mutNext;
+  if (window.QA_NOFS) { window.QA_play = player.play; window.QA_mutNext = mutNext; window.QA_mutShow = function (k) { mtq.q = mutBuild(k, null); showMutashTest(); }; }   // the UI checks open one known question
   // how much of a choice was said: the longest run of its words heard in order (LCS), over its length
   function mutHit(hw, cw) {
     var m = hw.length, n = cw.length, D = []; if (!n) return 0;
     for (var i = 0; i <= m; i++) { D.push([]); for (var j = 0; j <= n; j++) D[i].push(!i || !j ? 0 : hw[i - 1] === cw[j - 1] ? D[i - 1][j - 1] + 1 : Math.max(D[i - 1][j], D[i][j - 1])); }
     return D[m][n] / n;
   }
+  // Many recite the ayah from its start. The words of the opening shown above the choices are not part of the answer, and counted as such they can
+  // complete another choice (26:170 «…وأهله أجمعين»), so only what follows them is judged. A choice may itself begin like the opening (22:35
+  // «الذين إذا …» / 8:2 «الذين إذا ذكر الله …»): while the words heard fit both readings nothing is decided. [] = keep listening.
+  function mutPastPre(hw, q) {
+    var pre = mutPre(q), H = hw.filter(Boolean), k = 0, rest = hw.slice(), n;
+    while (k < pre.length && k < H.length && H[k] === pre[k]) k++;
+    if (!k || (k < pre.length && k < H.length)) return hw;   // the continuation alone
+    for (n = k; n; ) if (rest.shift()) n--;
+    var C = q.opts.map(function (o) { return o.cmp.filter(Boolean); });
+    if (!C.some(function (c) { return mutStarts(c, H) || mutStarts(H, c); })) return rest;   // no choice begins like this: it is the opening
+    if (!C.some(function (c) { return mutStarts(pre.concat(c), H) || mutStarts(H, pre.concat(c)); })) return hw;   // no choice goes on like this after the opening
+    return C.some(function (c) { return mutStarts(c, H); }) ? [] : rest;
+  }
   function mtvOff() { if (!mtv.on) return; mtv.on = false; Mic.stop(); if (mtv.btn) { mtv.btn.classList.remove("rec"); mtv.btn.innerHTML = ic("mic") + " سمّع التكملة"; } }
+  // The next question comes by itself (q.mutNext 0 = off): 2 s after a right answer; after a wrong one, once the whole ayah shown can be read. «السؤال التالي» fills
+  // meanwhile, always inside the screen, and a tap on it does not wait. A finger that scrolls only starts the wait again; a tap keeps the question, and so does
+  // leaving the app or the screen, and the line under the ayah says so (a wait that ended in silence read as «it does not work»).
+  var mtGo = null;
+  function mutStay() {
+    if (!mtGo) return; clearTimeout(mtGo.t); mtGo.b.classList.remove("mt-fill"); mtGo = null;
+    var h = document.querySelector(".mt-hold"); if (h) h.textContent = "توقف الانتقال التلقائي هنا. اضغط «السؤال التالي» حين تريد.";
+  }
+  function mutGoMs(q, ok) { return ok ? 2000 : Math.min(15000, Math.max(6000, 3000 + 400 * Q.t[q.s - 1][q.a - 1].split(" ").length)); }
+  function mutPause() { clearTimeout(mtGo.t); mtGo.b.classList.remove("mt-fill"); }
+  function mutRun() {
+    var b = mtGo.b; mutPause(); mtGo.down = null; void b.offsetWidth; b.classList.add("mt-fill");   // the reflow starts the fill from empty again
+    mtGo.t = setTimeout(function () { var here = document.body.contains(b) && !document.hidden && !document.querySelector(".dlg-back"); mutStay(); if (here) b.click(); }, mtGo.ms);
+  }
+  function mutGoOn(q, ok) {
+    var b = document.getElementById("mtNext"); mutStay(); if (!load("mutNext", 1) || !b) return;
+    var ms = mutGoMs(q, ok); b.style.setProperty("--mtms", ms + "ms"); mtGo = { b: b, ms: ms }; mutRun();
+    b.scrollIntoView({ block: "nearest" });   // the filling button lies under the fold on a phone
+  }
+  function mutOn(names, f) { names.split(" ").forEach(function (n) { document.addEventListener(n, function (e) { if (mtGo) f(e); }, { capture: true, passive: true }); }); }
+  mutOn("pointerdown", function (e) { if (mtGo.b.contains(e.target)) return; mutPause(); mtGo.down = [e.clientX, e.clientY]; });
+  mutOn("pointerup", function (e) { var d = mtGo.down; if (!d) return; if (Math.abs(e.clientX - d[0]) + Math.abs(e.clientY - d[1]) < 12) mutStay(); else mutRun(); });   // not «click»: an answered choice is disabled and gives none
+  mutOn("pointercancel wheel", mutRun);   // the page took the finger for a scroll
+  mutOn("touchend touchcancel", mutRun);   // the scroll is over: the wait counts from here
+  mutOn("keydown", function (e) { if (!mtGo.b.contains(e.target)) mutStay(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) mutStay(); });
+  window.addEventListener("hashchange", mutStay);
   function showMutashTest() {
     titleEl.textContent = "اختبار المتشابهات";
     btnBack.hidden = false;
     if (!window.MUTASH) { view.innerHTML = '<p class="hint">جارٍ التحميل…</p>'; need("mut", "mutashabihat.js", function () { if (window.MUTASH && location.hash.indexOf("#/mutash") === 0) showMutashTest(); }); return; }
-    mtvOff();
+    mtvOff(); mutStay();
     if (!mtq.q || mtq.q.done) mtq.q = mutNext();
     var sc = mutSc(), inS = mutScopeFn(sc), q = inS && inS.empty ? null : mtq.q;
     var sn = sc.by === "j" ? 30 : 114, nm = function (i) { return sc.by === "j" ? "الجزء " + ar(i) : Q.s[i - 1][0] + " " + ar(i); };
@@ -7958,10 +9158,11 @@
     view.innerHTML = '<div class="ht mt">' + hzNav("") +
       '<div class="z-sort mt-scope"><button data-m="mine"' + (sc.m === "mine" ? ' class="on"' : "") + '>من محفوظي</button><button data-m="all"' + (sc.m === "all" ? ' class="on"' : "") + '>كل القرآن</button><button data-m="custom"' + (sc.m === "custom" ? ' class="on"' : "") + ">تخصيص</button></div>" + cust +
       (inS && inS.empty ? (sc.m === "mine" ? '<div class="mt-empty"><p class="hint">لا توجد سور محفوظة أو قيد المراجعة بعد، فلا أسئلة هنا. سجّل محفوظك من «خريطة الحفظ»، أو اختر «كل القرآن» أو «تخصيص».</p><div class="ht-foot"><a class="continue" href="#/hifzmap">خريطة الحفظ</a><button class="continue" id="mtAllBtn">كل القرآن</button></div></div>' : '<p class="hint mt-empty">اختر سورة أو جزءًا واحدًا على الأقل لتبدأ الأسئلة.</p>') : "") +
-      (inS && inS.empty ? "" : '<p class="hint">أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت. <b class="mt-score" id="mtScore">صح ' + ar(mtq.ok) + " من " + ar(mtq.n) + "</b></p>" +
+      (inS && inS.empty ? "" : '<p class="hint">' + (q ? mutAskHtml(q) : "") + ' <b class="mt-score" id="mtScore">صح ' + ar(mtq.ok) + " من " + ar(mtq.n) + "</b></p>" +
       (q ? mutQHtml(q) +
-        (window.ReciteBridge ? '<button class="continue ht-mic" id="mtMic">' + ic("mic") + " سمّع التكملة</button>" : "") +
-        '<p class="ht-res" id="mtRes"></p><div class="ht-foot"><button class="continue" id="mtNext">' + ic("anext") + ' السؤال التالي</button><button class="continue" id="mtOpen" data-s="' + q.s + '" data-a="' + q.a + '">' + ic("book") + " افتح الآية</button></div>"
+        mutMicHtml(q, "mtMic") +
+        '<p class="ht-res" id="mtRes"></p><div class="ht-foot"><button class="continue" id="mtNext">' + ic("anext") + ' السؤال التالي</button><button class="continue" id="mtOpen" data-s="' + q.s + '" data-a="' + q.a + '">' + ic("book") + " افتح الآية</button></div>" +
+        '<div class="z-sort"><button type="button" id="mtAuto" aria-pressed="' + !!load("mutNext", 1) + '"' + (load("mutNext", 1) ? ' class="on"' : "") + ">انتقال تلقائي</button></div>"
         : '<p class="hint">لا توجد أسئلة هنا.</p>')) + "</div>";
     var scSet = function (o) { save("mutScope", Object.assign({}, sc, o)); mtq.q = null; showMutashTest(); };
     view.querySelectorAll(".mt-scope button").forEach(function (b) { b.onclick = function () { var m = b.dataset.m; save("mutAll", m === "all" ? 1 : 0); scSet(m === "custom" ? { m: m, by: sc.by || "s", rg: sc.rg == null ? 1 : sc.rg, f: sc.f || 1, t: sc.t || (sc.by === "j" ? 30 : 114), sel: sc.sel || [] } : { m: m }); }; });
@@ -7980,9 +9181,12 @@
       hifzMark(q.k, ok);
       mutReveal(view, q, i);
       document.getElementById("mtScore").textContent = "صح " + ar(mtq.ok) + " من " + ar(mtq.n);
-      document.getElementById("mtRes").innerHTML = (ok ? "<b>صح</b>ما شاء الله" : "<b>خطأ</b>هذه تكملة سورة " + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1])) +
-        '<span class="ay-text mt-full" lang="ar">' + esc(Q.t[q.s - 1][q.a - 1]) + ' <span class="ayah-no">﴿' + ar(q.a) + "﴾</span></span>";
+      document.getElementById("mtRes").innerHTML = (ok ? "<b>صح</b>ما شاء الله" : "<b>خطأ</b>" + mutWrongTxt(q, o)) +
+        '<span class="ay-text mt-full" lang="ar">' + esc(Q.t[q.s - 1][q.a - 1]) + ' <span class="ayah-no">﴿' + ar(q.a) + "﴾</span></span>" + (load("mutNext", 1) ? '<span class="mt-hold">المس الشاشة لتبقى في هذا السؤال.</span>' : "");
+      if (mb) mb.hidden = true;
+      mutGoOn(q, ok);
     }
+    document.getElementById("mtAuto").onclick = function () { var on = load("mutNext", 1) ? 0 : 1; save("mutNext", on); this.classList.toggle("on", !!on); this.setAttribute("aria-pressed", !!on); toast(on ? "ينتقل إلى السؤال التالي تلقائيًا" : "يبقى السؤال حتى تضغط «السؤال التالي»"); };
     view.querySelectorAll(".mt-ch").forEach(function (b) { b.onclick = function () { pick(+b.dataset.i); }; });
     document.getElementById("mtNext").onclick = function () { mtq.q = mutNext(); showMutashTest(); window.scrollTo(0, 0); };
     document.getElementById("mtOpen").onclick = function () { if (mode === "pages") openAyahPage(q.s, q.a, ""); else location.hash = "#/s/" + q.s + "/" + q.a; };
@@ -7998,6 +9202,7 @@
   }
   var mtvPrev = window.onRecite;
   window.onRecite = function (text, kind) {
+    if (micCur) { if (text) micCur.hd = true; if (kind === "state:listening") { micShut(); micCur.at = Date.now(); } else if (kind.indexOf("state:") === 0) micShut(); }
     // NvAsr's flush final right after the stop button: it may still decide the answer (pick ignores a second call)
     var tail = !mtv.on && kind === "final" && mtv.stopAt && Date.now() - mtv.stopAt < tailMs();
     if (!mtv.on && !tail) return mtvPrev(text, kind);
@@ -8007,12 +9212,13 @@
       var st = kind.slice(6);
       if (st === "busy") toast("جارٍ فتح الميكروفون…");
       else if (st === "listening") toast("سمّع التكملة");
-      else { if (st === "noperm") toast("يلزم إذن الميكروفون"); mtvOff(); }
+      else { if (st === "noperm") toast("يلزم إذن الميكروفون"); mtvOff(); if (st === "stopped") mtv.stopAt = micAwayAt(); }
       return;
     }
     if (kind !== "final" && kind !== "partial") return;
     var hw = norm((text || "").split("\n")[0]).split(/\s+/).filter(Boolean).map(rSkel);
     if (!hw.length) return;
+    hw = mutPastPre(hw, mtv.q);
     var ops = mtv.q.opts, sc = ops.map(function (o) { return mutHit(hw, o.cmp); }), best = 0;
     // equal scores: the longer choice wins (one choice can be the other's opening word for word, and then both are "all heard")
     sc.forEach(function (x, i) { if (x > sc[best] || (x === sc[best] && ops[i].cmp.length > ops[best].cmp.length)) best = i; });
@@ -8034,7 +9240,7 @@
   // opt.cue (strict only, C12): the first 4 words stay shown as the opening and are never scored (the review and the gate, first attempt only).
   // opt.remind (strict only, C12): {used: n so far, press: fn() -> {n, end}} adds «ذكِّرني»: each press shows the next word as a mistake, the 3rd ends the attempt.
   // C12c (simple tool only): opt.start (the position line's «ابدأ» is #tqStart; step 1 then shows only «اقرأها» until it is pressed), opt.free («ذكِّرني» in step 3, no limit),
-  // opt.onPage (the book button: recite on the mushaf page), opt.add(marks, score) («أضِفه إلى مراجعتي», score >= HZ_PASS), opt.onResult(score, resEl).
+  // opt.onPage (the book button: recite on the mushaf page), opt.add(marks, score) («أضِفه إلى مراجعتي», score >= HZ_PASS), opt.onResult(score).
   // opt.strict (the programme's «تسميع الورد», #32): starts at step 3, the words cannot be tapped open, «انتهيت» counts every word not
   // recognised as a mistake, the verdict goes to opt.onFinish({score, missed, n, right, s, a, b, marks}) (no hifzMark, no result line:
   // the caller records it) and a «قرأت بشكل صحيح» correction goes to opt.onObject(result, left); opt.objLeft() = corrections still allowed.
@@ -8107,23 +9313,24 @@
       if (!/[ء-يٱ]/.test(w)) return w;
       return '<button class="ht-w" data-a="' + y + '" data-w="' + k + '">' + w + "</button>";
     }).join(" ") + ' <span class="ayah-no">﴿' + ar(y) + "﴾</span> ";
+    var goEnd = function () { if (HZREP && HZREP.p.k === "t") hzRepEnd(); };   // a step again: the report of the last time is over (it is kept)
     root.insertAdjacentHTML("beforeend",
       '<ol class="tq-steps"' + (strict ? " hidden" : "") + '><li data-st="1">اسمع</li><li data-st="2">اقرأ</li><li data-st="3">سمّع</li></ol>' +
       '<p class="hint" id="tqHint"></p><div class="ht-text tq-text" id="tqText" lang="ar">' + words + "</div>" +
       '<div class="ht-ibs tq-btns" id="tqBtns"></div>' +
       '<button class="continue" id="htFix" hidden>' + ic("check") + " قرأت بشكل صحيح</button>" +
       '<p class="ht-res" id="tqRes"></p>');
-    var T = document.getElementById("tqText"), B = document.getElementById("tqBtns"), H = document.getElementById("tqHint"), missed = 0, done = false, heardN = 0;
+    var T = document.getElementById("tqText"), B = document.getElementById("tqBtns"), H = document.getElementById("tqHint"), missed = 0, done = false, heardN = 0, snd = null;
     var ws = [].slice.call(T.querySelectorAll(".ht-w"));
     var crop = strict ? null : tqCropMount(T, ws, s, a, b);   // C21: the simple tool and the talqin station show the page; the recitation stations keep the text
     function listen() { player.playRange(s, a, b, N, function () { if (document.body.contains(T) && step === 1) go(2); }); }
     function go(k) {
-      step = k; htvOff();
+      step = k; htvOff(); snd = null; goEnd();
       var sb = document.getElementById("tqStart"); if (sb) sb.hidden = !(opt.start && k === 1 && !started);
       var on0 = document.getElementById("tqRNote"); if (on0) on0.remove();
       root.querySelectorAll(".tq-steps li").forEach(function (li) { li.classList.toggle("on", +li.dataset.st === k); li.classList.toggle("done", +li.dataset.st < k); });
       T.classList.toggle("tq-blur", k === 1); T.classList.toggle("tq-hide", k === 3);
-      ws.forEach(function (e) { e.classList.remove("shown", "ok", "miss", "uns"); delete e.dataset.tap; if (k !== 3) e.classList.add("shown"); });
+      ws.forEach(function (e) { e.classList.remove("shown", "ok", "miss", "uns", "nh"); delete e.dataset.tap; if (k !== 3) e.classList.add("shown"); });
       missed = 0; done = false; document.getElementById("tqRes").innerHTML = "";
       ws.forEach(function (e) { delete e.dataset.cue; e.classList.remove("cue"); });
       if (k === 3 && strict && opt.cue && ws.length >= 8) ws.slice(0, 4).forEach(function (e) { e.dataset.cue = 1; e.classList.add("shown", "cue"); });
@@ -8141,7 +9348,7 @@
         H.textContent = strict ? opt.hint || "سمّع الورد من حفظك بالميكروفون. ما لم يُسمَع منك يُحسب خطأً، وفي النهاية اضغط «انتهيت»." : "سمّع الآية من حفظك. إذا نسيت كلمة اضغط عليها لتظهر، وفي النهاية اضغط «انتهيت».";
         B.innerHTML = (window.ReciteBridge ? '<button class="continue ht-mic" id="tqMic">' + ic("mic") + " سمّع بالصوت</button>" : "") +
           '<button class="continue" id="tqDone">' + ic("check") + "<span>انتهيت</span></button>" + (strict ? "" : "<button class=\"continue\" id=\"tqRe\">" + ic("rep") + "<span>من البداية</span></button>");
-        document.getElementById("tqDone").onclick = finish;
+        document.getElementById("tqDone").onclick = opt.free ? finishHeard : finish;
         if (!strict) document.getElementById("tqRe").onclick = function () { go(1); listen(); };
         if (strict && (opt.cue || opt.remind)) strictExtras();
         if (!strict && opt.free) freeExtras();
@@ -8150,7 +9357,7 @@
           if (htv.on) { htvOff(); htv.stopAt = Date.now(); return; }
           if (!micGate(function () { m.click(); })) return;
           reciteStop(); player.stop(); mtvOff();
-          htvOn(m); Mic.start(); m.classList.add("rec"); m.innerHTML = ic("astop") + " إيقاف";
+          htvOn(m); Mic.start(opt.free ? snd = snd || micBox() : null); m.classList.add("rec"); m.innerHTML = ic("astop") + " إيقاف";
         };
       }
     }
@@ -8230,35 +9437,78 @@
       if (fx && !fx.hidden && fx.onclick) { var o0 = fx.onclick; fx.onclick = function () { o0.call(fx); if (opt.onObject) opt.onObject(result()); again(); }; }
       if (opt.onFinish) opt.onFinish(result(), fx);
     }
+    // 5.59, the simple tool: «انتهيت» right after the last words. Their final comes after the mic stops (as htClose), and only then is it known what was not heard
+    function finishHeard() {
+      var b0 = snd, t0, end = document.getElementById("tqDone"); if (done || end.disabled) return;
+      if (htv.ws === ws && htv.on) { htvOff(); htv.stopAt = Date.now(); }
+      if (htv.ws !== ws || !htv.stopAt) return finish();
+      t0 = htv.stopAt; end.disabled = true;
+      (function w() {
+        if (!document.body.contains(end)) return;   // another step was opened
+        if (htv.on || snd !== b0) { end.disabled = false; return; }   // the mic was opened again
+        if (htv.stopAt && Date.now() - t0 < (htv.heard ? tailMs() : 1200) && T.querySelector(".ht-w:not(.shown)")) return setTimeout(w, 100);
+        end.disabled = false; finish();
+      })();
+    }
     function finish() {
       if (done) return; done = true; htvOff();
       if (strict) return finishStrict();
       heardN = ws.filter(function (e) { return e.classList.contains("shown") && e.classList.contains("ok"); }).length;   // C19b: heard by the voice before «انتهيت»; the rest is auto-filled below
-      ws.forEach(function (b) { if (!b.classList.contains("shown")) b.classList.add("shown", "ok"); });
+      // recited by voice: a word not heard is not known to be right (nh). By tapping, what was not tapped is right, as before
+      var by = opt.free && micUsed(snd);
+      ws.forEach(function (b) { if (b.classList.contains("shown")) return; b.classList.add("shown", by ? "uns" : "ok"); if (by) b.classList.add("nh"); });
       showRes(ws.length, function (z) { return !T.querySelector('.ht-w.miss[data-a="' + z + '"]'); }, wrongByAyah());
     }
-    // the result block (percent, forgotten words, next / repeat; C12c: «أضِفه إلى مراجعتي» at >= 80 and opt.onResult); okOf(y) = ayah y had no forgotten word
+    // the end of the recitation; okOf(y) = ayah y had no forgotten word
+    // 5.59: the simple tool's report. The words of the passage in one class each: x said wrong, r opened by a tap or «ذكِّرني», u not sure, q not heard (recited by voice)
+    function freeRes() {
+      var C = {}, i = {}, st = "", p;
+      ws.forEach(function (e) {
+        var k = s + ":" + e.dataset.a, c = C[k] = C[k] || { x: [], l: [], r: [], u: [], q: [], n: 0, ob: 0 }, w = i[k] = k in i ? i[k] + 1 : 0, y = e.classList; c.n++;
+        var z = y.contains("miss") ? e.dataset.tap ? "r" : "x" : y.contains("nh") ? "q" : y.contains("uns") ? "u" : ""; if (z) c[z].push(w); st += z || "o";
+      });
+      Object.keys(C).forEach(function (k) { var c = C[k]; c.bad = c.x.length + c.r.length; c.tw = c.n - c.u.length - c.q.length; });
+      p = { k: "t", C: C, s: s, d: todayStr(), rw: micUsed(snd) ? 1 : 0, aok: 0, abad: 0, st: st, pl: [[gIdx(s, a), gIdx(s, b)]], lt: snd ? htLate : {} };
+      HZREP = { p: p, ob: {}, open: true, sel: "", n: 0, t: Date.now(), hash: location.hash, tq: tqAct(), snd: hzRepSnd(snd) };
+      hzRepWrite(); hzRepMount(); after(HZREP);
+      var R = HZREP, V = hzRepState(R), mk = R.sum.mk; if (opt.onResult && R.sum.score !== null && !V.part && Object.keys(mk).length) opt.onResult(R.sum.score);
+      if (opt.onFinish) opt.onFinish({ score: R.sum.score, missed: missed, n: R.sum.words, right: R.sum.words - missed, heard: heardN, s: s, a: a, b: b, marks: mk, bad: R.sum.bad });
+    }
+    // what the report's buttons do on this screen
+    function tqAct() {
+      return { next: opt.onNext, rep: opt.onRepeat || function () { go(1); listen(); }, one: a === b, add: opt.add && function (R) { opt.add(R.sum.mk, R.sum.score, R.sum.bad, Object.keys(R.sum.mk).reduce(function (o, k) { o[k] = R.p.C[k].tw; return o; }, {})); } };
+    }
+    // under the page, for the reader who closed the card: the report again, the next ayat, the same ones
+    function after(R) {
+      var en = hzEn(), h = document.getElementById("tqRes"), A = R.tq; B.innerHTML = ""; H.textContent = "";
+      h.innerHTML = '<span class="tq-go"><button class="continue" id="tqNext">' + ic("anext") + (A.one ? " الآية التالية" : " الآيات التالية") + '</button><button class="continue" id="tqRep">' + ic("rep") + (A.one ? " أعد الآية" : " أعد الآيات") + "</button></span>" + '<button type="button" class="continue tq-again" id="tqShow">' + ic("chart") + " " + (en ? "Show the report" : "اعرض التقرير") + "</button>";
+      document.getElementById("tqNext").onclick = A.next; document.getElementById("tqRep").onclick = A.rep;
+      document.getElementById("tqShow").onclick = function () { if (HZREP !== R) { hzRepEnd(); HZREP = R; R.open = true; R.sel = ""; hzRepMount(); } else { R.open = true; R.sel = ""; hzRepDraw(); hzRepPaint(); } };
+    }
+    // back from a repeat on the mushaf: the passage as it was at its end, nothing recorded again
+    function backTo(R) {
+      go(3); done = true; ws.forEach(function (e, i) { var z = R.p.st.charAt(i); e.classList.add("shown", z === "x" || z === "r" ? "miss" : z === "u" || z === "q" ? "uns" : "ok"); if (z === "q") e.classList.add("nh"); });
+      R.tq = tqAct(); R.hash = location.hash; after(R);
+    }
     function showRes(n, okOf, bad) {
+      if (opt.free) return freeRes();
+      // a station of the programme: its own count and its own result line
       var sc = n ? Math.round((n - missed) / n * 100) : 100, marks = {};
-      for (var z = a; z <= b; z++) { var key = s + ":" + z; marks[key] = okOf(z); hifzMark(key, marks[key], bad && bad[key]); }
+      for (var z = a; z <= b; z++) marks[s + ":" + z] = okOf(z);
+      Object.keys(marks).forEach(function (k) { hifzMark(k, marks[k], bad && bad[k]); });
       asrStat("ok", n - missed); asrStat("bad", missed);
       document.getElementById("tqRes").innerHTML = "<b>" + ar(sc) + "٪</b> " + (missed ? "نسيت " + ar(missed) + " من " + ar(n) + " كلمة" : "ما شاء الله، كلها صحيحة") +
-        '<span class="tq-go"><button class="continue" id="tqNext">' + ic("anext") + (opt.nextLabel ? " " + opt.nextLabel : a === b ? " الآية التالية" : " الآيات التالية") + '</button><button class="continue" id="tqRep">' + ic("rep") + (a === b ? " أعد الآية" : " أعد الآيات") + "</button></span>" +
-        (opt.add && sc >= HZ_PASS ? '<button type="button" class="continue tq-add" id="tqAdd">' + ic("plus") + " أضِفه إلى مراجعتي</button>" : "");
+        '<span class="tq-go"><button class="continue" id="tqNext">' + ic("anext") + (opt.nextLabel ? " " + opt.nextLabel : a === b ? " الآية التالية" : " الآيات التالية") + '</button><button class="continue" id="tqRep">' + ic("rep") + (a === b ? " أعد الآية" : " أعد الآيات") + "</button></span>";
       var nx = document.getElementById("tqNext"); if (opt.onNext) nx.onclick = opt.onNext; else nx.hidden = true;
       document.getElementById("tqRep").onclick = opt.onRepeat || function () { go(1); listen(); };
-      var ad = document.getElementById("tqAdd");
-      if (ad) ad.onclick = function () { opt.add(marks, sc, bad);
-        var S = hzSchedData(), inn = Object.keys(marks).every(function (k) { var x = k.split(":"); return S[hzUnitOf(+x[0], +x[1])]; });   // too few ayat of a quarter do not bring it in yet
-        ad.outerHTML = !inn ? '<p class="hint tq-added" role="status">' + (window.LANG === "en" ? "The result of these ayahs is saved; their quarter or surah enters your review once the rest of it is recited." : "حُفظت نتيجة هذه الآيات، ويدخل ربعها أو سورتها مراجعتك حين تُسمّع بقية آياته.") + "</p>" : '<p class="hint tq-added" role="status">' + (window.LANG === "en" ? "These ayahs have been added to your review; they will come up when due." : "أُضيفت هذه الآيات إلى مراجعتك، وستأتيك في موعدها.") + "</p>"; };
-      if (opt.onResult) opt.onResult(sc, document.getElementById("tqRes"));
       if (opt.onFinish) opt.onFinish({ score: sc, missed: missed, n: n, right: n - missed, heard: heardN, s: s, a: a, b: b, marks: marks, bad: bad });
     }
     function htvOff() { if (!htv.on) return; htv.on = false; Mic.stop(); var m = document.getElementById("tqMic"); if (m) { m.classList.remove("rec"); m.innerHTML = ic("mic") + " سمّع بالصوت"; } }
     // the hifz test's voice path (window.onRecite › htv): the same matcher, verdict colours, «أنا قريت صح» and donation
     function htvOn(btn) {
       var nth = {}, hk = ws.map(function (e) { var y = e.dataset.a; nth[y] = nth[y] || 0; return s + ":" + y + ":" + nth[y]++; });
-      htv = { on: true, free: !!opt.jump, ws: ws, sk: ws.map(function (e) { return rSkelP(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: 0, more: null,
+      if (opt.free && !ws.some(function (e) { return e.classList.contains("shown"); })) htLate = {};
+      htv = { on: true, free: !!opt.jump, late: opt.free, s: s, ws: ws, sk: ws.map(function (e) { return rSkelP(e.textContent); }), keys: hk, ptr: 0, V: {}, shownV: {}, force: {}, skip: 0, more: null,
         set: function (i, v) {
           var e = ws[i]; if (e.dataset.tap || e.dataset.cue) return;
           if (htv.force[i]) v = 1;
@@ -8280,10 +9530,10 @@
     }
     // C12b (strict): the piece was recited on the mushaf page; r is its result (the shape result() gives), st the words (1 right, 0 mistake, "c" opening) and
     // fix = {r, st} what «قرأت بشكل صحيح» changes (null: no objection). It goes the same way as the voice's verdict: opt.onFinish(r, fx), then opt.onObject(fix.r).
-    function ext(r, fix, st) {
+    function ext(r, fix, st, bx) {
       if (!strict) {   // C12c: the simple tool's piece was recited on the page: the same result block finish() builds (the words 1 right, 0 forgotten)
-        go(3); done = true; missed = r.missed; heardN = r.right;   // recited on the page: by voice
-        if (st && st.length === ws.length) ws.forEach(function (e, i) { e.classList.add("shown", st[i] ? "ok" : "miss"); });
+        go(3); snd = bx || null; done = true; missed = r.missed; heardN = r.right;   // recited on the page: by voice
+        if (st && st.length === ws.length) ws.forEach(function (e, i) { e.classList.add("shown", st[i] === "u" || st[i] === "n" ? "uns" : st[i] === 1 ? "ok" : "miss"); if (st[i] === "n") e.classList.add("nh"); if (st[i] === "r") e.dataset.tap = 1; });
         ws.forEach(function (e) { if (!e.classList.contains("shown")) e.classList.add("shown", "ok"); });
         return showRes(r.n, function (z) { return !!r.marks[s + ":" + z]; }, r.bad);
       }
@@ -8297,9 +9547,36 @@
       }
       if (opt.onFinish) opt.onFinish(r, fx);
     }
-    return { go: go, listen: listen, begin: function () { started = true; go(1); listen(); }, ext: ext, isDone: function () { return done; }, setN: function (n) { N = n; if (step === 1) go(1); }, step: function () { return step; } };
+    return { go: go, listen: listen, backTo: backTo, begin: function () { started = true; go(1); listen(); }, ext: ext, isDone: function () { return done; }, setN: function (n) { N = n; if (step === 1) go(1); }, step: function () { return step; } };
   }
 
+  // the marks of a talqin report (the map only: the ledger is written when the reader adds it to the review), as hzTestWrite for a test
+  function tqWrite(p) {
+    var o = hzTestSum(p); Object.keys(o.mk).forEach(function (k) { hifzMark(k, o.mk[k], o.bad[k]); });
+    p.aok = o.words - o.wrong; p.abad = o.wrong; asrStat("ok", p.aok); asrStat("bad", p.abad);
+    Object.keys(p.C).forEach(function (k) { var c = p.C[k], h = c.ob && !c.tw && load("hifzAyat", {})[k]; if (h && h.ok === 0) hifzMark(k, true); });
+    return o;
+  }
+  // the card's buttons after a talqin: on to the next ayat when all went well, else the same ones again
+  function tqRepBtns(R, V, B) {
+    var en = hzEn(), S = R.sum, one = R.tq.one, b = [], next = B("next", "anext", en ? one ? "Next ayah" : "Next ayat" : one ? "الآية التالية" : "الآيات التالية"), again = B("rep", "rep", en ? one ? "Repeat the ayah" : "Repeat the ayat" : one ? "أعِد الآية" : "أعِد الآيات"), fix = hzRepMissed().length ? B("again", "mic", en ? "Repeat mistakes only" : "أعِد الخاطئ فقط") : null;
+    if (V.part) b = [again, next]; else if (fix) b = [fix, again, next]; else b = [next, again];
+    if (S.score !== null && S.score >= HZ_PASS && R.tq.add && Object.keys(S.mk).length && !R.lock) b.push(B("add", "plus", V.part ? en ? "Add the counted ayat to my review" : "أضِف ما حُسب إلى مراجعتي" : en ? "Add to my review" : "أضِفه إلى مراجعتي"));
+    if (S.score !== null && V.done.length) b.push(B("share", "share", en ? "Share" : "شارك"));
+    return b;
+  }
+  function tqRepBind(R, d) {
+    var on = function (q, f) { var e = d.querySelector(q); if (e) e.onclick = f; };
+    on('[data-b="next"]', function () { hzRepEnd(); R.tq.next(); }); on('[data-b="rep"]', function () { hzRepEnd(); R.tq.rep(); });
+    on("#tqInvGo", function () { hzRepEnd(); location.hash = "#/hifz"; });   // C14a: through the hub
+    on("#tqInvX", function () { R.inv = false; hzRepDraw(); });
+    on('[data-b="add"]', function () {
+      R.tq.add(R); R.lock = 1;
+      var S = hzSchedData(), inn = Object.keys(R.sum.mk).every(function (k) { var x = k.split(":"); return S[hzUnitOf(+x[0], +x[1])]; });   // too few ayat of a quarter do not bring it in yet
+      R.kept = !inn ? hzEn() ? "The result of these ayahs is saved; their quarter or surah enters your review once the rest of it is recited." : "حُفظت نتيجة هذه الآيات، ويدخل ربعها أو سورتها مراجعتك حين تُسمّع بقية آياته." : hzEn() ? "These ayahs have been added to your review; they will come up when due." : "أُضيفت هذه الآيات إلى مراجعتك، وستأتيك في موعدها.";
+      hzRepDraw(); var k = d.querySelector(".hz-kept"); if (k) { k.setAttribute("role", "status"); k.scrollIntoView({ block: "center" }); }
+    });
+  }
   // One ayah at a time: (1) the reciter reads it N times, the text hidden; (2) the text shows and the reader reads it;
   // (3) it hides and the reader recites it (by voice through the hifz test's matcher htv, or tapping forgotten words);
   // then the next ayah. Each ayah's result goes to q.hifzAyat. State: q.talqin {s, a, n}.
@@ -8308,6 +9585,7 @@
     titleEl.textContent = hzEn() ? "Talqin" : "التلقين";   // C17: the dictionary's «التلقين» is the hub tile's long «Talqin (listen and repeat)», too long for the header
     btnBack.hidden = false;
     if (htv.on) { htv.on = false; Mic.stop(); }
+    hzRepEnd();
     var st = load("talqin", { s: 1, a: 1, n: 3 }), s = s0 || st.s || 1;
     var cnt = Q.s[s - 1][3], a = st.s === s && st.a >= 1 && st.a <= cnt ? st.a : 1, N = st.n || 3;
     var b = st.s === s && st.b >= a ? Math.min(cnt, st.b, a + 19) : a;   // the group's last ayah (one ayah by default, 20 at most)
@@ -8325,16 +9603,14 @@
     // the next group, the same size, in this surah (or the next surah from its first ayah)
     function nextAy() { var k = b - a, n = b < cnt ? [s, b + 1, Math.min(cnt, b + 1 + k)] : s < 114 ? [s + 1, 1, Math.min(Q.s[s][3], 1 + k)] : null; if (!n) return toast("ختمت القرآن، ما شاء الله"); save("talqin", { s: n[0], a: n[1], b: n[2], n: N, step: 1, auto: 1 }); if (n[0] !== s) history.replaceState(null, "", "#/talqin/" + n[0]); showTalqin(n[0]); window.scrollTo(0, 0); }
     // C12c: the ledger is written only here, by the reader's press (the live marks of finish() are not the ledger); no hzprog.js on this screen
-    function addRev(marks, sc, bad) { hzRecord(marks, sc, { bad: bad, rev: false, memo: function () { return a === 1 && b === cnt; }, sp: (function () { var o = {}; o[s] = sc; return o; })() }); syncAlarms(); }
-    function invite(sc, host) {   // the one-time invitation after the 3rd passing result, for a reader without a running programme
+    function addRev(marks, sc, bad, tw) { hzRecord(marks, sc, { bad: bad, tw: tw, rev: false, memo: function () { return a === 1 && b === cnt && Object.keys(marks).length === cnt; }, sp: (function () { var o = {}; o[s] = sc; return o; })() }); syncAlarms(); }
+    function invite(sc) {   // the one-time invitation after the 3rd passing result, for a reader without a running programme
       if (sc < HZ_PASS || !majlisOn()) return;
       var n = load("tqPass", 0) + 1, pr = load("hzProg", null);
       save("tqPass", n);
       if (n < 3 || load("tqInv", 0) || (pr && (pr.st === "on" || pr.st === "pause"))) return;
       save("tqInv", 1);
-      host.insertAdjacentHTML("beforeend", '<span class="hz-note tq-inv" id="tqInv" role="status"><span class="tq-tx">أتريد أن يتابعك الشيخ كل يوم؟ <button type="button" class="tq-lnk" id="tqInvGo">ابدأ برنامج الحفظ</button></span><button type="button" class="hz-ib tq-x" id="tqInvX" aria-label="إغلاق">' + ic("x") + "</button></span>");
-      document.getElementById("tqInvGo").onclick = function () { location.hash = "#/hifz"; };   // C14a: through the hub
-      document.getElementById("tqInvX").onclick = function () { document.getElementById("tqInv").remove(); };
+      HZREP.inv = true; hzRepDraw();
     }
     var tq = tqSteps(root, s, a, b, N, { step: st.step, started: !!st.auto, start: true, free: true, onNext: nextAy, add: addRev, onResult: invite, onPage: function () { tqPgOpen(s, a, b, N); } });
     document.getElementById("tqStart").onclick = function () { tq.begin(); };
@@ -8356,7 +9632,7 @@
     var tx = document.getElementById("tqTipX"); if (tx) tx.onclick = tipOff;
     view.querySelectorAll(".tq-n button").forEach(function (bt) { bt.onclick = function () { N = +bt.dataset.n; save("talqin", { s: s, a: a, b: b, n: N }); view.querySelectorAll(".tq-n button").forEach(function (x) { x.classList.toggle("on", x === bt); }); tq.setN(N); }; });
     tq.go(1);
-    if (ret) { if (ret.r) tq.ext(ret.r, null, ret.st); else tq.go(3); }   // the page's result goes through the same result block; «رجوع» returns to the recite step
+    if (ret) { if (ret.rep) tq.backTo(ret.rep); else if (ret.r) tq.ext(ret.r, null, ret.st, ret.snd); else tq.go(3); }   // the page's result goes through the same result block; «رجوع» returns to the recite step
     else if (tqPgAuto) { tqPgAuto = false; tqPgOpen(s, a, b, N); }   // the home card «أكمل التلقين»
     if (tqShOpen) sheet();   // the sheet stays open while the passage is being changed
     if (st.auto) tq.listen();   // the next ayah starts with the reciter by itself
@@ -8419,7 +9695,7 @@
     return "<bdi>" + esc(h ? h + " (" + g + ")" : g) + "</bdi>";
   }
   function hzWd(n) { var w = HZP.dow(n); return hzEn() ? HZ_WDE[w] : HZ_WD[w]; }
-  function hzSn(s) { var n = Q.s[s - 1][0]; return hzEn() ? T(n) : n; }
+  function hzSn(s) { var n = Q.s[s - 1][0]; return hzEn() ? T("سورة " + n).replace(/^Surah /, "") : n; }   // by its full name: «الجمعة», «التوبة» or «ق» alone is translated as a day, a word or a letter
   function hzTodayN() { return dayNum(new Date()); }
   // C22 (Q3): nothing in the ledger and nothing known (and no declared old memorisation yet) = a beginner: the default portion is 1/4 page
   function hzLedgerEmpty() { return !Object.keys(hzSchedData()).length && !Object.keys(hzKnown()).length; }
@@ -9152,7 +10428,7 @@
     var H = HZPG, was = recite.on, t0 = Date.now();
     if (!H || H.fin) return; H.fin = 1;
     if (was) reciteStop();
-    (function w() { if (was && recite.stopAt && Date.now() - t0 < 1200) return setTimeout(w, 100); hzPgFinish(H); })();   // the last words of the mic are judged first
+    (function w() { if (was && recite.stopAt && Date.now() - t0 < (H.k === "tp" && recite.heard > 0 ? tailMs() : 1200)) return setTimeout(w, 100); hzPgFinish(H); })();   // the last words of the mic are judged first
   }
   function hzPgFinish(H) {
     if (HZPG !== H) return;
@@ -9176,7 +10452,8 @@
     if (q.r && z.tq && z.tq.ext) z.tq.ext(q.r, z.rkEnd ? null : q.fix, q.st);
   }
   // ----- C12c: the simple talqin on the mushaf page (design 4.9). The same page machinery (HZPG, k "tp"), its own state key q.tqPg {s, a, b, n, d} (never q.hzProg).
-  // The words are judged by the reader: a word is forgotten when «ذكِّرني» showed it or the voice judged it wrong; the rest count as right (as the tool's own «انتهيت»).
+  // The words are judged by the reader: a word is forgotten when «ذكِّرني» showed it or the voice judged it wrong; a word the voice was not sure of
+  // counts for neither, and so does a word not heard when the page was recited by voice; without the voice the rest count as right (as the tool's own «انتهيت»). The words reach asrStats and the score once, in showRes.
   function tqPgOpen(s, a, b, N) {
     var ks = [], y, H, T, keep;
     player.stop(); testMicOff();
@@ -9190,15 +10467,16 @@
   }
   function tqPgFinish(H) {
     if (HZPG !== H) return;
-    var V = recite.disp || recite.V || {}, st = [], bad = {}, missed = 0, marks = {}, y, c = H.c, n = H.ks.length;
+    var V = recite.disp || recite.V || {}, st = [], bad = {}, missed = 0, marks = {}, y, c = H.c, n = H.ks.length, by = micUsed(hifz.test && hifz.test.snd);
     H.ks.forEach(function (x) {
       var no = hifz.wsh[x] || V[x] === 0;
+      if (!no && by && V[x] === undefined) return st.push("n");   // recited by voice and not heard: not known, as in the tool's own finish
+      if (!no && V[x] === 2) return st.push("u");   // 5.59: not sure of it: neither right nor forgotten (showRes leaves it out)
       if (no) { var ay = x.split(":").slice(0, 2).join(":"); missed++; bad[ay] = (bad[ay] || 0) + 1; }
-      st.push(no ? 0 : 1);
+      st.push(!no ? 1 : hifz.wsh[x] ? "r" : 0);
     });
     for (y = c[1]; y <= c[2]; y++) marks[c[0] + ":" + y] = !bad[c[0] + ":" + y];
-    asrStat("ok", n - missed); asrStat("bad", missed);
-    tqPgLeave({ r: { score: n ? Math.round((n - missed) / n * 100) : 100, missed: missed, n: n, right: n - missed, s: c[0], a: c[1], b: c[2], marks: marks, bad: bad }, st: st });
+    tqPgLeave({ r: { score: n ? Math.round((n - missed) / n * 100) : 100, missed: missed, n: n, right: n - missed, s: c[0], a: c[1], b: c[2], marks: marks, bad: bad }, st: st, snd: hifz.test && hifz.test.snd });
   }
   function tqPgLeave(q) {   // back to the tool (with the result, or with nothing for «رجوع»)
     tqPgRet = q || {}; HZPG = null; save("tqPg", null); reciteStop(); player.stop(); hzPgBar();
@@ -9728,8 +11006,8 @@
     z.q = q; z.ans = false;
     document.getElementById("hzLbl").textContent = hzEn() ? "Question " + (n + 1) + " of 3" : "السؤال " + ar(n + 1) + " من " + ar(3);
     document.getElementById("hzMsg").innerHTML = "";
-    root.innerHTML = '<p class="hint">أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت.</p>' + mutQHtml(q) +
-      (window.ReciteBridge ? '<button type="button" class="continue ht-mic" id="hzMtMic">' + ic("mic") + " سمّع التكملة</button>" : "") + '<div id="hzMtRes"></div>';
+    root.innerHTML = '<p class="hint">' + mutAskHtml(q) + "</p>" + mutQHtml(q) +
+      mutMicHtml(q, "hzMtMic") + '<div id="hzMtRes"></div>';
     function pick(i) {
       if (z.ans || HZM !== z) return; z.ans = true; q.done = 1; mtvOff();
       var o = q.opts[i], ok = !!o.ok, p2 = load("hzProg", null), D2 = p2.day, mo = D2.mo || [0, 0], last;
@@ -9738,7 +11016,7 @@
       save("hzProg", p2);
       mutReveal(root, q, i);
       var mb = document.getElementById("hzMtMic"); if (mb) mb.hidden = true;
-      document.getElementById("hzMtRes").innerHTML = '<div class="hz-note ' + (ok ? "ok" : "warn") + '">' + (ok ? "<b>صح</b>ما شاء الله" : "<b>خطأ</b>هذه تكملة سورة " + Q.s[o.v[0] - 1][0] + " · الآية " + ar(o.v[1])) +
+      document.getElementById("hzMtRes").innerHTML = '<div class="hz-note ' + (ok ? "ok" : "warn") + '">' + (ok ? "<b>صح</b>ما شاء الله" : "<b>خطأ</b>" + mutWrongTxt(q, o)) +
         '<span class="ay-text mt-full" lang="ar">' + esc(Q.t[q.s - 1][q.a - 1]) + ' <span class="ayah-no">﴿' + ar(q.a) + "﴾</span></span></div>";
       document.getElementById("hzMsg").innerHTML = '<button type="button" class="hz-btn block" data-a="' + (last ? "mtend" : "mtnext") + '">' + (last ? "إنهاء المجلس" : "السؤال التالي") + "</button>";
     }
@@ -9828,8 +11106,8 @@
       q = mutBuild(it.k, null);
       if (!q) return skip();
       z.q = q;
-      root.innerHTML = '<p class="hint">أكمل هذه الآية: اختر التكملة، أو سمّعها بالصوت.</p>' + mutQHtml(q) +
-        (window.ReciteBridge ? '<button type="button" class="continue ht-mic" id="hzMtMic">' + ic("mic") + " سمّع التكملة</button>" : "") + '<div id="hzMtRes"></div>';
+      root.innerHTML = '<p class="hint">' + mutAskHtml(q) + "</p>" + mutQHtml(q) +
+        mutMicHtml(q, "hzMtMic") + '<div id="hzMtRes"></div>';
       var pick = function (i2) {
         if (z.fin || HZM !== z) return; mtvOff();
         var o = q.opts[i2], ok = !!o.ok;
@@ -10380,7 +11658,7 @@
   // ---------- الآية: تفسير، إعراب، معاني الكلمات ----------
   // Book files (web/books, built by tools/make_books.py) are plain scripts that call QB / QW / QL, loaded on demand.
   var BK = window.BOOKS || { books: [], lex: [] }, store = {}, loading = {};
-  // Play build: books without a publishing licence are dropped (flags.js NO_BOOKS) and their tabs/credits disappear.
+  // Books without a publishing licence are dropped (flags.js NO_BOOKS) and their tabs/credits disappear.
   if (window.NO_BOOKS && NO_BOOKS.length) BK.books = BK.books.filter(function (b) { return NO_BOOKS.indexOf(b.id) < 0; });
   document.querySelectorAll("[data-nobook]").forEach(function (x) { if (window.NO_BOOKS && NO_BOOKS.indexOf(x.dataset.nobook) >= 0) x.remove(); });
   if (window.NO_ADHAN_AUDIO) document.querySelectorAll("[data-noadhan]").forEach(function (x) { x.remove(); });
@@ -10428,11 +11706,6 @@
     need("b/" + book.id + "/" + s + "-" + k, "books/" + book.id + "/" + s + "-" + k + ".js", function (rows) {
       done((rows || []).filter(function (r) { return r[0] <= a && a <= r[1]; }));
     });
-  }
-  function balaghaOf(t) {
-    var m = t.match(/(?:^|\n)البلاغة:\n/); if (!m) return "";
-    var rest = t.slice(m.index + m[0].length), e = rest.search(/\n(?:الإعراب|اللغة|الفوائد|البلاغة):\n/);
-    return (e < 0 ? rest : rest.slice(0, e)).trim();
   }
   // المتشابهات: verses that are easily confused with this one (mutashabihat.js). In each, the words that are not in this
   // verse are marked, as that is where a hafiz slips.
@@ -10483,9 +11756,9 @@
     titleEl.textContent = "سورة " + meta[0] + " · " + ar(a);
     btnBack.hidden = false;
     tab = tab || load("ayahTab", "tafsir");
+    var tabs = [["tafsir", "التفسير"], ["tajweed", "التجويد"], ["qiraat", "القراءات"], ["asbab", "أسباب النزول"], ["irab", "الإعراب"], ["mutash", "المتشابهات"], ["words", "معاني الكلمات"]].filter(function (t) { return t[0] !== "irab" || BK.books.some(function (b) { return b.kind === "irab"; }); });
+    if (!tabs.some(function (t) { return t[0] === tab; })) tab = "tafsir";   // a saved tab or an old link whose book is gone («البلاغة», 5.59)
     save("ayahTab", tab);
-    var tabs = [["tafsir", "التفسير"], ["tajweed", "التجويد"], ["qiraat", "القراءات"], ["asbab", "أسباب النزول"], ["irab", "الإعراب"], ["balagha", "البلاغة"], ["mutash", "المتشابهات"], ["words", "معاني الكلمات"]].filter(function (t) { return (t[0] !== "irab" && t[0] !== "balagha") || BK.books.some(function (b) { return t[0] === "balagha" ? b.id === "darwish" : b.kind === "irab"; }); });
-    if (!tabs.some(function (t) { return t[0] === tab; })) tab = "tafsir";
     if ((tjOn || tab === "tajweed") && !window.TAJWEED) { withTajweed(function () { if (location.hash.indexOf("#/a/" + s + "/" + a) === 0) route(); }); }
     // The English translation of the ayah under it (its own switch here, kept between visits).
     var ayTr = load("ayahTr", false), notes = load("notes", {}), note = notes[s + ":" + a] || "";
@@ -10536,8 +11809,7 @@
     }).join("") + "</div>";
   }
   function bookTab(body, s, a, kind) {
-    // البلاغة: the «البلاغة» sections of Muhyi al-Din Darwish's «إعراب القرآن وبيانه».
-    var books = BK.books.filter(function (b) { return kind === "balagha" ? b.id === "darwish" : b.kind === kind; });
+    var books = BK.books.filter(function (b) { return b.kind === kind; });
     if (!books.length) { body.innerHTML = '<p class="hint">الكتب غير موجودة في هذه النسخة.</p>'; return; }
     var cur = load("book." + kind, books[0].id);
     if (!books.some(function (b) { return b.id === cur; })) cur = books[0].id;
@@ -10550,18 +11822,16 @@
       showOnChip(body);
       bookText(book, s, a, function (hits) {
         var box = body.querySelector(".book-text"); if (!box || cur !== book.id) return;
-        if (kind === "balagha") hits = hits.map(function (h) { return [h[0], h[1], balaghaOf(h[2])]; }).filter(function (h) { return h[2]; });
         if (!hits.length) {
           box.innerHTML = '<p class="hint">' + (kind === "asbab" ? "لم يذكر الواحدي سببًا لنزول هذه الآية." :
-            kind === "balagha" ? "لم يذكر الكتاب فنونًا بلاغية خاصة بهذه الآية." :
             kind === "qiraat" ? "لم يذكر ابن الجزري في هذه الآية خلافًا خاصًا بكلماتها. أما الأصول العامة (كالمد والإمالة والهمز) فتجدها في صفحة القراءات العشر." :
             "لا يوجد نص لهذه الآية في هذا الكتاب.") + "</p>";
           return;
         }
-        var what = { irab: "إعراب", tafsir: "تفسير", asbab: "سبب نزول", balagha: "بلاغة" }[kind];
+        var what = { irab: "إعراب", tafsir: "تفسير", asbab: "سبب نزول" }[kind];
         box.innerHTML = hits.map(function (hit) {
           var span = hit[0] === hit[1] ? "" : hit[0] === 1 && hit[1] === Q.s[s - 1][3] ? "عن السورة كلها" : what + " الآيات " + ar(hit[0]) + "–" + ar(hit[1]) + " معًا";
-          return (span ? '<p class="span-note">' + span + "</p>" : "") + richText(hit[2], kind === "irab" || kind === "balagha" || book.id === "tanwir");
+          return (span ? '<p class="span-note">' + span + "</p>" : "") + richText(hit[2], kind === "irab" || book.id === "tanwir");
         }).join('<hr class="sep">');
       });
     }
@@ -10842,7 +12112,7 @@
   var hzFs = false, hzFsPend = false;
   function hifzFsLater(ms) { hzFs = true; fsAuto = false; fsLater(ms); }
   function fsLater(ms) {
-    clearTimeout(fsT); fsT = setTimeout(function () { if (/^#\/p\//.test(location.hash) && !window.QA_NOFS && (!hifz.on || hzFs) && !document.getElementById("ayahBar") && !rd.on) fsSet(true); }, ms);
+    clearTimeout(fsT); fsT = setTimeout(function () { if (/^#\/p\//.test(location.hash) && !window.QA_NOFS && (!hifz.on || hzFs) && !document.getElementById("ayahBar") && !rd.on && !HZREP) fsSet(true); }, ms);
   }
   var wasPage = false, htRecNow = null;   // htRecNow: the hifz test's MediaRecorder while it records
   // The mic sessions of the hifz / mutashabihat tests and the test recorder end when the view goes (a carried hifz test keeps its session)
@@ -10853,6 +12123,8 @@
   }
   function route() {
     hzPendFlush();   // C11: leaving the programme (a route change) settles a pending attempt; also runs at app start
+    if (HZREP) { if (/^#\/(p|s)\//.test(location.hash)) setTimeout(function () { hzRepPaint(); if (HZREP && HZREP.sel) hzRepShow(); }, 0); else if (!hzRepOwn(HZREP) || location.hash !== HZREP.hash) hzRepEnd(); }   // 5.59: a turned page keeps the report, and so does its own word test drawn again
+    if (htAg && location.hash !== htAg.hash) htAg = null;
     window.qkTurn = null;   // set again only by the mushaf page view (the strip turns pages there, not in vertical reading)
     var wasHome = homeShown; homeShown = false;   // only the home branch below restores it, so entering home from another screen resets the scroll
     testMicOff(); capHoldOff();
@@ -10920,6 +12192,8 @@
       showTopics(m[1] != null ? +m[1] : null, +m[2]);
     } else if (h === "#/hifzlog") {
       showHifzLog();
+    } else if (h === "#/reports") {
+      showReports();
     } else if (h === "#/imsakia") {
       showImsakia();
     } else if (h === "#/prayerlog") {
@@ -10939,7 +12213,7 @@
     } else if ((m = h.match(/^#\/duas(?:\/(\w+))?/))) {
       showDuas(m[1]);
     } else if ((m = h.match(/^#\/hifztest(?:\/(\d+))?/))) {
-      showHifzTest(m[1] ? +m[1] : 0);
+      showHifzTest(m[1] ? +m[1] : 0, true);
     } else if (h === "#/mutash") {
       showMutashTest();
     } else if (h === "#/students") {

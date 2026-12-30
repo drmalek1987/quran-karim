@@ -8,7 +8,7 @@ set -euo pipefail
 SRC="${1:-$(cd "$(dirname "$0")/.." && pwd)/build-src}"
 mkdir -p "$SRC/tafsir" "$SRC/lex"
 for b in ar-tafsir-ibn-kathir ar-tafsir-al-tabari ar-tafseer-tahrir-al-tanwir ar-tafseer-al-qurtubi ar-tafsir-as-saadi \
-         i-rab-al-quran-li-al-darwish al-jadwal-fi-i-rab-al-quran; do
+         al-jadwal-fi-i-rab-al-quran; do
   mkdir -p "$SRC/tafsir/$b"
   for s in $(seq 1 114); do echo "$b $s"; done
 done | xargs -P 16 -n 2 sh -c 'curl -sS --retry 4 -o "'"$SRC"'/tafsir/$0/$1.json" "https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/$0/$1.json"'

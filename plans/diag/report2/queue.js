@@ -1,0 +1,7 @@
+// pieces that come faster than the pages open, over three pages: every word is heard. QK_WEB=<web> node queue.js
+const { pw, open } = require('../report559/wordlib.js');
+(async () => { const b = await pw.chromium.launch(); for (const ed of (process.argv[2] || 'harmain,kfgqpc,shamarly,kfold').split(',')) { const p = await open(b, { ls: { edition: ed, mode: 'pages' } });
+  const r = await p.evaluate(async () => { const w = ms => new Promise(q => setTimeout(q, ms)), g = a => QURAN.s[0][3] + a - 1, a0 = 146, a1 = 164, T = []; for (let a = a0; a <= a1; a++) T.push(...words(2, a)); hzFromSet(true); hzTestStart({ k: 'u', id: '146', w: 'o' }, 'm', [[g(a0), g(a1)]]); await w(1300); document.querySelector('#hifzBar [data-c=mic]').click(); onRecite('', 'state:listening'); const h = [location.hash];
+    for (let i = 0; i < T.length; i += 14) { const x = T.slice(i, i + 14); onRecite(x.slice(0, 7).join(' '), 'partial'); onRecite(x.join(' '), 'final'); await w(40); if (h[h.length - 1] !== location.hash) h.push(location.hash); }
+    await w(6000); const R = QA_rep(), V = __rec.V; return { pages: h.length, end: location.hash, from: h[0], rep: R && R.sum.words + '/' + R.sum.all, x: R && R.x.length, l: R && R.l.length, right: Object.values(V).filter(v => v === 1).length, n: T.length, wait: __rec.wait ? __rec.wait.length : 0 }; });
+  console.log(ed, JSON.stringify(r), p.errs.join().slice(0, 100)); await p.close(); } await b.close(); })();

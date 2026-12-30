@@ -202,6 +202,32 @@ class NvAsr {
         act.runOnUiThread(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
     }
 
+    /**
+     * 5.59: how loud a session was, from the 100 ms block levels listen() already has; it takes no part in the cutting or the decoding.
+     * Sent once when the session ends as window.onMicInfo("level", json): s / sp = seconds of the blocks heard as speech and their 80th percentile
+     * (dBFS), n / p = the same for every block after the first second, q = the quietest 0.3 s of those. The page decides what to say
+     * (limits: plans/diag/report559/level_live.py, level_vad.py; checked against them by LevelParity.java there).
+     */
+    static final class Level {
+        private final int[] all = new int[201], sp = new int[201];   // 0.5 dB bins, -100..0
+        private int nAll = 0, nSp = 0, i = 0; private double e1 = -1, e2 = -1, q = Double.MAX_VALUE;
+        private static int p80(int[] h, int n) { int c = 0, b = 0; for (; b < h.length - 1; b++) { c += h[b]; if (c >= 0.8 * n) break; } return b; }
+        private static double r1(double v) { return Math.round(v * 10) / 10.0; }
+        /** One block: its rms (0..1) and whether listen() took it as speech. */
+        void add(double rms, boolean speech) {
+            double e = rms * rms; int b = (int) Math.max(0, Math.min(200, Math.round((10 * Math.log10(e + 1e-10) + 100) * 2)));
+            if (speech) { sp[b]++; nSp++; }
+            if (i++ < 10) return;   // a recorder can start with a moment of digital silence
+            all[b]++; nAll++;
+            if (e1 >= 0 && e2 >= 0) q = Math.min(q, (e + e1 + e2) / 3);
+            e2 = e1; e1 = e;
+        }
+        String json() {
+            return "{\"s\":" + nSp / 10.0 + ",\"sp\":" + (nSp == 0 ? "null" : String.valueOf(p80(sp, nSp) / 2.0 - 100)) + ",\"n\":" + nAll / 10.0
+                + ",\"p\":" + (nAll == 0 ? "null" : String.valueOf(p80(all, nAll) / 2.0 - 100)) + ",\"q\":" + (q == Double.MAX_VALUE ? "null" : String.valueOf(r1(10 * Math.log10(q + 1e-10)))) + "}";
+        }
+    }
+
     private volatile boolean testing = false;
 
     /**
@@ -465,7 +491,7 @@ class NvAsr {
             float[] be = new float[seg.length / BLK + 1];                                    // each 100 ms block's level in the piece
             float[] pre = new float[PRE]; int preN = 0;                       // the last 0.3 s before speech
             double floor = 0.004, quiet = 0, voiced = 0; int run = 0;      // run: speech blocks in a row
-            boolean bad = false;
+            boolean bad = false; final Level lvl = new Level();
             try {
                 try { RadioService.pause(act); } catch (Throwable ignored) { }   // the radio steps aside for the microphone
                 mic.startRecording();   // throws when the microphone cannot be taken (inside the try: this is a bare thread)
@@ -480,7 +506,7 @@ class NvAsr {
                     double f0 = floor;
                     floor = e < floor ? e : floor * 0.995 + e * 0.005;   // the room's own level
                     boolean speech = e > Math.max(VMIN, floor * 3);
-                    run = speech ? run + 1 : 0;
+                    run = speech ? run + 1 : 0; lvl.add(e, speech);
                     if (speech && e >= f0 && run <= CATCH_BLOCKS) floor = f0 * (1 - RISE_SPEECH) + e * RISE_SPEECH;
                     double dt = n / (double) SR;
                     if (speech && len == 0) { System.arraycopy(pre, PRE - preN, seg, 0, preN); len = preN; for (int b = 0; b <= preN / BLK && b < be.length; b++) be[b] = 1f; }
@@ -543,6 +569,7 @@ class NvAsr {
                 }
             } catch (Throwable t) { bad = !(t instanceof java.util.concurrent.RejectedExecutionException);   // rejected = the activity is closing
             } finally { try { mic.stop(); } catch (Exception ex) { } mic.release(); if (route != null) route.close(); }
+            micInfo("level", lvl.json());   // 5.59
             // The mic stopped mid-piece: judge what was heard instead of dropping it (same 0.3 s voiced threshold as a normal end).
             int s0 = 0;   // pace 2: a probe that already answered fast emitted seg[0..probeLen]; only what came after it is left to flush
             if (pz == 2 && pr != null) synchronized (pr) { if (pr.v == 0) pr.cancelled = true; else if (pr.v == 1) s0 = resumeAt == 0 ? len : resumeAt / BLK * BLK; }
